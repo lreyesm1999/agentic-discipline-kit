@@ -1,0 +1,188 @@
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+fn command(directory: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_adk"));
+    command.arg("--data-dir").arg(directory);
+    command
+}
+
+fn json_output(output: Output) -> Value {
+    assert!(output.status.success(), "{:?}", output);
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+fn write_events(file: &Path, events: &[Value]) {
+    let contents = events
+        .iter()
+        .map(|event| format!("{event}\n"))
+        .collect::<String>();
+    fs::write(file, contents).unwrap();
+}
+
+fn observe(directory: &Path, file: &Path) -> Command {
+    let mut cmd = command(directory);
+    cmd.args(["observe", "--input"]).arg(file);
+    cmd
+}
+
+fn event(id: &str) -> Value {
+    json!({
+        "schema_version": 1,
+        "event_id": id,
+        "event_type": "agent.usage.reported",
+        "timestamp": "2026-12-01T10:00:00Z",
+        "received_at": "2026-12-01T10:00:01Z",
+        "source": {"adapter": "fixture", "adapter_version": "1"},
+        "attributes": {},
+        "measurement": {
+            "provenance": "REPORTED",
+            "metric": "input_tokens",
+            "value": 9_007_199_254_740_993_u64,
+            "unit": "tokens",
+            "method": "fixture-counter",
+            "coverage": "complete"
+        },
+    })
+}
+
+#[test]
+fn setup_replay_and_export_preserve_numeric_value() {
+    let root = TempDir::new().unwrap();
+    let directory = root.path().join("observer");
+    let input = root.path().join("events.jsonl");
+    let observations = [event("event-1"), event("event-2")];
+    write_events(&input, &observations);
+
+    json_output(command(&directory).arg("setup").output().unwrap());
+    assert_eq!(
+        json_output(observe(&directory, &input).output().unwrap()),
+        json!({"inserted": 2, "duplicates": 0})
+    );
+    json_output(command(&directory).arg("setup").output().unwrap());
+    assert_eq!(
+        json_output(observe(&directory, &input).output().unwrap()),
+        json!({"inserted": 0, "duplicates": 2})
+    );
+    assert_eq!(
+        json_output(command(&directory).arg("status").output().unwrap())["events"],
+        2
+    );
+
+    let exported = command(&directory)
+        .args(["export", "--limit", "1"])
+        .output()
+        .unwrap();
+    assert_eq!(json_output(exported), observations[0]);
+}
+
+#[test]
+fn a_conflicting_event_id_rolls_back_the_entire_batch() {
+    let root = TempDir::new().unwrap();
+    let input = root.path().join("events.jsonl");
+    json_output(command(root.path()).arg("setup").output().unwrap());
+    write_events(&input, &[event("event-1")]);
+    json_output(observe(root.path(), &input).output().unwrap());
+
+    let mut conflicting = event("event-1");
+    conflicting["attributes"]["status"] = json!("error");
+    write_events(&input, &[event("event-2"), conflicting]);
+    let result = observe(root.path(), &input).output().unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("line 2: event ID conflicts"));
+    assert_eq!(
+        json_output(command(root.path()).arg("status").output().unwrap())["events"],
+        1
+    );
+}
+
+#[test]
+fn a_rejected_field_is_not_echoed_or_persisted() {
+    let root = TempDir::new().unwrap();
+    let input = root.path().join("events.jsonl");
+    json_output(command(root.path()).arg("setup").output().unwrap());
+    let mut invalid = event("event-2");
+    invalid["attributes"]["private-marker"] = json!("non-public-content");
+    write_events(&input, &[event("event-1"), invalid]);
+
+    let result = observe(root.path(), &input).output().unwrap();
+    let error = String::from_utf8_lossy(&result.stderr);
+    assert!(!result.status.success());
+    assert!(error.contains("line 2: invalid event envelope"));
+    assert!(!error.contains("private-marker"));
+    assert!(!error.contains("non-public-content"));
+    assert_eq!(
+        json_output(command(root.path()).arg("status").output().unwrap())["events"],
+        0
+    );
+}
+
+#[test]
+fn oversized_lines_are_rejected_before_decoding() {
+    let root = TempDir::new().unwrap();
+    let input = root.path().join("events.jsonl");
+    json_output(command(root.path()).arg("setup").output().unwrap());
+    fs::write(&input, vec![b'x'; 16 * 1024 + 1]).unwrap();
+
+    let result = observe(root.path(), &input).output().unwrap();
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8_lossy(&result.stderr).contains("line 1: event exceeds the byte limit")
+    );
+    assert_eq!(
+        json_output(command(root.path()).arg("status").output().unwrap())["events"],
+        0
+    );
+}
+
+#[test]
+fn setup_leaves_an_unrecognized_file_untouched() {
+    let root = TempDir::new().unwrap();
+    let file = root.path().join("observer.sqlite3");
+    let original = b"an existing application owns this file";
+    fs::write(&file, original).unwrap();
+
+    assert!(
+        !command(root.path())
+            .arg("setup")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert_eq!(fs::read(file).unwrap(), original);
+}
+
+#[test]
+fn concurrent_imports_insert_a_shared_event_only_once() {
+    let root = TempDir::new().unwrap();
+    let input = root.path().join("events.jsonl");
+    json_output(command(root.path()).arg("setup").output().unwrap());
+    write_events(&input, &[event("event-1")]);
+
+    let first = observe(root.path(), &input)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let second = observe(root.path(), &input)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let inserted = [first, second]
+        .into_iter()
+        .map(|child| {
+            json_output(child.wait_with_output().unwrap())["inserted"]
+                .as_u64()
+                .unwrap()
+        })
+        .sum::<u64>();
+    assert_eq!(inserted, 1);
+    assert_eq!(
+        json_output(command(root.path()).arg("status").output().unwrap())["events"],
+        1
+    );
+}

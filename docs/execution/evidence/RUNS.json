@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "base_commit": "2a78554fef098e278a9966a2abe3d6518a500d97",
+  "artifact_locations": "local-temp denotes an artifact under the local user's TEMP. Measured synthetic benchmark data accompanies this ledger in the workspace.",
+  "runs": [
+    {
+      "id": "v2-suite",
+      "tool": "pytest",
+      "command": "python -m pytest -q -o addopts='' -p no:cacheprovider",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:04:52.5584587Z",
+      "artifact": "local-temp:adk3-upstream-audit/adk-pytest.txt",
+      "sha256": "bef8d4aa07a51fb8b0d5fe25a5cfd14964b122a3491a5524794fcff42b9b6d9d",
+      "observed": "2419 passed, 40 skipped"
+    },
+    {
+      "id": "v2-characterization",
+      "tool": "pytest",
+      "command": "python -m pytest -q tests/test_v3_characterization.py",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:08:46.5020097Z",
+      "artifact": "local-temp:adk3-upstream-audit/adk-characterization.txt",
+      "sha256": "f12b377316414103044a867e8c061c1693d305fc9bd68d261ec374b9ccee8836",
+      "observed": "5 passed"
+    },
+    {
+      "id": "v2-integrity",
+      "tool": "agentic-discipline",
+      "command": "python -m agentic_discipline integrity --base-ref HEAD",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:09:56.0448846Z",
+      "artifact": "local-temp:adk3-upstream-audit/adk3-integrity.json",
+      "sha256": "b5074ae563716124034a4f482737963fe8c5783f4b2accea8d7fed1be3231a48",
+      "observed": "PASS, no findings"
+    },
+    {
+      "id": "v2-synthetic-benchmark",
+      "tool": "control_benchmark.py",
+      "command": "python scripts/control_benchmark.py --files 1000 --output docs/execution/evidence/v2-control-benchmark.json",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:02:19.413394Z",
+      "artifact": "docs/execution/evidence/v2-control-benchmark.json",
+      "sha256": "0c81ea0e49394dc1ff032ffab8cc1c46ae31859b53a09678dae4d85aa3ea0ba0",
+      "observed": "1000 synthetic files. Verifier executed, stale proof detected after an edit."
+    },
+    {
+      "id": "intelligence-legacy-tests",
+      "tool": "pytest",
+      "command": "python -m pytest -q -o addopts='' -p no:cacheprovider",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:10:08.4802764Z",
+      "artifact": "local-temp:adk3-upstream-audit/agentic-intelligence-kit-test.txt",
+      "sha256": "462fabf1a17853859e74fcf0916b1cbf34e69c380f9012d7591c30fd514bb072",
+      "observed": "10 passed in the audited checkout"
+    },
+    {
+      "id": "skillmesh-tests",
+      "tool": "npm/Vitest/Python",
+      "command": "npm test",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:10:14.8139643Z",
+      "artifact": "local-temp:adk3-upstream-audit/SkillMesh-test.txt",
+      "sha256": "d583d8ae1c0de1977717e565b68489460b51911975f5ca9fd46e19f069ae2c15",
+      "observed": "49 Vitest cases and 6 Python cases passed in the audited checkout"
+    },
+    {
+      "id": "latticelog-server-pilot",
+      "tool": "Cargo 1.100.1, rustc 1.100.1, Ubuntu WSL2 x86_64",
+      "command": "cargo test --locked --features server-pilot --manifest-path tools/llog-scan-rust/Cargo.toml",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:13:30.8399791Z",
+      "artifact": "local-temp:adk3-upstream-audit/lattice-test.txt",
+      "sha256": "035df377ded29e90825f3cfb857b502c27c39d5f5a2bf93e10fc1c0de531fad4",
+      "observed": "77 passed on the archived 830bc093129b5c92c8c807cee6d80dbe9180425b revision"
+    },
+    {
+      "id": "adk-history",
+      "tool": "Gitleaks 8.30.1",
+      "command": "gitleaks git --redact=100 --no-banner --log-opts=--all --report-format=json --report-path <local-redacted-report>",
+      "exit_code": 1,
+      "timestamp": "2026-12-04T19:07:03.8672999Z",
+      "artifact": "local-temp:adk3-upstream-audit/gitleaks-adk-history.log",
+      "sha256": "c6347055f44ea7cec4e20a9325a38a48c8be94e351ad80f1cf9911187e7ef07e",
+      "observed": "281 commits; three generic-api-key matches classified as serialized source and binding SHA-256 fingerprints"
+    },
+    {
+      "id": "v2-control-plane-characterization",
+      "tool": "Agentic Discipline control plane",
+      "command": "agentic work verify --task TASK-d35e260c8a0a47e396c1b5cc17fb03d4 --session-file <local-session> --json",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:14:44.6653942Z",
+      "artifact": "local-temp:adk3-upstream-audit/phase0-verify.json",
+      "sha256": "f3fbe735bacad3b494b5a76b0acdd9896c9b8171caeb512fc08ea79bfed51b61",
+      "observed": "Verification PASS; phase and data preservation remain open."
+    },
+    {
+      "id": "observer-cli-integration",
+      "tool": "Cargo 1.100.1",
+      "command": "cargo test --locked --manifest-path crates/adk/Cargo.toml",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:19:48.7719199Z",
+      "artifact": "local-temp:adk3-upstream-audit/observer-test.txt",
+      "sha256": "94a140300f1e0fa019928a4a339cbecd9dafb0754be09cea366f3765c98b357a",
+      "observed": "Six integration tests passed, including input privacy, concurrency and atomic rollback."
+    },
+    {
+      "id": "observer-clippy",
+      "tool": "Clippy 1.100.1",
+      "command": "cargo clippy --locked --manifest-path crates/adk/Cargo.toml --all-targets -- -D warnings",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:19:50.2296581Z",
+      "artifact": "local-temp:adk3-upstream-audit/observer-clippy.txt",
+      "sha256": "4f70857f81905054b0deb677a6fe39525d784d9ef4063f3762944626b7133dfa",
+      "observed": "No warnings."
+    },
+    {
+      "id": "observer-release-build",
+      "tool": "Cargo 1.100.1",
+      "command": "cargo build --locked --release --manifest-path crates/adk/Cargo.toml",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:20:15.6064120Z",
+      "artifact": "local-temp:adk3-upstream-audit/observer-build.txt",
+      "sha256": "509543af68107ce43f949eadcfa44d5c457cf2d3c9dd8bbb26337369571e3ca4",
+      "observed": "Linux x64 release build in WSL2. Binary SHA-256 7e72dbff8a8ef66f3bfc588b8da710c240c1606c0e0edcc1973cc224f02f7027."
+    },
+    {
+      "id": "observer-osv",
+      "tool": "OSV querybatch API",
+      "command": "python <local-temp>/adk3-upstream-audit/observer-osv.py",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:20:59.565084Z",
+      "artifact": "local-temp:adk3-upstream-audit/observer-osv.json",
+      "sha256": "4dad92706883e1ad09ee40a7de58b52ecc611b4a6f813ad285fbe37a54543160",
+      "observed": "Zero advisories returned for 64 crates.io lockfile packages; C sources and runtime system libraries were outside this query."
+    },
+    {
+      "id": "observer-demo",
+      "tool": "Observer benchmark.py",
+      "command": "python3 crates/adk/examples/benchmark.py <release-binary> --samples 40",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:21:30.418679Z",
+      "artifact": "docs/execution/evidence/observer-demo.json",
+      "sha256": "a86445821c14d8e3534e754333549a82987e64c9d36ae06ad409ab363064188c",
+      "observed": "Two inserted and exported; replay deduplicated both. 40 status samples on Linux x64 under WSL2."
+    },
+    {
+      "id": "observer-secrets",
+      "tool": "Gitleaks 8.30.1",
+      "command": "gitleaks dir crates/adk --redact=100 --no-banner",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:21:59.9675794Z",
+      "artifact": "local-temp:adk3-upstream-audit/observer-gitleaks-summary.txt",
+      "sha256": "2a86a5ca52acab9907e9102ddd1af81b1ad1ffdde333189765bc60ee2bf193a3",
+      "observed": "No results in the prototype package."
+    },
+    {
+      "id": "observer-governed-completion",
+      "tool": "Agentic Discipline control plane",
+      "command": "agentic work finish --task TASK-ccb1da60d8ec453aaeb731215748cc91 --session-file <local-session> --json",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:24:06.5868229Z",
+      "artifact": "local-temp:adk3-upstream-audit/observer-integration-finish.json",
+      "sha256": "7ffaf4039db625119d88b808c3db18d62fe33b3ea2c35a1deed76befdd2b65dd",
+      "observed": "Completed prototype subtask after integration verification, checkpoint CHEC-0b0ff32ca2fa4235b4e0502bbadbb1ee."
+    },
+    {
+      "id": "v2-characterization-final-replay",
+      "tool": "pytest",
+      "command": "python -m pytest -q tests/test_v3_characterization.py",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:27:22.9314600Z",
+      "artifact": "local-temp:adk3-upstream-audit/phase0-characterization-final.txt",
+      "sha256": "f937d04e176fea417657c8f5852e46383d0cb5c34fd19e631d1ec3bb6da0e609",
+      "observed": "Five public-interface characterization cases passed after the Observer files were added."
+    },
+    {
+      "id": "dashboard-integration",
+      "tool": "Cargo 1.100.1",
+      "command": "cargo test --locked --manifest-path crates/adk/Cargo.toml",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:53:26.6838126Z",
+      "artifact": "local-temp:adk3-upstream-audit/dashboard-linux-test-final.log",
+      "sha256": "42c556dca4295c35b510911817f6985dfb83924b54e048d417957ec833674652",
+      "observed": "Ten integration tests passed, including dashboard authentication and read behavior while a write transaction is open."
+    },
+    {
+      "id": "dashboard-windows-package",
+      "tool": "package.py",
+      "command": "python crates/adk/install/package.py --binary <windows-release-executable> --target windows-x64 --out artifacts/adk-3.0.0-alpha.2",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:50:29.2592829Z",
+      "artifact": "artifacts/adk-3.0.0-alpha.2/adk-windows-x64.zip",
+      "sha256": "e36d2e6186a1a21bd822aa51f491091a8bec2477e654b9d31984628649eaaef0",
+      "observed": "Windows x64 package and checksum produced locally."
+    },
+    {
+      "id": "dashboard-linux-package",
+      "tool": "package.py",
+      "command": "python crates/adk/install/package.py --binary <linux-release-executable> --target linux-x64 --out artifacts/adk-3.0.0-alpha.2",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:49:05.8240692Z",
+      "artifact": "artifacts/adk-3.0.0-alpha.2/adk-linux-x64.tar.gz",
+      "sha256": "8f2e97fcbb83fbc4dbae718743b9fe49a4cc047432cb909527cf21a5e6c52fd9",
+      "observed": "Linux x64 package and checksum produced locally."
+    },
+    {
+      "id": "dashboard-windows-install",
+      "tool": "PowerShell and native ADK",
+      "command": "install.ps1 -BinDir <isolated-directory>; adk.exe --version; adk.exe setup --data-dir <isolated-data>; adk.exe status --data-dir <isolated-data>; install.ps1 -Uninstall -BinDir <isolated-directory>",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:50:29.9169016Z",
+      "artifact": "local-temp:adk3-upstream-audit/dashboard-windows-install.log",
+      "sha256": "50265d889e512684aa85e75b463c700128961fdc46ea4d7a2395b069ea5db218",
+      "observed": "Native Windows x64 install, idempotent reinstall, executable launch and uninstall preserving the database."
+    },
+    {
+      "id": "dashboard-linux-install",
+      "tool": "POSIX shell and native ADK in Ubuntu WSL2",
+      "command": "sh install.sh --bin-dir <isolated-directory>; adk --version; adk setup --data-dir <isolated-data>; sh install.sh --bin-dir <isolated-directory> --uninstall",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:49:07.3175731Z",
+      "artifact": "local-temp:adk3-upstream-audit/dashboard-linux-install.log",
+      "sha256": "26416d9c0c6b76ef78f6b69e151461b79645ec0f14c22bef1565ba9780b46af2",
+      "observed": "Linux x64 install, idempotent reinstall, executable launch and uninstall preserving the database."
+    },
+    {
+      "id": "dashboard-governed-completion",
+      "tool": "Agentic Discipline control plane",
+      "command": "agentic work finish --task TASK-b64139b241234d39b8c6838734ca58eb --session-file <local-session> --json",
+      "exit_code": 0,
+      "timestamp": "2026-12-04T19:54:12.4977441Z",
+      "artifact": "local-temp:adk3-upstream-audit/dashboard-work-finish.json",
+      "sha256": "b3ae7fe2fd693a950c4bff72cb78646289d1ed2d99de32df6bca9d9cd4b6400d",
+      "observed": "Dashboard and installer subtask completed after integration and focused concurrency verification."
+    }
+  ]
+}

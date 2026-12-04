@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Observer · Agentic Discipline</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a href="#register" class="skip">Ir al registro</a>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Agentic Discipline, vista general">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <strong>Agentic Discipline</strong>
+    </a>
+    <span class="product">Observer</span>
+    <span class="local"><i></i>En este equipo</span>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar" aria-label="Explorador de sesiones">
+      <button id="all-sessions" class="overview active" type="button" aria-pressed="true">
+        <span class="nav-icon" aria-hidden="true">◫</span> Vista general
+      </button>
+      <div class="sidebar-title"><h2>Sesiones</h2></div>
+      <label class="sr-only" for="session-search">Buscar sesiones</label>
+      <div class="search-field side-search">
+        <span class="search-icon" aria-hidden="true"></span>
+        <input id="session-search" type="search" maxlength="120" placeholder="Buscar sesión…" autocomplete="off">
+      </div>
+      <div id="session-list" class="session-list"></div>
+      <button type="button" id="more-sessions" class="ghost side-more" hidden>Más sesiones</button>
+    </aside>
+    <main id="main">
+      <div class="page-head">
+        <div><p class="breadcrumb" id="breadcrumb">Observer</p><h1 id="title">Actividad</h1></div>
+        <div class="head-actions">
+          <span id="demo-label" class="demo-tag" hidden>Datos de ejemplo</span>
+          <button class="button refresh" id="refresh" type="button"><span aria-hidden="true">↻</span> Actualizar</button>
+        </div>
+      </div>
+      <p id="status" class="notice" role="status" aria-live="polite">Cargando el almacén local…</p>
+      <section class="summary" aria-label="Resumen de la selección">
+        <div class="metrics card">
+          <section><h2>Eventos</h2><strong id="event-total">—</strong><small>En la selección</small></section>
+          <section><h2>Tokens de entrada</h2><strong id="input-total">—</strong><small id="input-note">Valores registrados</small></section>
+          <section><h2>Tokens de salida</h2><strong id="output-total">—</strong><small id="output-note">Valores registrados</small></section>
+        </div>
+        <section class="activity card" aria-labelledby="activity-title">
+          <div class="card-heading"><h2 id="activity-title">Actividad por día</h2><span>UTC</span></div>
+          <div id="chart" class="chart" aria-label="Filtrar por día"></div>
+          <p id="chart-empty" class="plain-empty" hidden>Sin eventos en esta selección.</p>
+        </section>
+      </section>
+      <section class="register card" id="register" aria-labelledby="register-title">
+        <header class="register-head">
+          <div><h2 id="register-title">Registro de eventos</h2><p>Orden de incorporación al almacén</p></div>
+          <span class="count" id="result-count" aria-live="polite"></span>
+        </header>
+        <form class="filters" id="filters" role="search" aria-label="Filtrar el registro">
+          <label class="filter-search">Buscar eventos
+            <span class="search-field"><i class="search-icon" aria-hidden="true"></i>
+              <input id="query" type="search" placeholder="ID, sesión, tipo o métrica…" maxlength="120" autocomplete="off">
+            </span>
+          </label>
+          <label>Tipo<select id="kind"><option value="">Todos los tipos</option></select></label>
+          <label>Fecha UTC<input id="day" type="date"></label>
+          <button id="clear" class="ghost" type="button" disabled>Limpiar</button>
+        </form>
+        <div id="record-layout" class="record-layout">
+          <div class="results">
+            <div class="table-scroll">
+              <table id="records">
+                <thead><tr><th scope="col">Evento</th><th scope="col">Sesión</th><th scope="col">Medición</th><th scope="col">Hora UTC</th></tr></thead>
+                <tbody id="events"></tbody>
+              </table>
+            </div>
+            <div id="empty" class="empty" hidden>
+              <strong id="empty-title">Sin eventos</strong>
+              <p id="empty-description"></p>
+            </div>
+            <footer id="pager" hidden><button id="load-more" class="button" type="button">Ver eventos anteriores</button></footer>
+          </div>
+          <aside id="details" class="details" aria-labelledby="detail-title" tabindex="-1" hidden>
+            <header><p>Detalle del evento</p><button id="close-detail" class="ghost close" type="button" aria-label="Cerrar detalle">×</button></header>
+            <h3 id="detail-title"></h3>
+            <dl id="detail-fields"></dl>
+            <div class="detail-navigation">
+              <button id="detail-prev" class="ghost" type="button">← Anterior</button>
+              <button id="detail-next" class="ghost" type="button">Siguiente →</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
