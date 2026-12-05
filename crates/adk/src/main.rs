@@ -39,7 +39,7 @@ enum Command {
         #[arg(long)]
         input: PathBuf,
     },
-    /// Observe an explicitly selected Codex 0.151.0 rollout, read only and experimental.
+    /// Observe an explicitly selected Codex 0.151.0 to 0.173.x rollout, read only and experimental.
     ObserveCodex {
         #[arg(long)]
         rollout: PathBuf,

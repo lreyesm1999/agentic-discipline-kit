@@ -152,6 +152,60 @@ fn codex_resume_commits_only_complete_lines_and_filters_private_source_data() {
 }
 
 #[test]
+fn codex_accepts_only_verified_rollout_versions() {
+    let root = TempDir::new().unwrap();
+    let rollout = |version: &str| {
+        let path = root.path().join(format!("rollout-{version}.jsonl"));
+        let meta = json!({
+            "type": "session_meta", "timestamp": "2026-12-01T10:00:00Z",
+            "payload": {"id": "12345678-1234-4321-9876-0123456789ab", "cli_version": version},
+        });
+        let usage = json!({
+            "type": "event_msg", "timestamp": format!("2026-12-01T10:00:01.{}Z", version.len()),
+            "payload": {"type": "token_count", "info": {"total_token_usage": {
+                "input_tokens": 100, "cached_input_tokens": 40, "cache_write_input_tokens": 7,
+                "output_tokens": 25, "reasoning_output_tokens": 5, "total_tokens": 125
+            }}},
+        });
+        fs::write(&path, format!("{meta}\n{usage}\n")).unwrap();
+        command(root.path())
+            .args(["observe-codex", "--rollout"])
+            .arg(&path)
+            .output()
+            .unwrap()
+    };
+    for version in [
+        "0.151.0",
+        "0.167.0-alpha.3.2",
+        "0.169.1",
+        "0.171.0-alpha.13.2",
+        "0.173.0-alpha.4.1",
+    ] {
+        let output = rollout(version);
+        assert!(
+            output.status.success(),
+            "{version}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(json_output(output)["invalid"], 0, "{version}");
+    }
+    for version in [
+        "0.150.9",
+        "0.174.0",
+        "1.0.0",
+        "0.171",
+        "0.171.0.1",
+        "latest",
+    ] {
+        let output = rollout(version);
+        assert!(!output.status.success(), "{version} was accepted");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("unsupported Codex rollout version")
+        );
+    }
+}
+
+#[test]
 fn a_conflicting_event_id_rolls_back_the_entire_batch() {
     let root = TempDir::new().unwrap();
     let input = root.path().join("events.jsonl");

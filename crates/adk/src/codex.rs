@@ -13,7 +13,10 @@ use crate::{
     store::{BatchCounts, CodexStore, Cursor},
 };
 
-const CLI_VERSION: &str = "0.151.0";
+/// Codex CLI releases whose session_meta and token_count records were checked against this
+/// adapter: 0.151.0 up to the 0.173 line, pre-releases included.
+const OLDEST_CLI: (u64, u64, u64) = (0, 151, 0);
+const NEWEST_CLI_MINOR: (u64, u64) = (0, 173);
 const ADAPTER_VERSION: &str = "1";
 const MAX_LINES: usize = 128;
 const MAX_BATCH_BYTES: u64 = 8 * 1024 * 1024;
@@ -102,8 +105,8 @@ fn process(store: &mut CodexStore, path: &Path, key: &str) -> Result<Progress> {
     if header.kind != "session_meta" || !is_uuid(metadata.id) {
         return Err("invalid Codex session metadata record".into());
     }
-    if metadata.cli_version != CLI_VERSION {
-        return Err("unsupported Codex rollout version; expected 0.151.0".into());
+    if !supported_cli(metadata.cli_version) {
+        return Err("unsupported Codex rollout version; expected 0.151.0 to 0.173.x".into());
     }
     let session = digest("codex-session", metadata.id.to_ascii_lowercase().as_bytes());
     let signature = digest("rollout-header", &line);
@@ -283,6 +286,21 @@ fn normalize(
         "source": { "adapter": "codex", "adapter_version": ADAPTER_VERSION },
         "attributes": { "provider": "openai" }, "measurement": measurement,
     }))?)
+}
+
+fn supported_cli(version: &str) -> bool {
+    let core = version.split_once('-').map_or(version, |(core, _)| core);
+    let mut parts = core.split('.').map(|part| {
+        Some(part)
+            .filter(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+            .and_then(|part| part.parse::<u64>().ok())
+    });
+    let (Some(Some(major)), Some(Some(minor)), Some(Some(patch)), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    (major, minor, patch) >= OLDEST_CLI && (major, minor) <= NEWEST_CLI_MINOR
 }
 
 fn is_uuid(value: &str) -> bool {
