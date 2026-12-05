@@ -360,10 +360,14 @@
       "verifiers": [
         "Scoped Rust, browser or controlled runtime checks"
       ],
-      "evidence": [],
-      "status": "PLANNED",
-      "blockers": [],
-      "next_action": "Design bounded interval and resource queries using verified source events."
+      "evidence": [
+        "docs/execution/evidence/ADK3-132.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [
+        "Codex and Claude Code emit no turn or tool durations, so their active time stays unknown"
+      ],
+      "next_action": "Derive turn and tool intervals once a source emits start and end events, and check the view with a real screen reader"
     },
     {
       "id": "ADK3-140",

@@ -175,7 +175,7 @@ function main() {
   const require = (text, where) => {
     if (messages[text] === undefined && !languageNeutral.has(text)) missing.set(text, where);
   };
-  for (const file of ["index.html"]) {
+  for (const file of ["index.html", "404.html"]) {
     for (const text of markupTexts(read(file))) require(text, file);
   }
   for (const file of ["app.js", "project.js"]) {
