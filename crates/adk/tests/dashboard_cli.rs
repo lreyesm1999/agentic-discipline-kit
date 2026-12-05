@@ -99,7 +99,11 @@ fn embedded_demo_is_isolated_and_api_requires_local_authenticated_requests() {
     assert!(unauthenticated.starts_with("HTTP/1.1 401"));
     let (missing, page) = dashboard.request("GET", "/no-such-page", &dashboard.host, "");
     assert!(missing.starts_with("HTTP/1.1 404"));
-    assert!(missing.to_ascii_lowercase().contains("content-type: text/html"));
+    assert!(
+        missing
+            .to_ascii_lowercase()
+            .contains("content-type: text/html")
+    );
     assert!(page.contains("Página no encontrada"));
     let (missing_api, error) = dashboard.request("GET", "/api/v1/missing", &dashboard.host, "");
     assert!(missing_api.starts_with("HTTP/1.1 404"));
@@ -500,4 +504,118 @@ fn install_is_idempotent_and_uninstall_preserves_user_data_and_other_executables
         assert!(!result.status.success());
         assert_eq!(fs::read_to_string(&path).unwrap(), "other executable");
     }
+}
+
+#[test]
+fn dashboard_imports_codex_sessions_that_appear_while_it_runs() {
+    let root = TempDir::new().unwrap();
+    let sessions = root.path().join("sessions");
+    fs::create_dir_all(&sessions).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_adk"))
+        .arg("--data-dir")
+        .arg(root.path())
+        .args(["ui", "--no-open", "--watch-codex"])
+        .arg(&sessions)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut address = String::new();
+    BufReader::new(child.stdout.as_mut().unwrap())
+        .read_line(&mut address)
+        .unwrap();
+    assert!(address.starts_with("http://127.0.0.1:"), "{address}");
+
+    let day = sessions.join("2026/12/05");
+    fs::create_dir_all(&day).unwrap();
+    let meta = serde_json::json!({
+        "type": "session_meta", "timestamp": "2026-12-05T10:00:00Z",
+        "payload": {"id": "12345678-1234-4321-9876-0123456789ab", "cli_version": "0.173.0-alpha.4.1"},
+    });
+    let usage = serde_json::json!({
+        "type": "event_msg", "timestamp": "2026-12-05T10:00:01Z",
+        "payload": {"type": "token_count", "info": {"total_token_usage": {
+            "input_tokens": 10, "output_tokens": 2
+        }}},
+    });
+    fs::write(day.join("rollout-new.jsonl"), format!("{meta}\n{usage}\n")).unwrap();
+
+    let events = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_adk"))
+            .arg("--data-dir")
+            .arg(root.path())
+            .arg("status")
+            .output()
+            .unwrap();
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()["events"]
+            .as_u64()
+            .unwrap()
+    };
+    let mut seen = 0;
+    for _ in 0..100 {
+        seen = events();
+        if seen == 3 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(seen, 3);
+}
+
+#[test]
+fn watch_codex_is_refused_in_demo_mode() {
+    let root = TempDir::new().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_adk"))
+        .arg("--data-dir")
+        .arg(root.path())
+        .args(["ui", "--no-open", "--demo", "--watch-codex"])
+        .arg(root.path())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+}
+
+#[test]
+fn a_project_filter_skips_events_without_a_project() {
+    let root = TempDir::new().unwrap();
+    let rollout = root.path().join("rollout.jsonl");
+    let meta = serde_json::json!({
+        "type": "session_meta", "timestamp": "2026-12-05T10:00:00Z",
+        "payload": {"id": "12345678-1234-4321-9876-0123456789ab", "cli_version": "0.151.0"},
+    });
+    let usage = serde_json::json!({
+        "type": "event_msg", "timestamp": "2026-12-05T10:00:01Z",
+        "payload": {"type": "token_count", "info": {"total_token_usage": {
+            "input_tokens": 10, "output_tokens": 2
+        }}},
+    });
+    fs::write(&rollout, format!("{meta}\n{usage}\n")).unwrap();
+    let imported = Command::new(env!("CARGO_BIN_EXE_adk"))
+        .arg("--data-dir")
+        .arg(root.path())
+        .args(["observe-codex", "--rollout"])
+        .arg(&rollout)
+        .output()
+        .unwrap();
+    assert!(imported.status.success(), "{imported:?}");
+    let dashboard = Dashboard::start(root.path(), false);
+    for query in [
+        "project=agentic-discipline",
+        "project=agentic-discipline&include_sessions=false",
+    ] {
+        let page = dashboard.get_data(&format!("/api/v1/dashboard?{query}"));
+        assert_eq!(
+            page["events"].as_array().map(Vec::len),
+            Some(0),
+            "{query}: {page}"
+        );
+    }
+    let everything = dashboard.get_data("/api/v1/dashboard");
+    assert_eq!(
+        everything["events"].as_array().map(Vec::len),
+        Some(3),
+        "{everything}"
+    );
 }

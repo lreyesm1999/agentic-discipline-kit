@@ -39,11 +39,20 @@ enum Command {
         #[arg(long)]
         input: PathBuf,
     },
-    /// Observe an explicitly selected Codex 0.151.0 to 0.173.x rollout, read only and experimental.
+    /// Observe Codex 0.151.0 to 0.173.x rollouts, read only and experimental.
     ObserveCodex {
-        #[arg(long)]
-        rollout: PathBuf,
-        /// Continue polling this same rollout for complete appended records.
+        /// Read one explicitly selected rollout.
+        #[arg(
+            long,
+            required_unless_present = "sessions_dir",
+            conflicts_with = "sessions_dir"
+        )]
+        rollout: Option<PathBuf>,
+        /// Read every rollout under a Codex sessions directory; without a value,
+        /// $CODEX_HOME/sessions or ~/.codex/sessions.
+        #[arg(long, value_name = "DIR", num_args = 0..=1)]
+        sessions_dir: Option<Option<PathBuf>>,
+        /// Keep polling for appended records and, with --sessions-dir, for new sessions.
         #[arg(long)]
         follow: bool,
     },
@@ -66,6 +75,10 @@ enum Command {
         /// Print the address without launching a browser.
         #[arg(long)]
         no_open: bool,
+        /// Import Codex sessions while the dashboard runs, including new ones; without a
+        /// value, $CODEX_HOME/sessions or ~/.codex/sessions.
+        #[arg(long, value_name = "DIR", num_args = 0..=1, conflicts_with = "demo")]
+        watch_codex: Option<Option<PathBuf>>,
     },
     /// Copy this binary into the per-user executable directory.
     Install {
@@ -104,10 +117,21 @@ fn run(cli: Cli) -> Result<()> {
                 json!({"inserted": inserted, "duplicates": duplicates})
             );
         }
-        Command::ObserveCodex { rollout, follow } => {
+        Command::ObserveCodex {
+            rollout,
+            sessions_dir,
+            follow,
+        } => {
             let database = database()?;
             store::setup(&database)?;
-            codex::observe(&database, &rollout, follow)?;
+            match (rollout, sessions_dir) {
+                (Some(rollout), _) => codex::observe(&database, &rollout, follow)?,
+                (None, Some(directory)) => {
+                    let directory = directory.map_or_else(codex::default_sessions, Ok)?;
+                    codex::observe_directory(&database, &directory, follow, true)?;
+                }
+                (None, None) => return Err("supply --rollout or --sessions-dir".into()),
+            }
         }
         Command::Export { limit, all } => store::export(
             &database()?,
@@ -122,6 +146,7 @@ fn run(cli: Cli) -> Result<()> {
             demo,
             port,
             no_open,
+            watch_codex,
         } => {
             let temporary = demo.then(tempfile::tempdir).transpose()?;
             let database = match &temporary {
@@ -131,6 +156,16 @@ fn run(cli: Cli) -> Result<()> {
             store::setup(&database)?;
             if demo {
                 store::import(&database, &include_bytes!("../dashboard/demo.jsonl")[..])?;
+            }
+            if let Some(directory) = watch_codex {
+                let directory = directory.map_or_else(codex::default_sessions, Ok)?;
+                let watched = database.clone();
+                std::thread::spawn(move || {
+                    if let Err(error) = codex::observe_directory(&watched, &directory, true, false)
+                    {
+                        eprintln!("adk: Codex import stopped: {error}");
+                    }
+                });
             }
             web::serve(database, port, demo, no_open)?;
         }

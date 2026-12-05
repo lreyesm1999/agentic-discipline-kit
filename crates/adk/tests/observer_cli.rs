@@ -311,3 +311,98 @@ fn concurrent_imports_insert_a_shared_event_only_once() {
         1
     );
 }
+
+fn codex_rollout(path: &Path, id: &str, version: &str, input_tokens: u64) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let meta = json!({
+        "type": "session_meta", "timestamp": "2026-12-01T10:00:00Z",
+        "payload": {"id": id, "cli_version": version},
+    });
+    let usage = json!({
+        "type": "event_msg", "timestamp": "2026-12-01T10:00:01Z",
+        "payload": {"type": "token_count", "info": {"total_token_usage": {
+            "input_tokens": input_tokens, "output_tokens": 25
+        }}},
+    });
+    fs::write(path, format!("{meta}\n{usage}\n")).unwrap();
+}
+
+fn json_lines(output: &Output) -> Vec<Value> {
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+#[test]
+fn codex_sessions_directory_imports_every_supported_rollout_once() {
+    let root = TempDir::new().unwrap();
+    let sessions = root.path().join("codex/sessions");
+    let day = sessions.join("2026/12/01");
+    codex_rollout(
+        &day.join("rollout-a.jsonl"),
+        "12345678-1234-4321-9876-0123456789ab",
+        "0.171.0-alpha.13.2",
+        100,
+    );
+    codex_rollout(
+        &sessions.join("2026/11/30/rollout-b.jsonl"),
+        "22345678-1234-4321-9876-0123456789ab",
+        "0.151.0",
+        200,
+    );
+    codex_rollout(
+        &day.join("rollout-future.jsonl"),
+        "32345678-1234-4321-9876-0123456789ab",
+        "0.190.0",
+        300,
+    );
+    fs::write(day.join("rollout-empty.jsonl"), "").unwrap();
+    fs::write(day.join("notes.txt"), "not a rollout").unwrap();
+
+    let scan = |args: &[&str]| {
+        command(root.path())
+            .arg("observe-codex")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let first = scan(&["--sessions-dir", sessions.to_str().unwrap()]);
+    let batches = json_lines(&first);
+    assert_eq!(batches.len(), 2, "{batches:?}");
+    assert!(batches.iter().all(|batch| batch["inserted"] == 3));
+    let mut names: Vec<_> = batches
+        .iter()
+        .map(|batch| batch["rollout"].as_str().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["rollout-a.jsonl", "rollout-b.jsonl"]);
+    let warnings = String::from_utf8_lossy(&first.stderr);
+    assert!(warnings.contains("rollout-future.jsonl"), "{warnings}");
+    assert!(
+        warnings.contains("unsupported Codex rollout version"),
+        "{warnings}"
+    );
+    assert!(!warnings.contains(sessions.to_str().unwrap()), "{warnings}");
+
+    assert!(json_lines(&scan(&["--sessions-dir", sessions.to_str().unwrap()])).is_empty());
+
+    codex_rollout(
+        &day.join("rollout-c.jsonl"),
+        "42345678-1234-4321-9876-0123456789ab",
+        "0.173.0-alpha.4.1",
+        400,
+    );
+    let default_location = command(root.path())
+        .env("CODEX_HOME", root.path().join("codex"))
+        .args(["observe-codex", "--sessions-dir"])
+        .output()
+        .unwrap();
+    let batches = json_lines(&default_location);
+    assert_eq!(batches.len(), 1, "{batches:?}");
+    assert_eq!(batches[0]["rollout"], "rollout-c.jsonl");
+
+    let status = json_output(command(root.path()).arg("status").output().unwrap());
+    assert_eq!(status["events"], 9);
+}

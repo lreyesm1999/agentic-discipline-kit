@@ -1,6 +1,7 @@
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -76,6 +77,115 @@ pub fn observe(database: &Path, rollout: &Path, follow: bool) -> Result<()> {
             Progress::Retry => std::thread::sleep(Duration::from_millis(50)),
         }
     }
+}
+
+/// Import every rollout under a Codex sessions directory, resuming each from its own cursor.
+/// With `follow`, keep rescanning so new sessions and appended records are imported as they
+/// appear. A rollout the adapter refuses is reported once by file name and then left alone.
+pub fn observe_directory(
+    database: &Path,
+    sessions: &Path,
+    follow: bool,
+    report: bool,
+) -> Result<()> {
+    if !sessions.is_dir() && !follow {
+        return Err("the Codex sessions directory does not exist".into());
+    }
+    let mut store = CodexStore::open(database)?;
+    let mut keys: HashMap<PathBuf, String> = HashMap::new();
+    let mut refused: HashSet<PathBuf> = HashSet::new();
+    loop {
+        let mut busy = false;
+        for path in rollouts(sessions) {
+            if refused.contains(&path) {
+                continue;
+            }
+            let name = path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            let key = match keys.get(&path) {
+                Some(key) => key.clone(),
+                None => match fs::canonicalize(&path) {
+                    Ok(canonical) => {
+                        let key = digest("rollout-path", canonical.as_os_str().as_encoded_bytes());
+                        keys.insert(path.clone(), key.clone());
+                        key
+                    }
+                    Err(_) => continue,
+                },
+            };
+            match process(&mut store, &path, &key) {
+                Ok(Progress::Committed(counts)) => {
+                    busy = true;
+                    if report {
+                        let mut line = serde_json::to_value(&counts)?;
+                        line["rollout"] = json!(name);
+                        let mut output = std::io::stdout().lock();
+                        serde_json::to_writer(&mut output, &line)?;
+                        writeln!(output)?;
+                        output.flush()?;
+                    }
+                }
+                Ok(Progress::Retry) => busy = true,
+                Ok(Progress::Idle) => {}
+                Err(error) => {
+                    eprintln!("adk: skipped {name}: {error}");
+                    refused.insert(path);
+                }
+            }
+        }
+        match (busy, follow) {
+            (true, _) => std::thread::sleep(Duration::from_millis(20)),
+            (false, false) => return Ok(()),
+            (false, true) => std::thread::sleep(Duration::from_secs(2)),
+        }
+    }
+}
+
+/// Codex keeps rollouts as `sessions/YYYY/MM/DD/rollout-*.jsonl`. Symbolic links are not
+/// followed and the walk stops a few levels down.
+fn rollouts(sessions: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![(sessions.to_path_buf(), 0)];
+    while let Some((directory, depth)) = pending.pop() {
+        let Ok(entries) = fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if kind.is_dir() && depth < 4 {
+                pending.push((entry.path(), depth + 1));
+            } else if kind.is_file() && name.starts_with("rollout-") && name.ends_with(".jsonl") {
+                found.push(entry.path());
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// `$CODEX_HOME/sessions`, or `.codex/sessions` in the user's home directory.
+pub fn default_sessions() -> Result<PathBuf> {
+    let absolute = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    absolute("CODEX_HOME")
+        .or_else(|| {
+            absolute(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+                .map(|home| home.join(".codex"))
+        })
+        .map(|codex| codex.join("sessions"))
+        .ok_or_else(|| {
+            "the Codex sessions directory is unknown; supply --sessions-dir <DIR>".into()
+        })
 }
 
 enum Progress {

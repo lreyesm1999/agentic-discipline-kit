@@ -52,14 +52,17 @@ adk --data-dir ./observer-data export --all > retained-events.jsonl
 
 Replaying the synthetic example reports zero inserts and two duplicates. Export emits events in ingestion order. The single-event export and the streamed CLI export preserve exact integer measurements. Use a closed-store backup before importing cumulative events if you need to return to the previous binary.
 
-## Read one Codex rollout
+## Read Codex rollouts
 
 ```sh
 adk --data-dir ./observer-data observe-codex --rollout /path/to/rollout.jsonl
 adk --data-dir ./observer-data observe-codex --rollout /path/to/rollout.jsonl --follow
+adk observe-codex --sessions-dir
+adk observe-codex --sessions-dir /path/to/codex/sessions --follow
+adk ui --watch-codex
 ```
 
-This experimental opt-in reader accepts the rollout metadata from Codex CLI 0.151.0 through 0.173.x, pre-releases included. It reads the named file only and follows complete appended lines when requested. It keeps a SQLite cursor and commits it in the same transaction as normalized events. After a truncation or replacement, header and preceding-byte hashes detect common discontinuities and trigger an idempotent replay. Batch summaries report inserted, duplicate, conflicting, invalid and skipped observations. Ctrl+C stops following. The reader records a pseudonymous session observation and the input, output, cached input and reasoning totals when present. Paths, contents of prompts and replies, credentials and configuration are excluded from normalized observations. Session state remains unknown unless a supported lifecycle event provides a terminal state.
+This experimental opt-in reader accepts the rollout metadata from Codex CLI 0.151.0 through 0.173.x, pre-releases included. With `--rollout` it reads the named file only and follows complete appended lines when requested. With `--sessions-dir` it reads every `rollout-*.jsonl` under the directory, by default `$CODEX_HOME/sessions` or `~/.codex/sessions`; `--follow` keeps rescanning so new sessions are imported as they appear. Each file keeps its own cursor, so repeated scans only read new records. A rollout from an unsupported version is reported once by file name and skipped. `adk ui --watch-codex` runs the same import in the background while the dashboard is open, so new sessions appear without a manual step; it cannot be combined with `--demo`. It keeps a SQLite cursor and commits it in the same transaction as normalized events. After a truncation or replacement, header and preceding-byte hashes detect common discontinuities and trigger an idempotent replay. Batch summaries report inserted, duplicate, conflicting, invalid and skipped observations. Ctrl+C stops following. The reader records a pseudonymous session observation and the input, output, cached input and reasoning totals when present. Paths, contents of prompts and replies, credentials and configuration are excluded from normalized observations. Session state remains unknown unless a supported lifecycle event provides a terminal state.
 
 Imported v1 token measurements without explicit semantics retain their historical delta behavior. Cumulative samples contribute the increase since their previous comparable observation even if the first sample is outside the current filter. The first snapshot provides a baseline. A decrease is counted as partial evidence, and the observer waits for the series to recover to its previous high-water mark. A confirmed reset requires a distinct counter ID. Estimates, inferred amounts and gauges are excluded from measured or reported totals. Cache and reasoning remain separate because they can overlap input and output.
 
