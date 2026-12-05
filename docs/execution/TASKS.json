@@ -54,10 +54,10 @@
       ],
       "status": "IMPLEMENTED",
       "blockers": [
-        "History secret scan and signature verification pending",
+        "Signature verification pending",
         "Intelligence cannot be incorporated without a written license"
       ],
-      "next_action": "Scan source history for secrets and qualify the LatticeLog collector restart that failed once in ten runs"
+      "next_action": "Verify commit signatures of the pinned sources"
     },
     {
       "id": "ADK3-003",
@@ -418,10 +418,14 @@
       "verifiers": [
         "Scoped Rust, browser or controlled runtime checks"
       ],
-      "evidence": [],
-      "status": "PLANNED",
-      "blockers": [],
-      "next_action": "Obtain the required control-plane authorization for the protected CI path."
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [
+        "PR #50 (Rust CI job) needs an admin merge because it changes a protected path"
+      ],
+      "next_action": "Merge PR #50 and repeat the sustained run with Codex sessions active"
     },
     {
       "id": "ADK3-210",

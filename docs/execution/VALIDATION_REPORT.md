@@ -96,8 +96,8 @@ Playwright con Chromium sobre Windows ejecutó `crates/adk/tests/browser.cjs` co
 | CPU en reposo durante 120 s | 0,11 %, antes 0,90 % | 0,09 % | ≤ 0,5 % |
 
 - Windows: las pruebas, compiladas para `x86_64-pc-windows-gnullvm` y ejecutadas en Windows nativo, pasaron todas en 4 de 4 ejecuciones (26 pruebas).
-- Entorno: en WSL, la primera ejecución de un binario recién enlazado falló 3 veces de unas 8 con memoria corrupta: un salto a una dirección de la pila, un nodo de `BTreeMap` en la dirección `0x27d` y una precondición de `RawVec`. El mismo binario pasó en todas las repeticiones posteriores, más de 25, y una vez `rustc` también terminó con SIGSEGV al compilar la dependencia `time`. No hay código `unsafe` en el paquete. Se atribuye al entorno WSL, pero la causa no está confirmada.
-- Pendiente: medir en macOS y repetir la prueba de navegador con el esquema 2.
+- Entorno: en WSL, la primera ejecución de un binario recién enlazado falló 3 veces de unas 8 con memoria corrupta, y `rustc` terminó con SIGSEGV dos veces. No hay código `unsafe` en el paquete. El mismo día Windows se detuvo con pantallas azules de códigos distintos (`0x0A`, y antes `0x1E`, `0x50` y `0x20001`), la máquina virtual de WSL se cayó tres veces y Git Credential Manager terminó con `AccessViolationException`. El patrón apunta a memoria inestable en el equipo de pruebas, no al Observer; la causa no está confirmada.
+- Pendiente: medir en macOS. La prueba de navegador con el esquema 2 pasó (ver [uso prolongado](#uso-prolongado-del-observer)).
 
 | Herramienta y comando | Código | Hora UTC | Artefacto bajo TEMP, carpeta adk3-upstream-audit | SHA-256 del artefacto |
 | --- | --- | --- | --- | --- |
@@ -109,6 +109,35 @@ Playwright con Chromium sobre Windows ejecutó `crates/adk/tests/browser.cjs` co
 | PowerShell `measure-windows.ps1` con el binario nativo de Windows; hora de escritura | 0 | 2026-12-05T19:49:27.386353400Z | `observer-windows-overhead.json` | `71b24f53cc69d4105526ac51873d95b519f2ba758ea5d87254a951bd2453c008` |
 | Pruebas compiladas para Windows y ejecutadas en Windows nativo; hora de escritura | 0 | 2026-12-05T19:52:11.022823000Z | `observer-windows-tests.txt` | `65209201ba45f22be41f4081877f81b6b0993e9752ff65115c0acde9d31e6eae` |
 
+
+## Uso prolongado del Observer
+
+ADK3-141. El dashboard, con el binario release que registra la causa de cada lectura fallida, siguió durante 60 minutos las carpetas reales de Codex y Claude Code sobre una copia del almacén real, mientras varias sesiones de Claude Code trabajaban en paralelo. Un muestreador consultó cada minuto la CPU y la memoria del proceso, `/api/v1/context` y `/api/v1/sessions`, y el retraso entre la última escritura de un archivo de sesión y la última señal que muestra el dashboard. Al terminar, esperó 90 s, importó desde cero las dos carpetas en un almacén limpio y comparó los identificadores de evento.
+
+| Medida | Resultado | Objetivo |
+| --- | --- | --- |
+| Duración y muestras | 60 min, 59 muestras, 737 eventos nuevos | — |
+| Eventos perdidos frente a una importación desde cero | 0 de 259.528 | 0 |
+| Respuestas HTTP fallidas | 0 | 0 |
+| CPU media del proceso, con ingestión activa | 0,39 % (p50 0,1 %, p95 0,9 %) | ≤ 0,5 % en reposo |
+| Memoria | 13,4 MB (pico 16,1 MB) | ≤ 50 MB |
+| `/api/v1/context` y `/api/v1/sessions`, p95 | 155 ms y 197 ms | ≤ 1 s |
+| Retraso de Claude Code, p50 y p95 | 8,4 s y 36,1 s | — |
+
+- El retraso máximo, 1.621 s en una sola muestra, no fue una pérdida: la comparación final no encontró eventos ausentes. La medida compara la hora de escritura del archivo con la última señal, así que crece cuando una sesión escribe en su transcripción sin nuevas respuestas de la API, por ejemplo mientras ejecuta una herramienta larga. Es la explicación probable; no se comprobó qué archivo fue.
+- Un 503 apareció una vez, a los 6 minutos de un primer intento con el binario anterior, que no registraba la causa. No se repitió en 114 minutos de muestreo con el binario nuevo, repartidos en tres intentos; dos de ellos se cortaron a los 28 y 26 minutos por caídas de WSL y de la sesión de trabajo. La causa sigue sin conocerse; el binario nuevo la escribirá en su salida de error si vuelve a ocurrir.
+- No hubo sesiones de Codex durante la medición, así que no hay retraso medido para Codex.
+- La medición en Windows nativo no se hizo: Microsoft Defender puso en cuarentena el `adk.exe` release recién compilado como `Trojan:Win32/Sabsik.FL.A!ml`, una detección heurística habitual en binarios sin firmar. No se creó ninguna exclusión. Para distribuir el binario en Windows hará falta firmarlo o comunicar el falso positivo.
+- Windows nativo: las pruebas compiladas para `x86_64-pc-windows-gnullvm` pasaron todas (39). Las cuatro que limitan el tamaño de archivo con `ulimit` sólo existen en Unix.
+- CI: el job `rust` del [PR #50](https://github.com/lreyesm1999/agentic-discipline-kit/pull/50) ejecuta fmt, clippy y las pruebas en `ubuntu-latest` y `windows-latest`. Pasó en una rama de prueba que combinaba ese PR con este; falta fusionarlo, con el bypass de administrador, porque cambia una ruta protegida.
+
+| Herramienta y comando | Código | Hora UTC | Artefacto en TEMP, carpeta adk3-upstream-audit | SHA-256 |
+| --- | --- | --- | --- | --- |
+| Python `sustain.py` (copiado como `observer-sustain.py`), 60 min contra el dashboard en el puerto 8788 | 0 | 2026-12-05T23:29:35Z | `observer-sustain-60m.json` | `5a2d03d6454e811fa331712d3db7c220f28b4ec6713aff8438d11eec9a04a241` |
+| Script del muestreador | — | 2026-12-05T23:34:05Z | `observer-sustain.py` | `761087fb786517c93c11a255f961a51f5a079a5276226659a26928de996d70c9` |
+| Pruebas compiladas para Windows y ejecutadas en Windows nativo | 0 | 2026-12-05T22:04:37Z | `observer-windows-tests-2.txt` | `912282939b3cc9f5284da783a3b01a0f37e7fd5ff2654d9bb327bd0d3a6d1d8f` |
+| Playwright con Chromium `node crates/adk/tests/browser.cjs`, binario de WSL | 0 | 2026-12-05T22:30:12Z | `observer-404-browser.txt` | `f907e4a01e135652651b0faf3e35ee05970a0c240fb769dbe81b09a53b0bced9` |
+| GitHub Actions, job `rust` en la rama de prueba | 0 | 2026-12-05T21:09Z | [ejecución 47569530428](https://github.com/lreyesm1999/agentic-discipline-kit/actions/runs/47569530428) | — |
 
 ## Revisión visual de la consola Observer
 
