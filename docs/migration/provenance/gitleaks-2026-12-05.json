@@ -1,0 +1,84 @@
+{
+ "schema_version": 1,
+ "tool": "gitleaks 8.30.1",
+ "config": "default",
+ "command": "gitleaks git <mirror>.git --log-opts=\"--all\" --redact --report-format json --report-path <repo>-gitleaks.json --no-banner",
+ "targets": "git clone --mirror into a scratch folder outside the repository (ADK and LatticeLog from local checkouts; SkillMesh and Intelligence from GitHub, including refs/pull/*)",
+ "raw_reports": "kept outside the repository because they contain author identities; only their SHA-256 is recorded",
+ "repos": [
+  {
+   "repo": "ADK",
+   "exit_code": 1,
+   "start_utc": "2026-12-05T22:41:29Z",
+   "end_utc": "2026-12-05T22:41:29Z",
+   "commits_scanned": 319,
+   "findings": 3,
+   "raw_report_sha256": "88b0d278a69e249a047006de86c071532ba1e3a8c89a96039a291c2880a9ebfc",
+   "items": [
+    {
+     "commit": "e41440d1dadfc6e493e033ff7eeb4dcdaeebed3b",
+     "path": "docs/v2/evidence/validation.json",
+     "line": 48,
+     "rule": "generic-api-key",
+     "entropy": 3.8,
+     "disposition": "false_positive: value is a SHA-256 file digest in an artifact fingerprint map, keyed by a test file name"
+    },
+    {
+     "commit": "0f40dfebc75e3dffbb297b950876de8e18aa2dea",
+     "path": "docs/v2/evidence/validation.json",
+     "line": 43,
+     "rule": "generic-api-key",
+     "entropy": 3.89,
+     "disposition": "false_positive: value is a SHA-256 file digest in an artifact fingerprint map, keyed by a test file name"
+    },
+    {
+     "commit": "0f40dfebc75e3dffbb297b950876de8e18aa2dea",
+     "path": "docs/v2/evidence/dogfood.json",
+     "line": 50,
+     "rule": "generic-api-key",
+     "entropy": 3.89,
+     "disposition": "false_positive: value is a SHA-256 file digest in an artifact fingerprint map, keyed by a test file name"
+    }
+   ]
+  },
+  {
+   "repo": "Intelligence",
+   "exit_code": 0,
+   "start_utc": "2026-12-05T22:41:30Z",
+   "end_utc": "2026-12-05T22:41:30Z",
+   "commits_scanned": 52,
+   "findings": 0,
+   "raw_report_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+   "items": []
+  },
+  {
+   "repo": "LatticeLog",
+   "exit_code": 1,
+   "start_utc": "2026-12-05T22:41:30Z",
+   "end_utc": "2026-12-05T22:41:31Z",
+   "commits_scanned": 102,
+   "findings": 1,
+   "raw_report_sha256": "6800075a2b68a991a4064c67fed87c335e7e570e4be7ea8bc55331e367b76452",
+   "items": [
+    {
+     "commit": "cef5426f8f7a1a77b6e3c8038b9c1956c43ca043",
+     "path": "tests/LatticeLog.Tests/TlsTests.cs",
+     "line": 19,
+     "rule": "generic-api-key",
+     "entropy": 3.62,
+     "disposition": "false_positive: match is the C# type name X509Certificate2 following the tuple element name Password; the test generates its certificate at runtime; file belongs to the removed .NET engine and is absent at pin 830bc093"
+    }
+   ]
+  },
+  {
+   "repo": "SkillMesh",
+   "exit_code": 0,
+   "start_utc": "2026-12-05T22:41:31Z",
+   "end_utc": "2026-12-05T22:41:31Z",
+   "commits_scanned": 37,
+   "findings": 0,
+   "raw_report_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+   "items": []
+  }
+ ]
+}
