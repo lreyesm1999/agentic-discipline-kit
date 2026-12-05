@@ -82,6 +82,20 @@ impl Event {
         stored.received_at.clone_from(&self.received_at);
         self == &stored
     }
+
+    /// Claude Code copies earlier messages into the transcript of a resumed or forked
+    /// session. The copy reports the same API response under another session, so it is the
+    /// same observation and must not be counted twice.
+    pub fn matches_copy(&self, mut stored: Self) -> bool {
+        if self.source.adapter != "claude-code" {
+            return false;
+        }
+        stored.received_at.clone_from(&self.received_at);
+        stored.project_id.clone_from(&self.project_id);
+        stored.session_id.clone_from(&self.session_id);
+        stored.agent_id.clone_from(&self.agent_id);
+        self == &stored
+    }
 }
 
 pub fn decode(content: &[u8]) -> Result<Event> {

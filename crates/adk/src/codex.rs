@@ -18,9 +18,9 @@ use crate::{
 /// adapter: 0.151.0 up to the 0.173 line, pre-releases included.
 const OLDEST_CLI: (u64, u64, u64) = (0, 151, 0);
 const NEWEST_CLI_MINOR: (u64, u64) = (0, 173);
-const ADAPTER_VERSION: &str = "2";
-const MAX_LINES: usize = 128;
-const MAX_BATCH_BYTES: u64 = 8 * 1024 * 1024;
+const ADAPTER_VERSION: &str = "3";
+pub(crate) const MAX_LINES: usize = 128;
+pub(crate) const MAX_BATCH_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_LINE_BYTES: usize = 1024 * 1024;
 const ANCHOR_BYTES: u64 = 4096;
 
@@ -39,6 +39,8 @@ struct Metadata<'a> {
     cli_version: &'a str,
     cwd: Option<String>,
     git: Option<Repository>,
+    /// Present when the rollout resumes or forks an earlier thread, whose usage it carries on.
+    history_base: Option<serde::de::IgnoredAny>,
 }
 
 #[derive(Deserialize)]
@@ -101,10 +103,17 @@ pub fn observe_directory(
     let mut store = CodexStore::open(database)?;
     let mut keys: HashMap<PathBuf, String> = HashMap::new();
     let mut refused: HashSet<PathBuf> = HashSet::new();
+    let mut failing: HashSet<PathBuf> = HashSet::new();
+    // Files read to their end, by size and modification time: unchanged ones are not reopened.
+    let mut settled: HashMap<PathBuf, Stamp> = HashMap::new();
     loop {
         let mut busy = false;
         for path in rollouts(sessions) {
             if refused.contains(&path) {
+                continue;
+            }
+            let stamp = stamp(&path);
+            if stamp.is_some() && settled.get(&path) == stamp.as_ref() {
                 continue;
             }
             let name = path
@@ -126,6 +135,7 @@ pub fn observe_directory(
             match process(&mut store, &path, &key) {
                 Ok(Progress::Committed(counts)) => {
                     busy = true;
+                    failing.remove(&path);
                     if report {
                         let mut line = serde_json::to_value(&counts)?;
                         line["rollout"] = json!(name);
@@ -136,19 +146,61 @@ pub fn observe_directory(
                     }
                 }
                 Ok(Progress::Retry) => busy = true,
-                Ok(Progress::Idle) => {}
-                Err(error) => {
+                Ok(Progress::Idle) => {
+                    failing.remove(&path);
+                    if let Some(stamp) = stamp.filter(is_settled) {
+                        settled.insert(path.clone(), stamp);
+                    }
+                }
+                Err(error) if permanent(&*error) => {
                     eprintln!("adk: skipped {name}: {error}");
                     refused.insert(path);
+                }
+                Err(error) => {
+                    // A file that cannot be read right now, or a store that cannot take more,
+                    // is tried again on the next scan. Report it once until it recovers.
+                    if failing.insert(path) {
+                        eprintln!("adk: will retry {name}: {error}");
+                    }
                 }
             }
         }
         match (busy, follow) {
             (true, _) => std::thread::sleep(Duration::from_millis(20)),
             (false, false) => return Ok(()),
-            (false, true) => std::thread::sleep(Duration::from_secs(2)),
+            (false, true) => std::thread::sleep(IDLE_SCAN),
         }
     }
+}
+
+/// A file's size and modification time, which change whenever it is appended to or rewritten.
+pub(crate) type Stamp = (u64, std::time::SystemTime);
+
+pub(crate) fn stamp(path: &Path) -> Option<Stamp> {
+    let metadata = path.symlink_metadata().ok()?;
+    Some((metadata.len(), metadata.modified().ok()?))
+}
+
+/// A file unchanged for this long is settled: an adapter that waits for a file to stop
+/// changing, as the Claude Code reader does for a response still being written, has seen it.
+/// How long a follower waits before rescanning when the last scan found nothing new. Each
+/// scan checks the size and modification time of every file, which costs CPU on a network or
+/// virtual file system.
+pub(crate) const IDLE_SCAN: Duration = Duration::from_secs(5);
+
+pub(crate) const SETTLE: std::time::Duration = std::time::Duration::from_secs(30);
+
+pub(crate) fn is_settled(stamp: &Stamp) -> bool {
+    stamp.1.elapsed().is_ok_and(|age| age >= SETTLE)
+}
+
+/// Whether an import error is about the file's content, which will not change by trying again,
+/// rather than about reading it or storing what it reports.
+pub(crate) fn permanent(error: &(dyn std::error::Error + 'static)) -> bool {
+    let message = error.to_string();
+    message.starts_with("invalid ")
+        || message.starts_with("unsupported ")
+        || message.ends_with("must be a regular file")
 }
 
 /// Codex keeps rollouts as `sessions/YYYY/MM/DD/rollout-*.jsonl`. Symbolic links are not
@@ -195,7 +247,7 @@ pub fn default_sessions() -> Result<PathBuf> {
         })
 }
 
-enum Progress {
+pub(crate) enum Progress {
     Committed(BatchCounts),
     Idle,
     Retry,
@@ -246,6 +298,9 @@ fn process(store: &mut CodexStore, path: &Path, key: &str) -> Result<Progress> {
         previous.as_ref().ok_or("missing rollout cursor")?.offset
     } else {
         events.push(normalize(&session, project, header.timestamp, &now, None)?);
+        if metadata.history_base.is_none() {
+            events.extend(baseline(&session, project, header.timestamp, &now)?);
+        }
         i64::try_from(line.len())?
     };
     source.seek(SeekFrom::Start(offset.try_into()?))?;
@@ -292,13 +347,13 @@ fn process(store: &mut CodexStore, path: &Path, key: &str) -> Result<Progress> {
     )
 }
 
-enum Line {
+pub(crate) enum Line {
     Pending,
     Complete(u64),
     Oversized(u64),
 }
 
-fn read_line(source: &mut impl BufRead, line: &mut Vec<u8>) -> Result<Line> {
+pub(crate) fn read_line(source: &mut impl BufRead, line: &mut Vec<u8>) -> Result<Line> {
     line.clear();
     let length = source
         .by_ref()
@@ -334,7 +389,7 @@ fn read_line(source: &mut impl BufRead, line: &mut Vec<u8>) -> Result<Line> {
     Err("Codex rollout record exceeds the scanning limit".into())
 }
 
-fn anchor(source: &mut (impl Read + Seek), offset: i64) -> Result<Option<String>> {
+pub(crate) fn anchor(source: &mut (impl Read + Seek), offset: i64) -> Result<Option<String>> {
     let offset = u64::try_from(offset)?;
     let available = offset.min(ANCHOR_BYTES);
     source.seek(SeekFrom::Start(offset - available))?;
@@ -417,6 +472,48 @@ fn normalize(
     event::decode(&serde_json::to_vec(&event)?)
 }
 
+/// A new Codex thread starts with no usage, so its counters open at zero. The value is inferred
+/// from the session record, not reported, and only sets where the first reported totals count
+/// from. Resumed or forked rollouts carry on an earlier total and get no baseline.
+fn baseline(
+    session: &str,
+    project: Option<&str>,
+    timestamp: &str,
+    now: &str,
+) -> Result<Vec<event::Event>> {
+    let timestamp = OffsetDateTime::parse(timestamp, &Rfc3339)?
+        .to_offset(time::UtcOffset::UTC)
+        .format(&Rfc3339)?;
+    let kind = "agent.usage.baseline";
+    [
+        "input_tokens",
+        "output_tokens",
+        "cached_tokens",
+        "reasoning_tokens",
+    ]
+    .into_iter()
+    .map(|metric| {
+        let key = format!("{session}:{timestamp}:{kind}:{metric}");
+        let mut event = json!({
+            "schema_version": 1, "event_id": digest("codex-event", key.as_bytes()),
+            "event_type": kind, "timestamp": timestamp, "received_at": now,
+            "session_id": session,
+            "source": { "adapter": "codex", "adapter_version": ADAPTER_VERSION },
+            "attributes": { "provider": "openai" },
+            "measurement": {
+                "provenance": "INFERRED", "metric": metric, "value": 0, "unit": "tokens",
+                "method": "codex-session-start", "coverage": "complete",
+                "semantics": "CUMULATIVE_COUNTER", "counter_id": session,
+            },
+        });
+        if let Some(project) = project {
+            event["project_id"] = json!(project);
+        }
+        event::decode(&serde_json::to_vec(&event)?)
+    })
+    .collect()
+}
+
 /// The project a session belongs to: the repository name from its Git remote, otherwise the
 /// name of its working folder. Only that last name is kept, never the path or the remote URL.
 fn project_name(metadata: &Metadata) -> Option<String> {
@@ -433,13 +530,28 @@ fn project_name(metadata: &Metadata) -> Option<String> {
         .and_then(|git| git.repository_url.as_deref())
         .and_then(last)
         .map(|name| name.strip_suffix(".git").unwrap_or(&name).to_owned());
-    [repository, metadata.cwd.as_deref().and_then(last)]
-        .into_iter()
-        .flatten()
-        .find_map(|name| project_id(&name))
+    repository
+        .and_then(|name| project_id(&name))
+        .or_else(|| metadata.cwd.as_deref().and_then(folder_project))
 }
 
-fn project_id(name: &str) -> Option<String> {
+/// The project of a working folder: its last name, or, inside a `.claude/worktrees` or
+/// `.codex/worktrees` checkout, the name of the folder that holds those worktrees.
+pub(crate) fn folder_project(path: &str) -> Option<String> {
+    let parts: Vec<&str> = path
+        .split(['/', '\\'])
+        .filter(|part| !part.is_empty())
+        .collect();
+    let name = parts
+        .windows(2)
+        .position(|pair| matches!(pair[0], ".claude" | ".codex") && pair[1] == "worktrees")
+        .and_then(|index| index.checked_sub(1))
+        .map(|index| parts[index])
+        .or_else(|| parts.last().copied())?;
+    project_id(name)
+}
+
+pub(crate) fn project_id(name: &str) -> Option<String> {
     let mut id = String::with_capacity(name.len());
     for character in name.chars().flat_map(char::to_lowercase) {
         if character.is_ascii_alphanumeric() || matches!(character, '.' | '_') {
@@ -478,7 +590,7 @@ fn is_uuid(value: &str) -> bool {
         })
 }
 
-fn digest(domain: &str, value: &[u8]) -> String {
+pub(crate) fn digest(domain: &str, value: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(domain.as_bytes());
     hasher.update([0]);

@@ -110,7 +110,8 @@ fn codex_resume_commits_only_complete_lines_and_filters_private_source_data() {
             .output()
             .unwrap()
     };
-    assert_eq!(json_output(read(&input))["inserted"], 1);
+    // The session record and the four zero baselines of a new thread.
+    assert_eq!(json_output(read(&input))["inserted"], 5);
     assert!(read(&input).stdout.is_empty());
     let mut append = fs::OpenOptions::new().append(true).open(&input).unwrap();
     writeln!(&mut append).unwrap();
@@ -122,12 +123,12 @@ fn codex_resume_commits_only_complete_lines_and_filters_private_source_data() {
     fs::copy(&input, &copied).unwrap();
     let replay = json_output(read(&copied));
     assert_eq!(replay["inserted"], 0);
-    assert_eq!(replay["duplicates"], 4);
+    assert_eq!(replay["duplicates"], 8);
 
     write_events(&input, std::slice::from_ref(&meta));
     let truncated = json_output(read(&input));
     assert_eq!(truncated["restarted"], true);
-    assert_eq!(truncated["duplicates"], 1);
+    assert_eq!(truncated["duplicates"], 5);
 
     let mut conflict = usage.clone();
     conflict["payload"]["info"]["total_token_usage"]["input_tokens"] = json!(901);
@@ -142,8 +143,8 @@ fn codex_resume_commits_only_complete_lines_and_filters_private_source_data() {
     let exported = String::from_utf8(export.stdout).unwrap();
     assert!(!exported.contains("private-check"));
     assert!(!exported.contains("12345678-1234-4321-9876-0123456789ab"));
-    assert_eq!(exported.lines().count(), 4);
-    let input_usage: Value = serde_json::from_str(exported.lines().nth(1).unwrap()).unwrap();
+    assert_eq!(exported.lines().count(), 8);
+    let input_usage: Value = serde_json::from_str(exported.lines().nth(5).unwrap()).unwrap();
     assert_eq!(
         input_usage["measurement"]["semantics"],
         "CUMULATIVE_COUNTER"
@@ -371,7 +372,8 @@ fn codex_sessions_directory_imports_every_supported_rollout_once() {
     let first = scan(&["--sessions-dir", sessions.to_str().unwrap()]);
     let batches = json_lines(&first);
     assert_eq!(batches.len(), 2, "{batches:?}");
-    assert!(batches.iter().all(|batch| batch["inserted"] == 3));
+    // Each new session: its record, four zero baselines and two reported counters.
+    assert!(batches.iter().all(|batch| batch["inserted"] == 7));
     let mut names: Vec<_> = batches
         .iter()
         .map(|batch| batch["rollout"].as_str().unwrap())
@@ -404,7 +406,7 @@ fn codex_sessions_directory_imports_every_supported_rollout_once() {
     assert_eq!(batches[0]["rollout"], "rollout-c.jsonl");
 
     let status = json_output(command(root.path()).arg("status").output().unwrap());
-    assert_eq!(status["events"], 9);
+    assert_eq!(status["events"], 21);
 }
 
 #[test]
@@ -466,9 +468,9 @@ fn codex_sessions_are_assigned_to_their_project_by_name_only() {
     assert_eq!(
         projects,
         [
-            ("<none>", 3),
-            ("agentic-discipline-kit", 3),
-            ("my-project-v2", 3)
+            ("<none>", 7),
+            ("agentic-discipline-kit", 7),
+            ("my-project-v2", 7)
         ]
         .map(|(name, count)| (name.to_string(), count))
         .into()

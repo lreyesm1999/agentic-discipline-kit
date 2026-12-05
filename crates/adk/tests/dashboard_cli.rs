@@ -554,14 +554,15 @@ fn dashboard_imports_codex_sessions_that_appear_while_it_runs() {
     let mut seen = 0;
     for _ in 0..100 {
         seen = events();
-        if seen == 3 {
+        if seen == 7 {
             break;
         }
         std::thread::sleep(Duration::from_millis(100));
     }
     let _ = child.kill();
     let _ = child.wait();
-    assert_eq!(seen, 3);
+    // The session, its four zero baselines and two reported counters.
+    assert_eq!(seen, 7);
 }
 
 #[test]
@@ -615,7 +616,7 @@ fn a_project_filter_skips_events_without_a_project() {
     let everything = dashboard.get_data("/api/v1/dashboard");
     assert_eq!(
         everything["events"].as_array().map(Vec::len),
-        Some(3),
+        Some(7),
         "{everything}"
     );
 }
@@ -648,4 +649,91 @@ fn concurrent_reads_wait_for_a_reader_instead_of_failing() {
         let status = reader.join().unwrap();
         assert!(status.starts_with("HTTP/1.1 200"), "{status}");
     }
+}
+
+#[test]
+fn codex_session_totals_match_the_final_reported_usage() {
+    let root = TempDir::new().unwrap();
+    let sessions = root.path().join("sessions");
+    fs::create_dir_all(&sessions).unwrap();
+    let id = "12345678-1234-4321-9876-0123456789ab";
+    let meta = |timestamp: &str, resumed: bool| {
+        let mut payload = serde_json::json!({"id": id, "cli_version": "0.173.0"});
+        if resumed {
+            payload["history_base"] = serde_json::json!({"rollout": "earlier"});
+        }
+        serde_json::json!({"type": "session_meta", "timestamp": timestamp, "payload": payload})
+    };
+    let usage = |timestamp: &str, input: u64| {
+        serde_json::json!({
+            "type": "event_msg", "timestamp": timestamp,
+            "payload": {"type": "token_count", "info": {"total_token_usage": {
+                "input_tokens": input, "output_tokens": 1
+            }}},
+        })
+    };
+    let rollout = |name: &str, records: [serde_json::Value; 3]| {
+        let text: String = records
+            .iter()
+            .map(|record| {
+                format!(
+                    "{record}
+"
+                )
+            })
+            .collect();
+        fs::write(sessions.join(name), text).unwrap();
+    };
+    rollout(
+        "rollout-first.jsonl",
+        [
+            meta("2026-12-01T10:00:00Z", false),
+            usage("2026-12-01T10:00:01Z", 10),
+            usage("2026-12-01T10:00:02Z", 25),
+        ],
+    );
+    // A resumed rollout of the same thread carries its total on from 25.
+    rollout(
+        "rollout-second.jsonl",
+        [
+            meta("2026-12-02T10:00:00Z", true),
+            usage("2026-12-02T10:00:01Z", 25),
+            usage("2026-12-02T10:00:02Z", 40),
+        ],
+    );
+    let imported = Command::new(env!("CARGO_BIN_EXE_adk"))
+        .arg("--data-dir")
+        .arg(root.path())
+        .args(["observe-codex", "--sessions-dir"])
+        .arg(&sessions)
+        .output()
+        .unwrap();
+    assert!(imported.status.success(), "{imported:?}");
+
+    let dashboard = Dashboard::start(root.path(), false);
+    let page = dashboard.get_data("/api/v1/dashboard");
+    // The last total Codex reported, the first 10 tokens of the new thread included.
+    assert_eq!(page["totals"]["input_tokens"], "40", "{page}");
+    assert_eq!(page["totals"]["output_tokens"], "1", "{page}");
+
+    // A repeated request is answered from the cache until a new event arrives.
+    assert_eq!(dashboard.get_data("/api/v1/dashboard"), page);
+    rollout(
+        "rollout-third.jsonl",
+        [
+            meta("2026-12-03T10:00:00Z", true),
+            usage("2026-12-03T10:00:01Z", 40),
+            usage("2026-12-03T10:00:02Z", 55),
+        ],
+    );
+    let imported = Command::new(env!("CARGO_BIN_EXE_adk"))
+        .arg("--data-dir")
+        .arg(root.path())
+        .args(["observe-codex", "--sessions-dir"])
+        .arg(&sessions)
+        .output()
+        .unwrap();
+    assert!(imported.status.success(), "{imported:?}");
+    let page = dashboard.get_data("/api/v1/dashboard");
+    assert_eq!(page["totals"]["input_tokens"], "55", "{page}");
 }

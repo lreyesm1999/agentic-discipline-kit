@@ -197,7 +197,7 @@
       ],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Exercise abrupt interruption, write failures and old-store backup/restore."
+      "next_action": "Qualify old-store backup and restore and write failures under a full disk"
     },
     {
       "id": "ADK3-120",
@@ -219,12 +219,12 @@
       "verifiers": [
         "real session capture, compatibility fixtures and no-write check"
       ],
-      "evidence": [],
-      "status": "EXPERIMENTAL",
-      "blockers": [
-        "Real Codex rollouts from CLI 0.151.0 through 0.173.x are imported with token observations. Agreement with the totals Codex reports and the Claude Code adapter remain pending."
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
       ],
-      "next_action": "Complete ADK3-121 and ADK3-122 with real sessions"
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Measure overhead and sustained following of active sessions in ADK3-140 and ADK3-141"
     },
     {
       "id": "ADK3-121",
@@ -248,9 +248,9 @@
       "evidence": [
         "docs/execution/VALIDATION_REPORT.md"
       ],
-      "status": "EXPERIMENTAL",
+      "status": "TESTED",
       "blockers": [],
-      "next_action": "Compare the persisted interval sums with the final cumulative usage each real rollout reports."
+      "next_action": "Verify each new Codex release past 0.173.x before widening the accepted range"
     },
     {
       "id": "ADK3-122",
@@ -271,10 +271,12 @@
       "verifiers": [
         "Scoped Rust, browser or controlled runtime checks"
       ],
-      "evidence": [],
-      "status": "PLANNED",
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Identify a supported Claude Code version and its observable telemetry."
+      "next_action": "Qualify sustained following of active Claude Code sessions and verify releases past 2.1.x"
     },
     {
       "id": "ADK3-130",
@@ -374,12 +376,14 @@
       "verifiers": [
         "paired agent session benchmark and native installer smoke tests"
       ],
-      "evidence": [],
-      "status": "PLANNED",
-      "blockers": [
-        "Live agent integrations and a macOS runner are pending"
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
       ],
-      "next_action": "Collect real-session measurements and verify macOS on a native runner"
+      "status": "EXPERIMENTAL",
+      "blockers": [
+        "Idle CPU of 0.9% and a first dashboard computation of 1.9 s exceed their targets on WSL2; native Windows measurement and a macOS runner are pending"
+      ],
+      "next_action": "Measure the native Windows build, then reduce the cost of a full dashboard computation"
     },
     {
       "id": "ADK3-141",

@@ -59,6 +59,37 @@ La consola y el adaptador permanecen experimentales. El repositorio protege los 
 | Cargo `cargo test --locked --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T16:18:29.257421407Z | `observer-codex-rollouts-rust.txt` | `3d8ffd20fc328c76ad7a820019900f3aa83aef338d882d1e1ae661d8cc34ba39` |
 | Clippy `cargo clippy --locked --all-targets --manifest-path crates/adk/Cargo.toml -- -D warnings` | 0 | 2026-12-05T16:18:30.212513201Z | `observer-codex-rollouts-clippy.txt` | `2230466a470e2645b36d567d4acdcf732ca159feb274adfaeb8b8770d51b1e21` |
 
+## Claude Code y totales de Codex con datos reales
+
+- Lector de Claude Code: acepta transcripciones de las versiones 2.1.209 a 2.1.x. Con las transcripciones locales del autor, 60.205 respuestas de la API quedaron registradas una sola vez cada una, aunque Claude Code las escribe en varios registros y las sesiones reanudadas las copian. Frente a un recuento independiente en Python, la diferencia fue del −0,0135 % en tokens de entrada, del −0,0101 % en salida, del −0,0136 % en lecturas de caché y del −0,0018 % en escrituras de caché. La diferencia corresponde a la sesión que seguía escribiendo durante la comparación y a 48 respuestas cuyas copias no coinciden.
+- Totales de Codex: Observer omitía la primera observación de cada serie acumulativa. Ahora, cuando un rollout abre un hilo nuevo, registra una línea base en cero marcada como `INFERRED`. Los rollouts reanudados, que traen `history_base`, siguen sumando sobre el acumulado anterior. Las ocho sesiones reales coinciden exactamente con el último total que reporta Codex en entrada, salida, entrada en caché y razonamiento.
+- Recuperación: una prueba mata una importación con datos parcialmente guardados y la reanuda. El resultado coincide en eventos y totales con una importación sin interrupción. El almacén usa WAL, y una apertura de solo lectura recupera el journal que deja un proceso detenido.
+- Importación continua: un archivo que no se puede leer en ese momento, o un almacén bloqueado, se reintenta en el siguiente recorrido en lugar de descartarse. Lo motivó un fallo transitorio de acceso de WSL a `/mnt/c` que había detenido la importación de todos los rollouts.
+- Proyectos: cada transcripción de Claude Code se asigna a la carpeta donde empieza. Los worktrees bajo `.claude/worktrees` y `.codex/worktrees` cuentan como su repositorio.
+- Entorno: los reinicios de WSL dejaron binarios recién compilados sin cabecera ELF y artefactos incrementales corruptos. Antes de ejecutar las pruebas se eliminaron, y las pruebas se repitieron.
+- Sobrecarga, medida con el almacén real de 255.538 eventos: binario Linux x64 en WSL2, transcripciones leídas a través de `/mnt/c` y dashboard con los dos importadores en seguimiento.
+
+| Medida | Resultado | Objetivo |
+| --- | --- | --- |
+| Binario release | 6,2 MB | ≤ 50 MB |
+| `adk status`, 50 ejecuciones | p50 4,0 ms, p95 4,6 ms | p95 ≤ 100 ms |
+| API del dashboard sin cambios en el almacén, 20 peticiones por ruta | p95 ≤ 0,5 ms | p95 ≤ 1 s |
+| Primer cálculo tras un cambio: Resumen, sesiones, contexto y filtro por proyecto | 1,9 s, 0,6 s, 0,8 s y 0,8 s | p95 ≤ 1 s |
+| Memoria residente del dashboard | 10 a 17 MB | ≤ 50 MB |
+| CPU en reposo del dashboard durante 120 s | 0,9 % | ≤ 0,5 % |
+
+- Dos objetivos no se cumplen. Con los ~255.000 eventos, el Resumen tarda 1,9 s en calcularse la primera vez después de cada evento nuevo. La CPU en reposo queda en 0,9 %: incluye importar la sesión activa y comprobar cada 5 s el tamaño y la fecha de unos 290 archivos a través del sistema de archivos 9p de WSL. Por separado, el seguimiento de Codex consume 0,3 %. Sigue pendiente medir con el binario nativo de Windows. Antes de estas mejoras, el Resumen tardaba 17 s y la CPU en reposo era del 3,5 %. Las mejoras fueron el registro WAL, una caché de respuestas por revisión del almacén, el estado de las sesiones calculado en una sola pasada y omitir los archivos que no cambian.
+
+| Herramienta y comando | Código | Hora UTC | Artefacto bajo TEMP, carpeta adk3-upstream-audit | SHA-256 del artefacto |
+| --- | --- | --- | --- | --- |
+| Cargo `cargo test --locked --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T18:35:02.878723931Z | `observer-claude-rust.txt` | `79979d04d8b51b9144c2f8b73a6cf387a575cd8be576a330553db9cadde67aba` |
+| Clippy `cargo clippy --locked --all-targets --manifest-path crates/adk/Cargo.toml -- -D warnings` | 0 | 2026-12-05T18:35:15.959999166Z | `observer-claude-clippy.txt` | `8950be1e8f4499f41b8e38ef15f09a0e2671be53a43aa5dec4d794320908881d` |
+| Rustfmt `cargo fmt --check --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T18:35:16.510951014Z | `observer-claude-fmt.txt` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| Python `measure.py` con el binario release y el dashboard en el puerto 8787 | 0 | 2026-12-05T18:35:16.741921573Z | `observer-claude-overhead.json` | `6978208d743a80a70394efa954e4a5811e2405bd5b1ebbee7ee41be8513c0ab9` |
+
+Playwright con Chromium sobre Windows ejecutó `crates/adk/tests/browser.cjs` contra el binario Linux y terminó con «Observer browser checks passed.»
+
+
 ## Revisión visual de la consola Observer
 
 - Se comparó el Resumen anterior y el nuevo en Chromium para Windows a 1280 y 1440 píxeles, en claro y oscuro, con la demostración y con el almacén vacío. Las sesiones recientes con datos quedaron dentro del primer viewport de escritorio. También se verificó la ausencia de desbordamiento horizontal en la vista móvil a 390 píxeles.

@@ -12,7 +12,7 @@ use crate::{Result, event};
 const APPLICATION_ID: i32 = i32::from_be_bytes(*b"ADK1");
 const SCHEMA_VERSION: i32 = 1;
 const PAGE_SIZE: u32 = 4096;
-const MAX_PAGES: u32 = 16_384;
+const MAX_PAGES: u32 = 131_072;
 const MAX_LINE_BYTES: usize = 16 * 1024;
 const MAX_BATCH_LINES: usize = 10_000;
 
@@ -32,6 +32,8 @@ pub fn setup(path: &Path) -> Result<()> {
     {
         let mut database = Connection::open(fresh.path())?;
         database.pragma_update(None, "page_size", PAGE_SIZE)?;
+        database
+            .pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
         let transaction = database.transaction()?;
         transaction.execute_batch(
             "CREATE TABLE events (
@@ -236,6 +238,8 @@ fn writer(path: &Path) -> Result<Connection> {
         return Err("database exceeds the Observer storage configuration".into());
     }
     database.pragma_update(None, "max_page_count", MAX_PAGES)?;
+    // Write-ahead logging lets the dashboard read while an importer writes.
+    database.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
     Ok(database)
 }
 
@@ -270,6 +274,13 @@ impl CodexStore {
             ) STRICT;",
         )?;
         Ok(Self(database))
+    }
+
+    pub fn contains(&self, event_id: &str) -> Result<bool> {
+        Ok(self
+            .0
+            .prepare_cached("SELECT 1 FROM events WHERE event_id = ?1")?
+            .exists([event_id])?)
     }
 
     pub fn cursor(&self, source_key: &str) -> Result<Option<Cursor>> {
@@ -320,7 +331,9 @@ impl CodexStore {
                     counts.inserted += 1;
                 } else {
                     let stored: String = lookup.query_row([&event.event_id], |row| row.get(0))?;
-                    if matches_replay(&event, &payload, &stored)? {
+                    if matches_replay(&event, &payload, &stored)?
+                        || event.matches_copy(event::decode(stored.as_bytes())?)
+                    {
                         counts.duplicates += 1;
                     } else {
                         counts.conflicts += 1;
@@ -343,10 +356,30 @@ fn open(path: &Path, flags: OpenFlags) -> Result<Connection> {
     if !path.symlink_metadata()?.file_type().is_file() {
         return Err("Observer database must be a regular file".into());
     }
-    let connection = Connection::open_with_flags(path, flags)?;
-    connection.busy_timeout(Duration::from_secs(5))?;
-    connection.pragma_update(None, "trusted_schema", false)?;
-    let header: i32 = connection.pragma_query_value(None, "application_id", |row| row.get(0))?;
+    let connect = |flags| -> Result<Connection> {
+        let connection = Connection::open_with_flags(path, flags)?;
+        connection.busy_timeout(Duration::from_secs(5))?;
+        connection.pragma_update(None, "trusted_schema", false)?;
+        Ok(connection)
+    };
+    let mut connection = connect(flags)?;
+    let header = |connection: &Connection| {
+        connection.pragma_query_value(None, "application_id", |row| row.get::<_, i32>(0))
+    };
+    let header = match header(&connection) {
+        // A process stopped in the middle of a write leaves a journal that only a writer can
+        // roll back; do that once, then read as asked.
+        Err(rusqlite::Error::SqliteFailure(failure, _))
+            if failure.code == rusqlite::ErrorCode::ReadOnly
+                && flags.contains(OpenFlags::SQLITE_OPEN_READ_ONLY) =>
+        {
+            drop(connection);
+            header(&connect(OpenFlags::SQLITE_OPEN_READ_WRITE)?)?;
+            connection = connect(flags)?;
+            header(&connection)?
+        }
+        result => result?,
+    };
     let version: i32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if header != APPLICATION_ID || version != SCHEMA_VERSION {
         return Err("database is not a supported Observer store".into());
@@ -522,7 +555,7 @@ fn read_sessions(
     order: SessionOrder,
 ) -> Result<SessionPage> {
     let mut statement = database.prepare(
-        "WITH scoped AS (
+        "WITH scoped AS MATERIALIZED (
             SELECT sequence, payload ->> '$.session_id' AS session,
                    payload ->> '$.source.adapter' AS adapter,
                    payload ->> '$.event_type' AS kind, payload ->> '$.timestamp' AS stamp,
@@ -562,17 +595,23 @@ fn read_sessions(
                      CASE WHEN ?7 = 'name' THEN grouped.session END COLLATE NOCASE,
                      grouped.last_id DESC
             LIMIT ?3
+         ), lifecycle AS (
+            -- The latest lifecycle event of every session, found in one pass.
+            SELECT session, adapter, kind, outcome,
+                   row_number() OVER (
+                     PARTITION BY session, adapter
+                     ORDER BY julianday(stamp) DESC, sequence DESC
+                   ) AS position
+            FROM scoped
+            WHERE kind IN ('agent.session.completed', 'agent.session.failed',
+                           'agent.session.interrupted', 'agent.session.started')
          )
          SELECT page.session, page.adapter, event_count, last_id, last_signal,
                 lifecycle_event.kind, lifecycle_event.outcome, first_signal, page.project
          FROM page
-         LEFT JOIN scoped AS lifecycle_event ON lifecycle_event.sequence = (
-            SELECT candidate.sequence FROM scoped AS candidate
-            WHERE candidate.session = page.session AND candidate.adapter = page.adapter
-              AND candidate.kind IN ('agent.session.completed', 'agent.session.failed',
-                                     'agent.session.interrupted', 'agent.session.started')
-            ORDER BY julianday(candidate.stamp) DESC, candidate.sequence DESC LIMIT 1
-         )
+         LEFT JOIN lifecycle AS lifecycle_event
+           ON lifecycle_event.session = page.session AND lifecycle_event.adapter = page.adapter
+          AND lifecycle_event.position = 1
          ORDER BY CASE WHEN ?7 = 'events' THEN event_count END DESC,
                   CASE WHEN ?7 = 'name' THEN page.session END COLLATE NOCASE,
                   last_id DESC",
@@ -992,6 +1031,14 @@ fn apply_snapshots(usage: &mut UsageStats, mut snapshots: Vec<CounterSnapshot>) 
             if mark.is_none_or(|(previous, _)| entry.value >= previous) {
                 *mark = Some((entry.value, entry.complete));
             }
+        } else if entry.provenance == "INFERRED" && entry.value == 0 {
+            // An adapter that knows a series starts empty, such as a new agent session,
+            // records a zero baseline so the first reported value counts in full. It opens the
+            // series only: it never lowers a series that already has a value.
+            high_water
+                .entry((&entry.source, &entry.id, &entry.metric))
+                .or_insert(Some((0, entry.complete)));
+            continue;
         }
         if entry.selected {
             usage.add(

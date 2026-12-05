@@ -1,8 +1,9 @@
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{StatusCode, header};
@@ -17,6 +18,9 @@ use tokio::sync::Semaphore;
 use crate::{Result, event, project, store};
 
 const READER_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+/// Responses kept for the current store revision; the store only grows, so a new event
+/// changes the revision and invalidates them.
+const CACHED_RESPONSES: usize = 64;
 
 #[derive(Clone)]
 struct Dashboard {
@@ -26,6 +30,13 @@ struct Dashboard {
     authorization: String,
     demo: bool,
     readers: Arc<Semaphore>,
+    cache: Arc<Mutex<Cache>>,
+}
+
+#[derive(Default)]
+struct Cache {
+    revision: i64,
+    responses: HashMap<String, Arc<[u8]>>,
 }
 
 #[derive(Deserialize)]
@@ -91,6 +102,7 @@ pub fn serve(database: PathBuf, port: u16, demo: bool, no_open: bool) -> Result<
             authorization: format!("Bearer {token}"),
             demo,
             readers: Arc::new(Semaphore::new(4)),
+            cache: Arc::default(),
         };
         let app = Router::new()
             .route("/", get(index))
@@ -242,7 +254,8 @@ async fn data(
     State(state): State<Dashboard>,
     Query(filters): Query<Filters>,
     headers: header::HeaderMap,
-) -> std::result::Result<Json<Payload>, StatusCode> {
+    uri: axum::http::Uri,
+) -> std::result::Result<Response, StatusCode> {
     let valid_scope = match (&filters.adapter, &filters.session) {
         (None, None) => true,
         (Some(adapter), Some(session)) => event::valid_id(adapter) && event::valid_id(session),
@@ -264,7 +277,7 @@ async fn data(
         return Err(StatusCode::BAD_REQUEST);
     }
     let demo = state.demo;
-    read(state, &headers, move |database| {
+    read_cached(state, &headers, &uri, move |database| {
         store::dashboard(
             &database,
             store::TimelineFilter {
@@ -293,13 +306,14 @@ async fn session_list(
     State(state): State<Dashboard>,
     Query(filters): Query<SessionFilters>,
     headers: header::HeaderMap,
-) -> std::result::Result<Json<store::SessionPage>, StatusCode> {
+    uri: axum::http::Uri,
+) -> std::result::Result<Response, StatusCode> {
     if !valid_query(filters.q.as_deref(), filters.before)
         || !filters.project.as_deref().is_none_or(event::valid_id)
     {
         return Err(StatusCode::BAD_REQUEST);
     }
-    read(state, &headers, move |database| {
+    read_cached(state, &headers, &uri, move |database| {
         store::sessions(
             &database,
             filters.q.as_deref(),
@@ -334,11 +348,12 @@ async fn context(
     State(state): State<Dashboard>,
     Query(filters): Query<ContextFilters>,
     headers: header::HeaderMap,
-) -> std::result::Result<Json<store::Context>, StatusCode> {
+    uri: axum::http::Uri,
+) -> std::result::Result<Response, StatusCode> {
     if !filters.project.as_deref().is_none_or(event::valid_id) {
         return Err(StatusCode::BAD_REQUEST);
     }
-    read(state, &headers, move |database| {
+    read_cached(state, &headers, &uri, move |database| {
         store::context(&database, filters.project.as_deref()).ok()
     })
     .await
@@ -365,6 +380,38 @@ fn valid_day(value: Option<&str>) -> bool {
 
 fn valid_query(query: Option<&str>, before: Option<i64>) -> bool {
     query.is_none_or(|query| query.chars().count() <= 120) && before.is_none_or(|before| before > 0)
+}
+
+/// Answer from the response computed for the same request at the current store revision, or
+/// compute it once. Repeated refreshes of an unchanged store then cost one indexed lookup.
+async fn read_cached<T: Serialize + Send + 'static>(
+    state: Dashboard,
+    headers: &header::HeaderMap,
+    uri: &axum::http::Uri,
+    query: impl FnOnce(PathBuf) -> Option<T> + Send + 'static,
+) -> std::result::Result<Response, StatusCode> {
+    let key = uri.to_string();
+    let cache = state.cache.clone();
+    let Json(body) = read(state, headers, move |database| {
+        let revision = store::revision(&database).ok()?;
+        if let Ok(cache) = cache.lock()
+            && cache.revision == revision
+            && let Some(body) = cache.responses.get(&key)
+        {
+            return Some(body.clone());
+        }
+        let body: Arc<[u8]> = serde_json::to_vec(&query(database)?).ok()?.into();
+        if let Ok(mut cache) = cache.lock() {
+            if cache.revision != revision || cache.responses.len() >= CACHED_RESPONSES {
+                cache.responses.clear();
+                cache.revision = revision;
+            }
+            cache.responses.insert(key, body.clone());
+        }
+        Some(body)
+    })
+    .await?;
+    Ok(([(header::CONTENT_TYPE, "application/json")], body.to_vec()).into_response())
 }
 
 async fn read<T: Send + 'static>(

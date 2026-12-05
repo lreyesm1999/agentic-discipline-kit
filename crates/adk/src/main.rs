@@ -1,3 +1,4 @@
+mod claude;
 mod codex;
 mod event;
 mod install;
@@ -56,6 +57,16 @@ enum Command {
         #[arg(long)]
         follow: bool,
     },
+    /// Observe Claude Code 2.1.209 to 2.1.x session transcripts, read only and experimental.
+    ObserveClaude {
+        /// The Claude Code projects directory; by default $CLAUDE_CONFIG_DIR/projects or
+        /// ~/.claude/projects.
+        #[arg(long, value_name = "DIR")]
+        projects_dir: Option<PathBuf>,
+        /// Keep polling for appended records and new sessions.
+        #[arg(long)]
+        follow: bool,
+    },
     /// Export events in ingestion order as JSON Lines.
     Export {
         #[arg(long, value_parser = clap::value_parser!(u16).range(1..=1000))]
@@ -79,6 +90,10 @@ enum Command {
         /// value, $CODEX_HOME/sessions or ~/.codex/sessions.
         #[arg(long, value_name = "DIR", num_args = 0..=1, conflicts_with = "demo")]
         watch_codex: Option<Option<PathBuf>>,
+        /// Import Claude Code sessions while the dashboard runs, including new ones; without a
+        /// value, $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects.
+        #[arg(long, value_name = "DIR", num_args = 0..=1, conflicts_with = "demo")]
+        watch_claude: Option<Option<PathBuf>>,
     },
     /// Copy this binary into the per-user executable directory.
     Install {
@@ -133,6 +148,15 @@ fn run(cli: Cli) -> Result<()> {
                 (None, None) => return Err("supply --rollout or --sessions-dir".into()),
             }
         }
+        Command::ObserveClaude {
+            projects_dir,
+            follow,
+        } => {
+            let database = database()?;
+            store::setup(&database)?;
+            let directory = projects_dir.map_or_else(claude::default_projects, Ok)?;
+            claude::observe_directory(&database, &directory, follow, true)?;
+        }
         Command::Export { limit, all } => store::export(
             &database()?,
             if all {
@@ -147,6 +171,7 @@ fn run(cli: Cli) -> Result<()> {
             port,
             no_open,
             watch_codex,
+            watch_claude,
         } => {
             let temporary = demo.then(tempfile::tempdir).transpose()?;
             let database = match &temporary {
@@ -164,6 +189,16 @@ fn run(cli: Cli) -> Result<()> {
                     if let Err(error) = codex::observe_directory(&watched, &directory, true, false)
                     {
                         eprintln!("adk: Codex import stopped: {error}");
+                    }
+                });
+            }
+            if let Some(directory) = watch_claude {
+                let directory = directory.map_or_else(claude::default_projects, Ok)?;
+                let watched = database.clone();
+                std::thread::spawn(move || {
+                    if let Err(error) = claude::observe_directory(&watched, &directory, true, false)
+                    {
+                        eprintln!("adk: Claude Code import stopped: {error}");
                     }
                 });
             }
