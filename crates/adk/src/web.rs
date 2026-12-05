@@ -247,7 +247,7 @@ async fn project_data(
     State(state): State<Dashboard>,
     headers: header::HeaderMap,
 ) -> std::result::Result<Json<project::Overview>, StatusCode> {
-    read(state, &headers, |_| project::overview().ok()).await
+    read(state, &headers, |_| logged(project::overview())).await
 }
 
 async fn data(
@@ -278,7 +278,7 @@ async fn data(
     }
     let demo = state.demo;
     read_cached(state, &headers, &uri, move |database| {
-        store::dashboard(
+        logged(store::dashboard(
             &database,
             store::TimelineFilter {
                 adapter: filters.adapter.as_deref(),
@@ -295,8 +295,7 @@ async fn data(
                 from: filters.from.as_deref(),
                 include_sessions: filters.include_sessions.unwrap_or(true),
             },
-        )
-        .ok()
+        ))
         .map(|page| Payload { demo, page })
     })
     .await
@@ -314,14 +313,13 @@ async fn session_list(
         return Err(StatusCode::BAD_REQUEST);
     }
     read_cached(state, &headers, &uri, move |database| {
-        store::sessions(
+        logged(store::sessions(
             &database,
             filters.q.as_deref(),
             filters.before,
             filters.project.as_deref(),
             filters.order,
-        )
-        .ok()
+        ))
     })
     .await
 }
@@ -333,7 +331,7 @@ async fn status(
     let demo = state.demo;
     read(state, &headers, move |database| {
         Some(serde_json::json!({
-            "revision": store::revision(&database).ok()?.to_string(),
+            "revision": logged(store::revision(&database))?.to_string(),
             "demo": demo,
             "mode": "observer",
             "version": env!("CARGO_PKG_VERSION"),
@@ -354,7 +352,7 @@ async fn context(
         return Err(StatusCode::BAD_REQUEST);
     }
     read_cached(state, &headers, &uri, move |database| {
-        store::context(&database, filters.project.as_deref()).ok()
+        logged(store::context(&database, filters.project.as_deref()))
     })
     .await
 }
@@ -365,7 +363,7 @@ async fn export_event(
     headers: header::HeaderMap,
 ) -> std::result::Result<impl IntoResponse, StatusCode> {
     let Json(payload) = read(state, &headers, move |database| {
-        store::event_json(&database, sequence).ok()
+        logged(store::event_json(&database, sequence))
     })
     .await?;
     Ok((
@@ -393,7 +391,7 @@ async fn read_cached<T: Serialize + Send + 'static>(
     let key = uri.to_string();
     let cache = state.cache.clone();
     let Json(body) = read(state, headers, move |database| {
-        let revision = store::revision(&database).ok()?;
+        let revision = logged(store::revision(&database))?;
         if let Ok(cache) = cache.lock()
             && cache.revision == revision
             && let Some(body) = cache.responses.get(&key)
@@ -414,6 +412,13 @@ async fn read_cached<T: Serialize + Send + 'static>(
     Ok(([(header::CONTENT_TYPE, "application/json")], body.to_vec()).into_response())
 }
 
+/// Report why a read failed on standard error, where `adk ui` writes, so a 503 has a cause.
+fn logged<T, E: std::fmt::Display>(result: std::result::Result<T, E>) -> Option<T> {
+    result
+        .map_err(|error| eprintln!("adk ui: a read failed and was answered 503: {error}"))
+        .ok()
+}
+
 async fn read<T: Send + 'static>(
     state: Dashboard,
     headers: &header::HeaderMap,
@@ -430,7 +435,10 @@ async fn read<T: Send + 'static>(
         .await
         .ok()
         .and_then(std::result::Result::ok)
-        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+        .ok_or_else(|| {
+            eprintln!("adk ui: every reader stayed busy for {READER_WAIT:?}; answered 503");
+            StatusCode::SERVICE_UNAVAILABLE
+        })?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
         query(state.database)
