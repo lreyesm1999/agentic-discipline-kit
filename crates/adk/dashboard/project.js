@@ -55,10 +55,23 @@ function taskLink(id, label = id, tab = "resumen") {
   return link;
 }
 
-function taskBadge(task) {
-  const tone = task.status === "BLOCKED" ? "error" : ["TESTED", "VERIFIED", "COMPLETED"].includes(task.status)
+function taskTone(task) {
+  return task.status === "BLOCKED" ? "error" : ["TESTED", "VERIFIED", "COMPLETED"].includes(task.status)
     ? "positive" : task.status === "EXPERIMENTAL" ? "warning" : "neutral";
-  return statusTag(taskStates[task.status] || task.status, tone);
+}
+
+function taskBadge(task) {
+  return statusTag(taskStates[task.status] || task.status, taskTone(task));
+}
+
+function blankState(symbol, title, description, action) {
+  const state = text("div", "", "blank-state");
+  const mark = text("span", "", "blank-state-icon");
+  mark.append(icon(symbol));
+  state.append(mark, text("strong", title, "blank-state-title"));
+  if (description) state.append(text("p", description, "blank-state-text"));
+  if (action) state.append(action);
+  return state;
 }
 
 function groupTasks(catalog) {
@@ -726,9 +739,17 @@ function renderWorkItem(catalog, selection, data) {
   const task = catalog.tasks.find((value) => value.id === selection.id);
   el("task-tabs").replaceChildren();
   el("task-context").replaceChildren();
+  el("task-tabs").parentElement.hidden = !task;
   if (!task) {
     el("subtitle").textContent = "Tarea fuera de la hoja de ruta incluida";
-    el("task-content").replaceChildren(projectPanel("Tarea no encontrada", text("p", "Comprueba el identificador en Tareas.", "plain-empty")));
+    const back = document.createElement("a");
+    back.className = "button";
+    back.href = "#tareas";
+    back.append(icon("back"), document.createTextNode("Volver a Tareas"));
+    const missing = text("section", "", "panel");
+    missing.append(blankState("search", "Tarea no encontrada",
+      "«" + selection.id + "» no figura en la hoja de ruta incluida. Comprueba el identificador o vuelve al listado.", back));
+    el("task-content").replaceChildren(missing);
     return;
   }
   el("subtitle").textContent = task.id + " · " + phaseLabel(task.phase);
@@ -777,29 +798,43 @@ function renderWorkItem(catalog, selection, data) {
   }
   if (selection.tab === "evidencias") {
     panels.push(
-      projectPanel("Verificadores declarados", describedList(task.verifiers, "Sin verificadores registrados."), "", "shield"),
-      projectPanel("Fuentes declaradas", describedList(task.evidence, "Sin artefactos vinculados.", true),
+      projectPanel("Verificadores declarados", task.verifiers.length
+        ? verifierChips(task.verifiers)
+        : blankState("shield", "Sin verificadores", "El plan no declara cómo se comprueba esta tarea."),
+      task.verifiers.length ? countLabel(task.verifiers.length, "verificador", "verificadores") : "", "shield"),
+      projectPanel("Fuentes declaradas", evidenceList(task.evidence),
         "Referencias del plan · no equivalen a aprobación", "document"),
     );
   }
   if (selection.tab === "consumo") {
-    const grid = text("div", "", "metrics task-metrics");
     const usage = data?.totals?.usage || {};
-    for (const [key, label] of [["input_tokens", "Entrada"], ["output_tokens", "Salida"]]) {
-      grid.append(projectMetric(label, stableAmount(usage[key]?.value), metricNote(usage[key]), {
-        symbol: key === "input_tokens" ? "input" : "output",
-      }));
+    const events = data?.totals?.events || 0;
+    const activity = button("", () => jumpToActivity({ task: task.id }), "button");
+    activity.append(icon("activity"), document.createTextNode("Ver actividad de la tarea"));
+    if (!events && !["input_tokens", "output_tokens"].some((key) => usage[key]?.value)) {
+      panels.push(projectPanel("Consumo vinculado", blankState("usage", "Sin telemetría vinculada",
+        "Ningún evento observado menciona " + task.id + ". El consumo aparece cuando una sesión registra el identificador de la tarea.",
+        activity), "", "usage"));
+    } else {
+      const grid = text("div", "", "metrics task-metrics");
+      for (const [key, label] of [["input_tokens", "Entrada"], ["output_tokens", "Salida"]]) {
+        grid.append(projectMetric(label, stableAmount(usage[key]?.value), metricNote(usage[key]), {
+          symbol: key === "input_tokens" ? "input" : "output",
+        }));
+      }
+      grid.append(projectMetric("Eventos", number.format(events), "Con vínculo explícito a la tarea", { symbol: "activity" }));
+      const footer = text("div", "", "task-usage-footer");
+      footer.append(text("span", "Solo cuenta eventos que registran " + task.id + ".", "muted"), activity);
+      panels.push(grid, footer);
     }
-    grid.append(projectMetric("Eventos", number.format(data?.totals.events || 0), "Con vínculo explícito a la tarea"));
-    panels.push(grid);
   }
   if (selection.tab === "historial") {
     const checkpoints = catalog.checkpoints.filter((item) => item.phase === task.phase).slice().reverse();
     const history = text("div", "");
     history.id = "work-item-history";
-    panels.push(projectPanel("Puntos de control de la fase", history, phaseLabel(task.phase)));
+    panels.push(projectPanel("Puntos de control de la fase", history, phaseLabel(task.phase), "calendar"));
     el("task-content").replaceChildren(...panels);
-    renderCheckpoints(history.id, checkpoints);
+    renderCheckpoints(history.id, checkpoints, { phase: false });
     return;
   }
   if (["resumen", "evidencias"].includes(selection.tab)) {
@@ -1204,10 +1239,63 @@ function qualityRows(section, items) {
   return expanded ? items : items.slice(0, visibleCount);
 }
 
-function renderCheckpoints(target, checkpoints) {
-  table(target, ["Punto de control", "Fase", "Fecha", "Resumen", "Estado"],
-    checkpoints.map((item) => [text("span", item.id, "mono"), phaseLabel(item.phase),
-      item.date || "—", item.summary, taskBadge(item)]), "Sin puntos de control en esta selección.");
+function countLabel(count, one, many) {
+  return number.format(count) + " " + (count === 1 ? one : many);
+}
+
+function evidenceList(paths) {
+  if (!paths.length) return blankState("document", "Sin fuentes", "El plan no enlaza artefactos para esta tarea.");
+  const list = text("ul", "", "evidence-list");
+  for (const path of paths) {
+    const row = document.createElement("li");
+    const name = path.split("/").filter(Boolean).pop() || path;
+    const where = path.slice(0, Math.max(0, path.length - name.length)).replace(/\/$/, "");
+    const label = text("div", "", "evidence-path");
+    label.append(text("span", name, "evidence-name mono"));
+    if (where) label.append(text("span", where, "evidence-dir mono"));
+    row.title = path;
+    row.append(icon(/\.[a-z0-9]+$/i.test(name) ? "document" : "storage", "evidence-icon"), label);
+    list.append(row);
+  }
+  return list;
+}
+
+const checkpointDate = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+function checkpointDay(value) {
+  const date = value ? new Date(value + "T00:00:00Z") : null;
+  return date && !Number.isNaN(date.getTime()) ? checkpointDate.format(date) : value || "Sin fecha";
+}
+
+function renderCheckpoints(target, checkpoints, { phase = true } = {}) {
+  if (!checkpoints.length) {
+    el(target).replaceChildren(blankState("calendar", "Sin puntos de control",
+      "Todavía no se ha registrado ningún punto de control en esta selección."));
+    return;
+  }
+  const list = text("ol", "", "checkpoint-timeline");
+  checkpoints.forEach((item, index) => {
+    const entry = text("li", "", "checkpoint");
+    entry.dataset.tone = taskTone(item);
+    const latest = index === 0 && checkpoints.length > 1;
+    if (latest) entry.dataset.latest = "true";
+    const marker = text("span", "", "checkpoint-marker");
+    marker.setAttribute("aria-hidden", "true");
+    if (entry.dataset.tone === "positive") marker.append(icon("check"));
+    const head = text("div", "", "checkpoint-head");
+    head.append(text("span", item.id, "id-pill mono"));
+    if (phase) head.append(phaseChip(item.phase));
+    head.append(taskBadge(item));
+    if (latest) head.append(text("span", "Más reciente", "checkpoint-latest"));
+    const date = text("time", checkpointDay(item.date), "checkpoint-date");
+    if (item.date) date.dateTime = item.date;
+    head.append(date);
+    const body = text("div", "", "checkpoint-body");
+    body.append(head, text("p", item.summary || "Sin resumen registrado.", "checkpoint-summary"));
+    entry.append(marker, body);
+    list.append(entry);
+  });
+  el(target).replaceChildren(list);
 }
 
 function updateGroup(id, value) {

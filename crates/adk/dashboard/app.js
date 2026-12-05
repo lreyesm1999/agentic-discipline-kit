@@ -208,9 +208,10 @@ function measure(record) {
   return stableAmount(value) + " " + (metrics[metric] || record.event.measurement.unit).toLowerCase();
 }
 
-function notice(message = "", error = false, retry = error) {
+function notice(message = "", error = false, retry = error, { loading = false } = {}) {
   const status = el("status");
   status.hidden = !message;
+  status.dataset.kind = error ? "error" : loading ? "loading" : "info";
   el("status-message").textContent = message;
   el("retry").hidden = !message || !retry;
   status.classList.toggle("error", error);
@@ -249,7 +250,9 @@ function table(target, columns, rows, emptyMessage, { numeric = [] } = {}) {
   const container = el(target);
   if (!rows.length) {
     const empty = text("div", "", "empty-state");
-    empty.append(text("p", emptyMessage));
+    const mark = text("span", "", "empty-mark");
+    mark.append(icon("search"));
+    empty.append(mark, text("p", emptyMessage));
     container.replaceChildren(empty);
     return;
   }
@@ -978,7 +981,7 @@ async function refreshView({ quiet = false, loadRuntime = false } = {}) {
   const panel = el(pages[view][0]);
   panel.setAttribute("aria-busy", "true");
   el("refresh").disabled = true;
-  if (!quiet) notice(panel.dataset.loaded ? "Actualizando la vista…" : "Consultando el almacén…");
+  if (!quiet) notice(panel.dataset.loaded ? "Actualizando la vista…" : "Consultando el almacén…", false, false, { loading: true });
   try {
     if (loadRuntime || !runtime) {
       const status = await get("status", {}, signal);

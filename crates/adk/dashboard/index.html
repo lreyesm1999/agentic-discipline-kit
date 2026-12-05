@@ -88,7 +88,7 @@
           <button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Activar tema oscuro" title="Cambiar tema"><svg aria-hidden="true" class="theme-moon"><use href="#i-moon"/></svg><svg aria-hidden="true" class="theme-sun"><use href="#i-sun"/></svg></button>
         </div>
       </header>
-      <div id="status" class="notice"><span id="status-message" role="status">Cargando el almacén local…</span><button id="retry" class="button" type="button" hidden>Reintentar</button></div>
+      <div id="status" class="notice" data-kind="loading"><span class="notice-mark" aria-hidden="true"></span><span id="status-message" role="status">Cargando el almacén local…</span><button id="retry" class="button" type="button" hidden>Reintentar</button></div>
       <div id="session-actions" class="session-nav" hidden>
         <a href="#sesiones" class="icon-button" title="Volver a sesiones" aria-label="Volver a sesiones"><svg aria-hidden="true"><use href="#i-back"/></svg></a>
         <nav aria-label="Vistas de la sesión">
@@ -242,7 +242,7 @@
               </table>
             </div>
             <div id="empty" class="empty empty-state" hidden>
-              <div><strong id="empty-title">Sin eventos</strong><p id="empty-description"></p><button id="empty-reset" class="button" type="button" hidden>Restablecer selección</button></div>
+              <div><span class="empty-mark" aria-hidden="true"><svg><use href="#i-search"/></svg></span><strong id="empty-title">Sin eventos</strong><p id="empty-description"></p><button id="empty-reset" class="button" type="button" hidden>Restablecer selección</button></div>
             </div>
             <footer class="pager" id="pager"><span class="count" id="result-count" aria-live="polite"></span><div><button id="previous-events" class="button" type="button">Más recientes</button><button id="load-more" class="button" type="button">Más antiguos</button></div></footer>
           </div>
