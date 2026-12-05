@@ -191,8 +191,11 @@ pub fn context(path: &Path, project: Option<&str>) -> Result<Context> {
     })
 }
 
-pub fn import(path: &Path, mut input: impl BufRead) -> Result<(usize, usize)> {
-    let mut database = writer(path)?;
+pub fn import(path: &Path, input: impl BufRead) -> Result<(usize, usize)> {
+    import_into(&mut writer(path)?, input).map_err(unwritten)
+}
+
+fn import_into(database: &mut Connection, mut input: impl BufRead) -> Result<(usize, usize)> {
     let transaction = database.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let mut line = Vec::new();
     let mut inserted = 0;
@@ -250,6 +253,32 @@ pub fn export(path: &Path, limit: i64, mut output: impl Write) -> Result<()> {
     }
     output.flush()?;
     Ok(())
+}
+
+/// Why SQLite could not write a file: the disk is full, or the store reached its own page
+/// limit, or the write failed, which is also how a full disk or a file size limit can show.
+fn write_failure(error: &(dyn std::error::Error + 'static)) -> Option<&'static str> {
+    match error
+        .downcast_ref::<rusqlite::Error>()
+        .and_then(rusqlite::Error::sqlite_error_code)?
+    {
+        rusqlite::ErrorCode::DiskFull => Some("the disk is full or the store reached its limit"),
+        rusqlite::ErrorCode::SystemIoFailure => Some("disk I/O error; the disk may be full"),
+        _ => None,
+    }
+}
+
+/// A batch the store could not take, told as such: its transaction was rolled back, so none
+/// of its events and no cursor were stored. Other errors pass unchanged.
+fn unwritten(error: Box<dyn std::error::Error>) -> Box<dyn std::error::Error> {
+    match write_failure(&*error) {
+        Some(reason) => format!(
+            "the Observer store could not be written ({reason}); \
+             nothing from this batch was written"
+        )
+        .into(),
+        None => error,
+    }
 }
 
 fn matches_replay(event: &event::Event, payload: &str, previous: &str) -> Result<bool> {
@@ -330,7 +359,22 @@ impl CodexStore {
             .optional()?)
     }
 
+    /// Stores a batch of events and moves the cursor of their source past them, in one
+    /// transaction: when the store cannot take the batch, neither the events nor the cursor
+    /// are written, so the next read starts again from the previous cursor.
     pub fn commit(
+        &mut self,
+        source_key: &str,
+        previous: Option<&Cursor>,
+        next: &Cursor,
+        events: Vec<event::Event>,
+        counts: BatchCounts,
+    ) -> Result<Option<BatchCounts>> {
+        self.write_batch(source_key, previous, next, events, counts)
+            .map_err(unwritten)
+    }
+
+    fn write_batch(
         &mut self,
         source_key: &str,
         previous: Option<&Cursor>,
@@ -410,6 +454,27 @@ fn upgrade(database: &mut Connection) -> Result<()> {
     Ok(())
 }
 
+/// Copies a version 1 store, as it is, next to it before it is upgraded: an earlier release
+/// reads only version 1, and the copy is what it can be given back. The copy is written to a
+/// temporary file first and named only once complete, so a failed copy leaves nothing behind.
+fn backup_version_one(path: &Path, database: &Connection) -> Result<std::path::PathBuf> {
+    let directory = path.parent().ok_or("database directory is missing")?;
+    let name = path.file_name().ok_or("database name is missing")?;
+    let copy = tempfile::NamedTempFile::new_in(directory)?;
+    let target = copy
+        .path()
+        .to_str()
+        .ok_or("database path is not valid UTF-8")?;
+    database.execute("VACUUM INTO ?1", [target])?;
+    let stamp = OffsetDateTime::now_utc().unix_timestamp_nanos();
+    let mut backup = name.to_os_string();
+    backup.push(format!(".schema1-{stamp}.bak"));
+    let backup = directory.join(backup);
+    copy.persist_noclobber(&backup)
+        .map_err(|error| error.error)?;
+    Ok(backup)
+}
+
 fn open(path: &Path, flags: OpenFlags) -> Result<Connection> {
     if !path.symlink_metadata()?.file_type().is_file() {
         return Err("Observer database must be a regular file".into());
@@ -440,8 +505,24 @@ fn open(path: &Path, flags: OpenFlags) -> Result<Connection> {
     };
     let mut version: i32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if header == APPLICATION_ID && version == 1 {
+        backup_version_one(path, &connection).map_err(|error| {
+            let reason = write_failure(&*error).map_or_else(|| error.to_string(), str::to_owned);
+            format!(
+                "cannot back up the version 1 store before upgrading it, so it was left \
+                 unchanged: the backup could not be written ({reason})"
+            )
+        })?;
         drop(connection);
-        upgrade(&mut connect(OpenFlags::SQLITE_OPEN_READ_WRITE)?)?;
+        upgrade(&mut connect(OpenFlags::SQLITE_OPEN_READ_WRITE)?).map_err(|error| {
+            match write_failure(&*error) {
+                Some(reason) => format!(
+                    "the version 1 store could not be upgraded ({reason}); \
+                     it was left at version 1"
+                )
+                .into(),
+                None => error,
+            }
+        })?;
         connection = connect(flags)?;
         version = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
     }
@@ -557,6 +638,31 @@ struct UsageTotal {
     reported: u64,
     estimated: u64,
     inferred: u64,
+    qualification: Qualification,
+}
+
+/// Why cumulative readings did not give an exact delta, counted per reading.
+#[derive(Clone, Copy, Default, serde::Serialize)]
+struct Qualification {
+    /// The first reading of a series with no baseline: what came before it is unknown.
+    missing_baselines: u64,
+    /// A lower reading that a provider rule reads as a restarted counter.
+    resets: u64,
+    /// A lower reading with no reset rule, left out as contradicting the series.
+    decreases: u64,
+    /// A reading at the same instant as the previous, different reading of its series.
+    ambiguous: u64,
+}
+
+/// One reading as it adds to a total: its delta when it has one, and how it qualifies it.
+#[derive(Default)]
+struct Reading {
+    delta: Option<u64>,
+    complete: bool,
+    missing_baseline: bool,
+    reset: bool,
+    decrease: bool,
+    ambiguous: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -568,6 +674,8 @@ struct Usage {
     reported: u64,
     estimated: u64,
     inferred: u64,
+    #[serde(flatten)]
+    qualification: Qualification,
 }
 
 impl From<UsageTotal> for Usage {
@@ -580,6 +688,7 @@ impl From<UsageTotal> for Usage {
             reported: total.reported,
             estimated: total.estimated,
             inferred: total.inferred,
+            qualification: total.qualification,
         }
     }
 }
@@ -761,7 +870,7 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
 
     let mut totals_query = snapshot.prepare(&format!(
         "{SCOPE} SELECT kind, day, metric, value, provenance, coverage, semantics, counter,
-                adapter, stamp, matches_scope, status
+                adapter, stamp, matches_scope, status, sequence
           FROM scoped WHERE (matches_scope AND (NOT ?8 OR has_error))
               OR semantics = 'CUMULATIVE_COUNTER'"
     ))?;
@@ -836,6 +945,7 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
             let stamp: String = row.get(9)?;
             snapshots.push(CounterSnapshot {
                 time: OffsetDateTime::parse(&stamp, &Rfc3339)?,
+                sequence: row.get(12)?,
                 source: row.get(8)?,
                 id: row.get(7)?,
                 metric: metric.to_owned(),
@@ -846,9 +956,13 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
                 day: day.map(str::to_owned),
             });
         } else {
-            let delta = matches!(semantics, None | Some("DELTA_COUNTER")).then_some(value);
+            let reading = Reading {
+                delta: matches!(semantics, None | Some("DELTA_COUNTER")).then_some(value),
+                complete,
+                ..Reading::default()
+            };
             let source = text(row, 8)?.unwrap_or_default();
-            usage.add(metric, day, source, delta, provenance, complete);
+            usage.add(metric, day, source, reading, provenance);
         }
     }
     apply_snapshots(&mut usage, snapshots);
@@ -977,7 +1091,15 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
 }
 
 impl UsageTotal {
-    fn add(&mut self, delta: Option<u64>, provenance: &str, complete: bool) {
+    fn add(&mut self, reading: &Reading, provenance: &str) {
+        let Reading {
+            delta, complete, ..
+        } = *reading;
+        let counts = &mut self.qualification;
+        counts.missing_baselines += u64::from(reading.missing_baseline);
+        counts.resets += u64::from(reading.reset);
+        counts.decreases += u64::from(reading.decrease);
+        counts.ambiguous += u64::from(reading.ambiguous);
         let trusted = match provenance {
             "MEASURED" => {
                 self.measured += 1;
@@ -1008,6 +1130,7 @@ impl UsageTotal {
 
 struct CounterSnapshot {
     time: OffsetDateTime,
+    sequence: i64,
     source: String,
     id: String,
     metric: String,
@@ -1031,11 +1154,10 @@ impl UsageStats {
         metric: &str,
         day: Option<&str>,
         source: &str,
-        delta: Option<u64>,
+        reading: Reading,
         provenance: &str,
-        complete: bool,
     ) {
-        entry(&mut self.totals, metric).add(delta, provenance, complete);
+        entry(&mut self.totals, metric).add(&reading, provenance);
         let input = match metric {
             "input_tokens" => true,
             "output_tokens" => false,
@@ -1043,7 +1165,7 @@ impl UsageStats {
         };
         let add = |pair: &mut (UsageTotal, UsageTotal)| {
             let sum = if input { &mut pair.0 } else { &mut pair.1 };
-            sum.add(delta, provenance, complete);
+            sum.add(&reading, provenance);
         };
         if let Some(day) = day {
             add(entry(&mut self.days, day));
@@ -1064,33 +1186,104 @@ fn text<'r>(row: &'r rusqlite::Row<'_>, index: usize) -> Result<Option<&'r str>>
     Ok(row.get_ref(index)?.as_str_or_null()?)
 }
 
+/// What a provider's cumulative counter means when a reading is lower than the one before it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Decrease {
+    /// The series restarted from a lower value. Codex reports `total_token_usage` for a
+    /// thread, which only grows while the thread runs, so a lower total for the same thread is
+    /// read as a counter that started again (such as a thread rebuilt from an earlier point;
+    /// no real rollout with one has been observed yet). The usage between the last reading
+    /// and the restart is unknown, so the lower reading opens a new epoch without a delta,
+    /// and later readings count from it.
+    Reset,
+    /// The reading contradicts the series. It is left out, and the series keeps its highest
+    /// value, so a stale or reordered reading can never be counted twice.
+    Conflict,
+}
+
+/// The provider rule for a decreasing cumulative counter. Claude Code reports usage per API
+/// response as delta counters, and takes the largest of the streamed records of a response,
+/// so it has no cumulative series here; an event imported under any other adapter has no
+/// known reset rule.
+fn decrease_rule(source: &str) -> Decrease {
+    match source {
+        "codex" => Decrease::Reset,
+        _ => Decrease::Conflict,
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Mark {
+    value: u64,
+    complete: bool,
+    /// When it was read; none for an inferred baseline, which is a known start, not a reading.
+    time: Option<OffsetDateTime>,
+}
+
+/// Turns the readings of every cumulative counter into exact deltas. Readings are replayed in
+/// a total order: by time, then by value, then by store sequence, so the same readings always
+/// give the same deltas. What the order cannot settle is reported instead of resolved: a
+/// first reading with no baseline, a decrease, and two different readings at the same instant.
 fn apply_snapshots(usage: &mut UsageStats, mut snapshots: Vec<CounterSnapshot>) {
-    snapshots.sort_unstable_by_key(|entry| (entry.time, entry.value));
-    let mut high_water = HashMap::new();
+    snapshots.sort_unstable_by_key(|entry| (entry.time, entry.value, entry.sequence));
+    let mut marks: HashMap<(&str, &str, &str), Option<Mark>> = HashMap::new();
     for entry in &snapshots {
-        let mut delta = None;
-        let mut complete = entry.complete;
+        let key = (
+            entry.source.as_str(),
+            entry.id.as_str(),
+            entry.metric.as_str(),
+        );
+        let mut reading = Reading {
+            delta: None,
+            complete: entry.complete,
+            ..Reading::default()
+        };
         if matches!(entry.provenance.as_str(), "REPORTED" | "MEASURED") {
-            let mark = high_water
-                .entry((&entry.source, &entry.id, &entry.metric))
-                .or_insert(None);
-            if let Some((previous, previous_complete)) = *mark {
-                delta = entry.value.checked_sub(previous);
-                complete &= previous_complete;
-                if delta.is_none() {
-                    *mark = Some((previous, false));
+            let mark = marks.entry(key).or_insert(None);
+            let current = Mark {
+                value: entry.value,
+                complete: entry.complete,
+                time: Some(entry.time),
+            };
+            match *mark {
+                None => {
+                    reading.missing_baseline = true;
+                    *mark = Some(current);
                 }
-            }
-            if mark.is_none_or(|(previous, _)| entry.value >= previous) {
-                *mark = Some((entry.value, entry.complete));
+                Some(previous) if entry.value >= previous.value => {
+                    reading.delta = Some(entry.value - previous.value);
+                    reading.complete &= previous.complete;
+                    if previous.time == Some(entry.time) && previous.value != entry.value {
+                        // Two readings of one series at one instant: their order is chosen
+                        // (ascending), not observed, so the split between them is ambiguous.
+                        reading.ambiguous = true;
+                        reading.complete = false;
+                    }
+                    *mark = Some(current);
+                }
+                Some(previous) => match decrease_rule(&entry.source) {
+                    Decrease::Reset => {
+                        reading.reset = true;
+                        *mark = Some(current);
+                    }
+                    Decrease::Conflict => {
+                        reading.decrease = true;
+                        *mark = Some(Mark {
+                            complete: false,
+                            ..previous
+                        });
+                    }
+                },
             }
         } else if entry.provenance == "INFERRED" && entry.value == 0 {
             // An adapter that knows a series starts empty, such as a new agent session,
             // records a zero baseline so the first reported value counts in full. It opens the
             // series only: it never lowers a series that already has a value.
-            high_water
-                .entry((&entry.source, &entry.id, &entry.metric))
-                .or_insert(Some((0, entry.complete)));
+            marks.entry(key).or_insert(Some(Mark {
+                value: 0,
+                complete: entry.complete,
+                time: None,
+            }));
             continue;
         }
         if entry.selected {
@@ -1098,10 +1291,13 @@ fn apply_snapshots(usage: &mut UsageStats, mut snapshots: Vec<CounterSnapshot>) 
                 &entry.metric,
                 entry.day.as_deref(),
                 &entry.source,
-                delta,
+                reading,
                 &entry.provenance,
-                complete,
             );
         }
     }
 }
+
+#[cfg(test)]
+#[path = "store_tests.rs"]
+mod tests;
