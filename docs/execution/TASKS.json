@@ -23,10 +23,8 @@
         "docs/execution/evidence/ADK3-001-002.md"
       ],
       "status": "IMPLEMENTED",
-      "blockers": [
-        "Which SDLC reference the plan means needs the owner's confirmation"
-      ],
-      "next_action": "Confirm the SDLC reference, classify competitor issues and run competitors locally"
+      "blockers": [],
+      "next_action": "Run the priority competitors locally to compare permissions, retention and recovery"
     },
     {
       "id": "ADK3-002",
@@ -114,9 +112,9 @@
       ],
       "status": "IMPLEMENTED",
       "blockers": [
-        "Paired agent runs with and without Observer (comparative baseline) need the owner's go-ahead because they spend tokens"
+        "The paired baseline (4 runs per arm) is recorded but inconclusive; showing the 2% target needs far more runs"
       ],
-      "next_action": "Run the paired with-and-without-Observer baseline once approved"
+      "next_action": "Repeat the paired baseline with enough runs to resolve a 2% difference, or accept the recorded baseline"
     },
     {
       "id": "ADK3-110",
@@ -422,10 +420,8 @@
         "docs/execution/VALIDATION_REPORT.md"
       ],
       "status": "EXPERIMENTAL",
-      "blockers": [
-        "PR #50 (Rust CI job) needs an admin merge because it changes a protected path"
-      ],
-      "next_action": "Merge PR #50 and repeat the sustained run with Codex sessions active"
+      "blockers": [],
+      "next_action": "Repeat the sustained run with Codex sessions active"
     },
     {
       "id": "ADK3-210",

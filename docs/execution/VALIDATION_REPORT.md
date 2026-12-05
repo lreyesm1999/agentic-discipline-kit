@@ -129,7 +129,7 @@ ADK3-141. El dashboard, con el binario release que registra la causa de cada lec
 - No hubo sesiones de Codex durante la medición, así que no hay retraso medido para Codex.
 - La medición en Windows nativo no se hizo: Microsoft Defender puso en cuarentena el `adk.exe` release recién compilado como `Trojan:Win32/Sabsik.FL.A!ml`, una detección heurística habitual en binarios sin firmar. No se creó ninguna exclusión. Para distribuir el binario en Windows hará falta firmarlo o comunicar el falso positivo.
 - Windows nativo: las pruebas compiladas para `x86_64-pc-windows-gnullvm` pasaron todas (39). Las cuatro que limitan el tamaño de archivo con `ulimit` sólo existen en Unix.
-- CI: el job `rust` del [PR #50](https://github.com/lreyesm1999/agentic-discipline-kit/pull/50) ejecuta fmt, clippy y las pruebas en `ubuntu-latest` y `windows-latest`. Pasó en una rama de prueba que combinaba ese PR con este; falta fusionarlo, con el bypass de administrador, porque cambia una ruta protegida.
+- CI: el job `rust` del [PR #50](https://github.com/lreyesm1999/agentic-discipline-kit/pull/50) ejecuta fmt, clippy y las pruebas en `ubuntu-latest` y `windows-latest`. Pasó en una rama de prueba que combinaba ese PR con este, y el PR se fusionó en `main` el 2026-12-05 con el bypass de administrador, autorizado por el titular, porque cambia una ruta protegida.
 
 | Herramienta y comando | Código | Hora UTC | Artefacto en TEMP, carpeta adk3-upstream-audit | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -138,6 +138,23 @@ ADK3-141. El dashboard, con el binario release que registra la causa de cada lec
 | Pruebas compiladas para Windows y ejecutadas en Windows nativo | 0 | 2026-12-05T22:04:37Z | `observer-windows-tests-2.txt` | `912282939b3cc9f5284da783a3b01a0f37e7fd5ff2654d9bb327bd0d3a6d1d8f` |
 | Playwright con Chromium `node crates/adk/tests/browser.cjs`, binario de WSL | 0 | 2026-12-05T22:30:12Z | `observer-404-browser.txt` | `f907e4a01e135652651b0faf3e35ee05970a0c240fb769dbe81b09a53b0bced9` |
 | GitHub Actions, job `rust` en la rama de prueba | 0 | 2026-12-05T21:09Z | [ejecución 47569530428](https://github.com/lreyesm1999/agentic-discipline-kit/actions/runs/47569530428) | — |
+
+## Línea base pareada con y sin Observer
+
+ADK3-004. La misma petición mínima a Codex (`codex exec`, CLI 0.151.0, modelo `gpt-5.6-luna` con razonamiento bajo, respuesta de una palabra) se ejecutó 8 veces en bloques con Observer, sin, sin y con, dos por bloque. Con Observer, el dashboard seguía las carpetas reales de Codex y Claude Code. Cada petición usó unos 15.300 tokens de entrada, en parte en caché, y 5 de salida.
+
+| Brazo | Ejecuciones correctas | Tiempo total, mediana | Todas las ejecuciones |
+| --- | --- | --- | --- |
+| Con Observer | 4 de 4 | 4,13 s | 14,32; 4,01; 4,60; 4,13 s |
+| Sin Observer | 4 de 4 | 3,80 s | 10,88; 5,14; 3,79; 3,80 s |
+
+- La mediana con Observer es un 8,7 % mayor, pero la dispersión dentro de cada brazo, dominada por la latencia de la API, es varias veces mayor que esa diferencia. Con 4 ejecuciones por brazo el resultado no es concluyente en ningún sentido: no demuestra ni refuta el objetivo de sobrecarga ≤ 2 %. El consumo de CPU medido del Observer, 0,39 % de media durante una hora, sugiere que su efecto local es pequeño, pero eso no sustituye a la medida pareada.
+- Resolver una diferencia del 2 % con esta variabilidad exige muchas más ejecuciones. Se limitó a 8 para no gastar demasiados tokens, como pidió el titular.
+- Claude Code no se pudo usar: la CLI 2.1.251 del PATH tenía la sesión OAuth caducada.
+
+| Herramienta y comando | Código | Hora UTC | Artefacto en TEMP, carpeta adk3-upstream-audit | SHA-256 |
+| --- | --- | --- | --- | --- |
+| PowerShell `baseline.ps1 -PerBlock 2` con `codex exec` | 0 | 2026-12-05T23:41:58Z | `observer-paired-baseline.json` | `8cbaf076713142164716231c8772e01c57d812df29c11c5e3ca9cbc3f0aa21b8` |
 
 ## Revisión visual de la consola Observer
 
