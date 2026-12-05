@@ -31,7 +31,11 @@ from agentic_discipline.control.verification import (
 from agentic_discipline.evidence import append_evidence, verify_ledger
 
 VECTORS = Path(__file__).parent / "vectors"
-REPOSITORY = Path(__file__).resolve().parents[1]
+# Search upwards rather than use parents[1]: mutmut runs this file from a copy in
+# mutants/tests/, and mutants/ has no AGENTS.md.
+REPOSITORY = next(
+    parent for parent in Path(__file__).resolve().parents if (parent / "AGENTS.md").is_file()
+)
 FORMAT = "adk-vectors/1"
 
 
@@ -313,7 +317,7 @@ def _lifecycle(plane: Plane, given: dict[str, Any]) -> dict[str, Any]:
             _force(plane, "task", task_id, acceptance=mutation["set_task_acceptance"])
         elif "set_task_state" in mutation:
             _force(plane, "task", task_id, state=mutation["set_task_state"])
-        else:  # pragma: no cover - a vector file naming an unknown mutation
+        else:  # a vector file naming an unknown mutation
             raise AssertionError(f"unknown mutation {mutation}")
     task = plane.store.get(task_id, "task")
     kind, value = _outcome(lambda: completion_proof(plane, task))
@@ -381,7 +385,7 @@ def test_ledger_vector(tmp_path: Path, suite: dict[str, Any], case: dict[str, An
         elif "swap_records" in mutation:
             left, right = (i - 1 for i in mutation["swap_records"])
             records[left], records[right] = records[right], records[left]
-        else:  # pragma: no cover - a vector file naming an unknown mutation
+        else:  # a vector file naming an unknown mutation
             raise AssertionError(f"unknown mutation {mutation}")
     if given["mutations"]:
         _rewrite(ledger, records)
