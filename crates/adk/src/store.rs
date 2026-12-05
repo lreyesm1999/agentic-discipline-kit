@@ -633,7 +633,7 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
                date(payload ->> '$.timestamp') AS day,
                (payload ->> '$.attributes.status' IS 'error'
                 OR payload ->> '$.event_type' = 'agent.session.failed') AS has_error,
-               (?1 IS NULL OR (payload ->> '$.source.adapter' = ?1 AND payload ->> '$.session_id' = ?2))
+               (?1 IS NULL OR (payload ->> '$.source.adapter' IS ?1 AND payload ->> '$.session_id' IS ?2))
                AND (?3 IS NULL OR instr(lower(concat_ws(' ',
                  event_id, payload ->> '$.event_type', payload ->> '$.session_id',
                  payload ->> '$.project_id', payload ->> '$.source.adapter',
@@ -641,10 +641,10 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
                  payload ->> '$.measurement.metric', payload ->> '$.trace_id',
                  payload ->> '$.measurement.provenance'
                )), lower(?3)) > 0)
-               AND (?4 IS NULL OR payload ->> '$.project_id' = ?4)
-               AND (?5 IS NULL OR payload ->> '$.source.adapter' = ?5)
-               AND (?6 IS NULL OR payload ->> '$.trace_id' = ?6)
-               AND (?7 IS NULL OR payload ->> '$.task_id' = ?7) AS matches_scope
+               AND (?4 IS NULL OR payload ->> '$.project_id' IS ?4)
+               AND (?5 IS NULL OR payload ->> '$.source.adapter' IS ?5)
+               AND (?6 IS NULL OR payload ->> '$.trace_id' IS ?6)
+               AND (?7 IS NULL OR payload ->> '$.task_id' IS ?7) AS matches_scope
         FROM events
     )";
 
