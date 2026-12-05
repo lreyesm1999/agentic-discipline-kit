@@ -1,6 +1,6 @@
 # Decisiones arquitectónicas
 
-Corte: 2026-12-04. Propuestas para implementación incremental. Las fuentes documentales se registran en [investigación](../research/RESEARCH_SOURCES.json).
+Corte: 2026-12-04. Propuestas para implementación incremental. El titular aprobó explícitamente esta arquitectura (ADR 001 a 015, objetivos de rendimiento y rollback por fase del [plan maestro](MASTER_PLAN.md)) el 2026-12-05, tras revisar un resumen en la conversación de trabajo (ADK3-004). Las fuentes documentales se registran en [investigación](../research/RESEARCH_SOURCES.json).
 
 | ADR | Problema y alternativas | Decisión y evidencia | Consecuencia, coste, riesgo y reconsideración |
 | --- | --- | --- | --- |

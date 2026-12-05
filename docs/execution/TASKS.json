@@ -109,13 +109,14 @@
         "legacy benchmark and architecture/schema review"
       ],
       "evidence": [
-        "docs/execution/MASTER_PLAN.md"
+        "docs/execution/MASTER_PLAN.md",
+        "docs/execution/DECISION_LOG.md"
       ],
       "status": "IMPLEMENTED",
       "blockers": [
-        "Observer comparative baseline pending"
+        "Paired agent runs with and without Observer (comparative baseline) need the owner's go-ahead because they spend tokens"
       ],
-      "next_action": "Finish Phase 0 exit checks"
+      "next_action": "Run the paired with-and-without-Observer baseline once approved"
     },
     {
       "id": "ADK3-110",
