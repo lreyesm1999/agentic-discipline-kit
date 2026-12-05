@@ -925,6 +925,15 @@ button.heatmap-day:is(:hover, :focus-visible) { transform: scale(1.18); box-shad
 .session-stat span { color: var(--muted); font-size: 12px; }
 .session-stat strong { font-size: 20px; font-weight: 700; letter-spacing: -.02em; text-align: left; }
 .session-stat[data-tone="error"] strong { color: var(--error); }
+.session-analysis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; padding: 0 20px 20px; }
+.analysis-group { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.analysis-group h3 { font-size: 14px; font-weight: 650; }
+.analysis-group .settings-info { margin: 0; }
+.analysis-group .table-scroll { padding: 0; }
+.analysis-note { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.analysis-findings { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: var(--ink-soft); font-size: 13.5px; line-height: 1.45; }
+.analysis-findings li[data-code="failed"], .analysis-findings li[data-code="errors"],
+.analysis-findings li[data-code="decreases"], .analysis-findings li[data-code="ambiguous"] { color: var(--error); }
 
 .agent-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--gap); padding: 0 20px 20px; }
 .agent-card { display: grid; gap: 16px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--elevation); }

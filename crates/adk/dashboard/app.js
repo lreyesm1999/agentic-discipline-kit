@@ -373,7 +373,7 @@ function renderSessions(page) {
   el("more-sessions").disabled = !sessionsNext;
 }
 
-function renderSession(page) {
+function renderSession(page, analysis) {
   const session = page.session;
   el("session-state").replaceChildren(...(session ? [sessionStatus(session.status)] : []));
   el("session-hero").replaceChildren();
@@ -416,6 +416,102 @@ function renderSession(page) {
     text("dt", key), text("dd", value, value === session?.id ? "mono" : ""),
   ]));
   renderSessionEvents(session, session ? page.events.slice(0, 8) : []);
+  renderSessionAnalysis(session && analysis?.session ? analysis : null);
+}
+
+const healthStates = {
+  clear: ["Sin salvedades", "positive"],
+  qualified: ["Con salvedades", "warning"],
+  attention: ["Requiere atención", "error"],
+};
+
+// What each health finding means, in words; `limit` is the number of events an analysis reads.
+const findingTexts = {
+  failed: () => "La sesión terminó con un fallo.",
+  errors: (n) => tn(n, "{n} evento con error.", "{n} eventos con error."),
+  decreases: (n) => tn(n, "{n} lectura de contador contradice su serie y queda fuera.",
+    "{n} lecturas de contador contradicen su serie y quedan fuera."),
+  ambiguous: (n) => tn(n, "{n} lectura simultánea a otra: su reparto es ambiguo.",
+    "{n} lecturas simultáneas a otras: su reparto es ambiguo."),
+  interrupted: () => "La sesión se interrumpió.",
+  resets: (n) => tn(n, "{n} reinicio de contador: el consumo previo al reinicio es desconocido.",
+    "{n} reinicios de contador: el consumo previo a cada reinicio es desconocido."),
+  missing_baselines: (n) => tn(n, "{n} serie sin línea base: lo anterior a su primera lectura es desconocido.",
+    "{n} series sin línea base: lo anterior a su primera lectura es desconocido."),
+  excluded_readings: (n) => tn(n, "{n} lectura de consumo no suma al total.", "{n} lecturas de consumo no suman al total."),
+  partial_coverage: (n) => tn(n, "{n} lectura con cobertura parcial.", "{n} lecturas con cobertura parcial."),
+  model_unreported: (n) => tn(n, "{n} lectura de consumo no indica el modelo.", "{n} lecturas de consumo no indican el modelo."),
+  lifecycle_unknown: () => "La fuente no informa de cómo terminó la sesión.",
+  truncated: (n, limit) => tn(n, "{n} evento sin analizar: se leyeron los {limit} más antiguos.",
+    "{n} eventos sin analizar: se leyeron los {limit} más antiguos.", { limit: number.format(limit) }),
+};
+
+// A length of time in milliseconds: milliseconds and seconds below a minute, then minutes, hours or days.
+function elapsedLabel(milliseconds) {
+  if (milliseconds === null || milliseconds === undefined) return "—";
+  if (milliseconds < 1000) return new Intl.NumberFormat(intlLocale, { style: "unit", unit: "millisecond", unitDisplay: "short" }).format(milliseconds);
+  if (milliseconds < 60000) {
+    return new Intl.NumberFormat(intlLocale, { style: "unit", unit: "second", unitDisplay: "short", maximumFractionDigits: 1 })
+      .format(milliseconds / 1000);
+  }
+  return durationLabel(0, milliseconds);
+}
+
+// Time, resources and health of the open session, as /api/v1/sessions/analysis reports them.
+function renderSessionAnalysis(analysis) {
+  el("session-analysis-panel").hidden = !analysis;
+  if (!analysis) return;
+  const { time, resources, health } = analysis;
+  const [stateLabel, tone] = healthStates[health.state] || healthStates.qualified;
+  el("session-health").replaceChildren(statusTag(stateLabel, tone));
+
+  const durations = time.durations.filter((item) => item.counted);
+  const facts = [
+    ["Intervalo observado", elapsedLabel(time.span_milliseconds), "De la primera a la última señal; no es tiempo de trabajo."],
+    ["Instantes con señal", number.format(time.signal_instants)],
+    ["Informes de consumo", time.usage_instants
+      ? t("{n} entre {from} y {to}", { n: number.format(time.usage_instants), from: timeLabel(time.first_usage), to: timeLabel(time.last_usage) })
+      : "Ninguno"],
+    ["Tiempo activo", "Desconocido", "La fuente no informa de cuándo empiezan y terminan los turnos o las herramientas."],
+    ["Duraciones medidas", durations.length
+      ? durations.map((item) => t("{kind}: {total} en {n} eventos, la mayor {longest}", {
+        kind: tr(kinds[item.kind] || item.kind), total: elapsedLabel(item.total_milliseconds),
+        n: number.format(item.counted), longest: elapsedLabel(item.longest_milliseconds),
+      })).join(" · ")
+      : "Ninguna informada"],
+  ];
+  el("analysis-time").replaceChildren(...facts.flatMap(([key, value, note]) => {
+    const detail = text("dd", value);
+    if (note) detail.append(text("small", note, "analysis-note"));
+    return [text("dt", key), detail];
+  }));
+  table("analysis-gaps", ["Silencio desde UTC", "Hasta UTC", "Duración"], time.longest_gaps.map((gap) => [
+    text("span", timeLabel(gap.from), "mono nowrap"), text("span", timeLabel(gap.to), "mono nowrap"),
+    text("span", elapsedLabel(gap.milliseconds), "nowrap"),
+  ]), "Sin silencios entre señales.", { numeric: [2], label: "Silencios más largos entre señales" });
+
+  const shown = Object.keys(metrics).filter((metric) => resources.totals[metric]);
+  const amount = (usage) => {
+    if (!usage) return text("span", "—");
+    const cell = text("span", stableAmount(usage.value), "nowrap");
+    if (usage.partial) cell.append(" ", statusTag("Parcial", "warning"));
+    return cell;
+  };
+  const rows = resources.models.map((entry) => [
+    text("span", entry.model ?? "Sin modelo informado", entry.model ? "mono" : ""),
+    ...shown.map((metric) => amount(entry.usage[metric])),
+  ]);
+  if (rows.length > 1) rows.push([text("strong", "Total"), ...shown.map((metric) => amount(resources.totals[metric]))]);
+  table("analysis-resources", ["Modelo", ...shown.map((metric) => metrics[metric])], rows,
+    "Sin consumo informado en esta sesión.", { numeric: shown.map((_, index) => index + 1), label: "Consumo por modelo" });
+
+  const findings = health.findings.map((finding) => {
+    const item = text("li", findingTexts[finding.code]?.(finding.count, analysis.limit) ?? finding.code);
+    item.dataset.code = finding.code;
+    return item;
+  });
+  el("analysis-findings").replaceChildren(...(findings.length ? findings
+    : [text("li", "Los eventos de la sesión no muestran errores, contadores incompletos ni datos sin atribuir.")]));
 }
 
 // The latest events of the session, each one opening the timeline filtered to it.
@@ -1257,7 +1353,11 @@ async function refreshView({ quiet = false, loadRuntime = false, relabel = false
       }, signal) : Promise.resolve(null);
     const portfolio = ["overview", "planning", "tasks", "task", "quality", "improvements", "projects"].includes(view)
       ? readProject() : Promise.resolve(null);
-    const [nextContext, page, latest, catalog] = await Promise.all([contextPromise, timeline, sessions, portfolio]);
+    const analysis = view === "session" && sessionDetail
+      ? get("sessions/analysis", { adapter: sessionDetail.adapter, session: sessionDetail.id, project }, signal)
+      : Promise.resolve(null);
+    const [nextContext, page, latest, catalog, sessionAnalysis] = await Promise.all([
+      contextPromise, timeline, sessions, portfolio, analysis]);
     if (signal.aborted) return;
     if (nextContext) renderContext({ ...nextContext, project, revision: requestedRevision });
 
@@ -1287,7 +1387,7 @@ async function refreshView({ quiet = false, loadRuntime = false, relabel = false
     }
     if (view === "development") renderDevelopment(page, latest);
     if (view === "sessions") renderSessions(latest);
-    if (view === "session") renderSession(page);
+    if (view === "session") renderSession(page, sessionAnalysis);
     if (view === "activity") {
       populateSelect(el("kind"), page.kinds.map((kind) => [kind, kinds[kind] || kind]));
       renderRows(page);

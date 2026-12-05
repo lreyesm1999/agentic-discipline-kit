@@ -240,6 +240,14 @@
           <div id="session-hero" class="session-hero"></div>
           <dl id="session-info" class="settings-info session-info"></dl>
         </section>
+        <section class="panel" id="session-analysis-panel" aria-labelledby="session-analysis-title" hidden>
+          <header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-calendar"/></svg><div><h2 id="session-analysis-title">Análisis de la sesión</h2><p>Solo lo que establecen los eventos de la fuente</p></div></div><span id="session-health"></span></header>
+          <div class="session-analysis">
+            <section class="analysis-group" aria-labelledby="analysis-time-title"><h3 id="analysis-time-title">Tiempo</h3><dl id="analysis-time" class="settings-info session-info"></dl><div id="analysis-gaps"></div></section>
+            <section class="analysis-group" aria-labelledby="analysis-resources-title"><h3 id="analysis-resources-title">Recursos</h3><div id="analysis-resources"></div></section>
+            <section class="analysis-group" aria-labelledby="analysis-health-title"><h3 id="analysis-health-title">Salud</h3><ul id="analysis-findings" class="analysis-findings"></ul></section>
+          </div>
+        </section>
         <section class="panel" id="session-events-panel" aria-labelledby="session-events-title">
           <header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-activity"/></svg><div><h2 id="session-events-title">Eventos recientes</h2><p>Los más recientes primero, hora UTC</p></div></div><a href="#sessions" id="session-events-link" class="text-link">Abrir línea de tiempo <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header>
           <div id="session-events"></div>

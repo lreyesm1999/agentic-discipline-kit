@@ -342,6 +342,20 @@ async function main() {
     assert.match(sessionFacts, /agentic-discipline-kit/);
     assert.match(sessionFacts, /Herramienta completada/);
     assert.equal(await page.locator("#session-events-link").getAttribute("href"), "#sessions/demo/observer-dashboard/activity");
+    // The analysis tells time, resources and health only as far as the demo events establish them.
+    await visible(page, "#session-analysis-panel");
+    const timeFacts = await page.locator("#analysis-time").innerText();
+    assert.match(timeFacts, /Tiempo activo\s+Desconocido/);
+    assert.match(timeFacts, /Herramienta completada: .+ en 2 eventos/);
+    assert.match(timeFacts, /Informes de consumo\s+2 entre/);
+    const silences = page.getByRole("table", { name: "Silencios más largos entre señales" });
+    assert.equal(await silences.locator("tbody tr").count(), 5);
+    const byModel = page.getByRole("table", { name: "Consumo por modelo" });
+    assert.match(await byModel.innerText(), /Sin modelo informado/);
+    assert.match(await page.locator("#session-health").innerText(), /Con salvedades/);
+    assert.deepEqual(await page.locator("#analysis-findings li").evaluateAll((items) => items.map((item) => item.dataset.code)),
+      ["model_unreported"]);
+    assert.match(await page.locator("#analysis-findings").innerText(), /2 lecturas de consumo no indican el modelo/);
     await capture(page, "detalle-sesion-claro.png");
     const firstEvent = recentEvents.locator(".event-button").first();
     const firstEventId = await firstEvent.getAttribute("data-event-id");
@@ -457,6 +471,8 @@ async function main() {
         if (code === "en") await checkSemantics(page, "en " + view);
       }
       await showView(page, "sessions/demo/observer-dashboard");
+      await visible(page, "#session-analysis-panel");
+      await checkTranslated(page, code + " session analysis");
       await capture(page, "detalle-sesion-" + code + ".png", false);
     }
     await showView(page, "settings");
