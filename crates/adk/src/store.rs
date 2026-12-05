@@ -38,6 +38,10 @@ const FACTS: [(&str, &str); 18] = [
     ("task", "{p} ->> '$.task_id'"),
     ("model", "{p} ->> '$.attributes.model'"),
 ];
+/// The index that keeps every read of one session to the rows of that session, in time order.
+/// Every writer adds it, so a store written before it existed gets it on its next write.
+const SESSION_INDEX: &str =
+    "CREATE INDEX IF NOT EXISTS facts_session ON facts (session, adapter, instant)";
 const PAGE_SIZE: u32 = 4096;
 const MAX_PAGES: u32 = 131_072;
 const MAX_LINE_BYTES: usize = 16 * 1024;
@@ -47,6 +51,10 @@ pub fn setup(path: &Path) -> Result<()> {
     match path.symlink_metadata() {
         Ok(_) => {
             open(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            // A store that cannot be written is still read; its session reads then scan it.
+            if let Err(error) = writer(path) {
+                eprintln!("adk: the session index could not be added ({error})");
+            }
             return Ok(());
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -295,6 +303,7 @@ fn writer(path: &Path) -> Result<Connection> {
     database.pragma_update(None, "max_page_count", MAX_PAGES)?;
     // Write-ahead logging lets the dashboard read while an importer writes.
     database.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
+    database.execute_batch(SESSION_INDEX)?;
     Ok(database)
 }
 
@@ -445,7 +454,8 @@ fn upgrade(database: &mut Connection) -> Result<()> {
          INSERT INTO facts (sequence, {names}) SELECT sequence, {} FROM events;
          CREATE TRIGGER events_facts AFTER INSERT ON events BEGIN
              INSERT INTO facts (sequence, {names}) VALUES (NEW.sequence, {});
-         END;",
+         END;
+         {SESSION_INDEX};",
         fact_values("payload"),
         fact_values("NEW.payload")
     ))?;
@@ -806,17 +816,7 @@ fn read_sessions(
                     last_sequence: row.get(3)?,
                     last_signal: row.get(4)?,
                     first_signal: row.get(7)?,
-                    status: match (kind.as_deref(), outcome.as_deref()) {
-                        (
-                            Some("agent.session.failed" | "agent.session.completed"),
-                            Some("error"),
-                        )
-                        | (Some("agent.session.failed"), _) => "FAILED",
-                        (Some("agent.session.interrupted"), _)
-                        | (Some("agent.session.completed"), Some("cancelled")) => "INTERRUPTED",
-                        (Some("agent.session.completed"), _) => "COMPLETED",
-                        _ => "UNKNOWN",
-                    },
+                    status: lifecycle(kind.as_deref(), outcome.as_deref()),
                 })
             },
         )?
@@ -831,6 +831,18 @@ fn read_sessions(
         sessions,
         next_before,
     })
+}
+
+/// The state of a session told by its latest lifecycle event and that event's status.
+fn lifecycle(kind: Option<&str>, outcome: Option<&str>) -> &'static str {
+    match (kind, outcome) {
+        (Some("agent.session.failed" | "agent.session.completed"), Some("error"))
+        | (Some("agent.session.failed"), _) => "FAILED",
+        (Some("agent.session.interrupted"), _)
+        | (Some("agent.session.completed"), Some("cancelled")) => "INTERRUPTED",
+        (Some("agent.session.completed"), _) => "COMPLETED",
+        _ => "UNKNOWN",
+    }
 }
 
 pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPage> {
@@ -923,16 +935,7 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
         else {
             continue;
         };
-        if !matches!(
-            metric,
-            "input_tokens"
-                | "output_tokens"
-                | "cached_tokens"
-                | "reasoning_tokens"
-                | "cache_creation_tokens"
-                | "cache_read_tokens"
-                | "requests"
-        ) {
+        if !usage_metric(metric) {
             continue;
         }
         let semantics = text(row, 6)?;
@@ -954,6 +957,7 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
                 complete,
                 selected,
                 day: day.map(str::to_owned),
+                model: None,
             });
         } else {
             let reading = Reading {
@@ -962,7 +966,7 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
                 ..Reading::default()
             };
             let source = text(row, 8)?.unwrap_or_default();
-            usage.add(metric, day, source, reading, provenance);
+            usage.add(metric, day, source, None, reading, provenance);
         }
     }
     apply_snapshots(&mut usage, snapshots);
@@ -1139,6 +1143,8 @@ struct CounterSnapshot {
     complete: bool,
     selected: bool,
     day: Option<String>,
+    /// The model the reading names, kept only where usage is split by model.
+    model: Option<String>,
 }
 
 #[derive(Default)]
@@ -1146,6 +1152,10 @@ struct UsageStats {
     totals: BTreeMap<String, UsageTotal>,
     days: BTreeMap<String, (UsageTotal, UsageTotal)>,
     sources: BTreeMap<String, (UsageTotal, UsageTotal)>,
+    /// Totals per model and metric, kept only when `by_model` is set; `None` is usage whose
+    /// source names no model.
+    by_model: bool,
+    models: BTreeMap<Option<String>, BTreeMap<String, UsageTotal>>,
 }
 
 impl UsageStats {
@@ -1154,10 +1164,15 @@ impl UsageStats {
         metric: &str,
         day: Option<&str>,
         source: &str,
+        model: Option<&str>,
         reading: Reading,
         provenance: &str,
     ) {
         entry(&mut self.totals, metric).add(&reading, provenance);
+        if self.by_model {
+            let totals = self.models.entry(model.map(str::to_owned)).or_default();
+            entry(totals, metric).add(&reading, provenance);
+        }
         let input = match metric {
             "input_tokens" => true,
             "output_tokens" => false,
@@ -1180,6 +1195,20 @@ fn entry<'m, V: Default>(map: &'m mut BTreeMap<String, V>, key: &str) -> &'m mut
         map.insert(key.to_owned(), V::default());
     }
     map.get_mut(key).expect("the key was just inserted")
+}
+
+/// The counted metrics that usage totals add up.
+fn usage_metric(metric: &str) -> bool {
+    matches!(
+        metric,
+        "input_tokens"
+            | "output_tokens"
+            | "cached_tokens"
+            | "reasoning_tokens"
+            | "cache_creation_tokens"
+            | "cache_read_tokens"
+            | "requests"
+    )
 }
 
 fn text<'r>(row: &'r rusqlite::Row<'_>, index: usize) -> Result<Option<&'r str>> {
@@ -1291,12 +1320,17 @@ fn apply_snapshots(usage: &mut UsageStats, mut snapshots: Vec<CounterSnapshot>) 
                 &entry.metric,
                 entry.day.as_deref(),
                 &entry.source,
+                entry.model.as_deref(),
                 reading,
                 &entry.provenance,
             );
         }
     }
 }
+
+#[path = "analysis.rs"]
+mod analysis;
+pub use analysis::session_analysis;
 
 #[cfg(test)]
 #[path = "store_tests.rs"]

@@ -69,6 +69,14 @@ struct SessionFilters {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct AnalysisFilters {
+    adapter: String,
+    session: String,
+    project: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ContextFilters {
     project: Option<String>,
 }
@@ -115,6 +123,7 @@ pub fn serve(database: PathBuf, port: u16, demo: bool, no_open: bool) -> Result<
             .route("/api/sessions", get(session_list))
             .route("/api/v1/dashboard", get(data))
             .route("/api/v1/sessions", get(session_list))
+            .route("/api/v1/sessions/analysis", get(session_analysis))
             .route("/api/v1/status", get(status))
             .route("/api/v1/context", get(context))
             .route("/api/v1/project", get(project_data))
@@ -319,6 +328,30 @@ async fn session_list(
             filters.before,
             filters.project.as_deref(),
             filters.order,
+        ))
+    })
+    .await
+}
+
+/// The time, resources and health of one session, from the rows of that session only.
+async fn session_analysis(
+    State(state): State<Dashboard>,
+    Query(filters): Query<AnalysisFilters>,
+    headers: header::HeaderMap,
+    uri: axum::http::Uri,
+) -> std::result::Result<Response, StatusCode> {
+    if !event::valid_id(&filters.adapter)
+        || !event::valid_id(&filters.session)
+        || !filters.project.as_deref().is_none_or(event::valid_id)
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    read_cached(state, &headers, &uri, move |database| {
+        logged(store::session_analysis(
+            &database,
+            &filters.adapter,
+            &filters.session,
+            filters.project.as_deref(),
         ))
     })
     .await

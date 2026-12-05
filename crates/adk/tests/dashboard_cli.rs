@@ -828,3 +828,111 @@ fn a_version_one_store_is_upgraded_and_reads_the_same_as_a_fresh_one() {
     assert_eq!(context[0], context[1]);
     assert!(!context[0]["sources"].as_array().unwrap().is_empty());
 }
+
+#[test]
+fn session_analysis_reports_what_codex_establishes_and_nothing_more() {
+    let root = TempDir::new().unwrap();
+    let sessions = root.path().join("sessions");
+    fs::create_dir_all(&sessions).unwrap();
+    let id = "12345678-1234-4321-9876-0123456789ab";
+    let records = [
+        serde_json::json!({"type": "session_meta", "timestamp": "2026-12-01T10:00:00Z",
+            "payload": {"id": id, "cli_version": "0.173.0"}}),
+        serde_json::json!({"type": "event_msg", "timestamp": "2026-12-01T10:00:04Z",
+            "payload": {"type": "token_count", "info": {"total_token_usage": {
+                "input_tokens": 10, "output_tokens": 2}}}}),
+        serde_json::json!({"type": "event_msg", "timestamp": "2026-12-01T10:01:04Z",
+            "payload": {"type": "token_count", "info": {"total_token_usage": {
+                "input_tokens": 25, "output_tokens": 5}}}}),
+    ];
+    let text: String = records.iter().map(|record| format!("{record}\n")).collect();
+    fs::write(sessions.join("rollout-first.jsonl"), text).unwrap();
+    let imported = Command::new(env!("CARGO_BIN_EXE_adk"))
+        .arg("--data-dir")
+        .arg(root.path())
+        .args(["observe-codex", "--sessions-dir"])
+        .arg(&sessions)
+        .output()
+        .unwrap();
+    assert!(imported.status.success(), "{imported:?}");
+
+    let dashboard = Dashboard::start(root.path(), false);
+    // The adapter stores a digest of the thread ID, never the ID itself.
+    let listed = dashboard.get_data("/api/v1/sessions");
+    let session = listed["sessions"][0]["id"].as_str().unwrap().to_owned();
+    assert_ne!(session, id);
+    let url = format!("/api/v1/sessions/analysis?adapter=codex&session={session}");
+    let page = dashboard.get_data(&url);
+    assert_eq!(page["session"]["id"], session, "{page}");
+    assert_eq!(page["truncated"], false);
+    // The thread opened at zero, so every reported token counts; Codex names no model.
+    let totals = &page["resources"]["totals"];
+    assert_eq!(totals["input_tokens"]["value"], "25", "{page}");
+    assert_eq!(totals["output_tokens"]["value"], "5", "{page}");
+    assert_eq!(totals["input_tokens"]["missing_baselines"], 0);
+    assert_eq!(page["resources"]["models"][0]["model"], Value::Null);
+    // Time is what the records say: one session record and two usage reports a minute apart.
+    assert_eq!(page["time"]["span_milliseconds"], 64_000);
+    assert_eq!(page["time"]["usage_instants"], 2);
+    assert_eq!(page["time"]["longest_gaps"][0]["milliseconds"], 60_000);
+    assert_eq!(page["time"]["durations"], serde_json::json!([]));
+    assert_eq!(page["health"]["state"], "qualified");
+    let codes: Vec<&str> = page["health"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|finding| finding["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        codes,
+        ["partial_coverage", "model_unreported", "lifecycle_unknown"]
+    );
+    // Answered from the cache while the store is unchanged.
+    assert_eq!(dashboard.get_data(&url), page);
+
+    for (path, status) in [
+        ("/api/v1/sessions/analysis?adapter=codex", "400"),
+        (
+            "/api/v1/sessions/analysis?adapter=codex&session=bad%20id",
+            "400",
+        ),
+        (
+            "/api/v1/sessions/analysis?adapter=codex&session=x&project=a%2Fb",
+            "400",
+        ),
+        (
+            "/api/v1/sessions/analysis?adapter=codex&session=x&limit=9",
+            "400",
+        ),
+    ] {
+        let (head, _) = dashboard.request("GET", path, &dashboard.host, &dashboard.authorization());
+        assert!(
+            head.starts_with(&format!("HTTP/1.1 {status}")),
+            "{path}: {head}"
+        );
+    }
+    let (head, _) = dashboard.request("GET", &url, &dashboard.host, "");
+    assert!(head.starts_with("HTTP/1.1 401"), "{head}");
+}
+
+#[test]
+fn session_analysis_of_the_demo_lists_measured_durations_by_event_kind() {
+    let root = TempDir::new().unwrap();
+    let dashboard = Dashboard::start(root.path(), true);
+    let page =
+        dashboard.get_data("/api/v1/sessions/analysis?adapter=demo&session=observer-dashboard");
+    assert_eq!(page["session"]["status"], "COMPLETED", "{page}");
+    let durations = &page["time"]["durations"][0];
+    assert_eq!(durations["kind"], "agent.tool.completed");
+    assert_eq!(durations["counted"], 2);
+    // The demo reports usage without a model: that is the only qualification.
+    assert_eq!(page["health"]["state"], "qualified", "{page}");
+    assert_eq!(
+        page["health"]["findings"],
+        serde_json::json!([{"code": "model_unreported", "count": 2}])
+    );
+    let missing = dashboard.get_data(
+        "/api/v1/sessions/analysis?adapter=demo&session=observer-dashboard&project=other",
+    );
+    assert_eq!(missing["session"], Value::Null);
+}
