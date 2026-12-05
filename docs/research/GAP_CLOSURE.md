@@ -23,7 +23,7 @@ Ambos nombres provienen del encargo original de la versión 3.0, que no está en
 | Identidad de SDLC ([matriz](COMPETITOR_FEATURE_MATRIX.md)) | Irresoluble sin el titular | Dos candidatos documentados. El titular debe indicar cuál era. |
 | Versiones sin dato en la matriz | Cerrada | TokenTelemetry y el formato Agent Trail no publican releases. Spec Kit pasó a v1.4.8 y Vibe Kanban a v0.1.48. |
 | Separar issues vigentes de PR abiertas ([matriz](COMPETITOR_FEATURE_MATRIX.md)) | Cerrada en recuento | [Datos](data/competitors-github-2026-12-05.json): 19 repositorios con issues abiertas, PR abiertas, etiqueta bug y coincidencias de texto sobre pérdida o caída, más el commit HEAD consultado. |
-| Clasificar fallos por relevancia para ADK | Abierta | Requiere leer issues individuales. Recuentos por palabra clave no son defectos clasificados. |
+| Clasificar fallos por relevancia para ADK | Cerrada para los competidores prioritarios | [COMPETITOR_ISSUES.md](COMPETITOR_ISSUES.md) clasifica una a una las 49 issues abiertas de TraceRoost, TokenTelemetry, ccusage, el formato Agent Trail, Zeroshot y SpecGov. Los competidores grandes siguen solo con recuento. |
 | Permisos efectivos, retención y recuperación de competidores | Abierta | Requiere ejecución local en un entorno aislado. Este corte solo usa documentación. TraceRoost ya documenta pérdida con el receptor apagado. |
 | Revisión de productividad, análisis semántico y optimización multiobjetivo ([referencias](SCIENTIFIC_REFERENCES.md)) | Abierta, no prioritaria para la salida de Fase 0 | Condiciona el Benchmark Lab, no Observer. |
 | Cobertura de tokens de Cursor y señales IDE/CLI de Copilot ([estado del arte](STATE_OF_THE_ART.md)) | Abierta | Requiere sesiones reales autorizadas. |
