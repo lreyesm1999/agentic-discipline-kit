@@ -18,13 +18,15 @@
         "source links and metadata review"
       ],
       "evidence": [
-        "docs/research"
+        "docs/research",
+        "docs/research/GAP_CLOSURE.md",
+        "docs/execution/evidence/ADK3-001-002.md"
       ],
       "status": "IMPLEMENTED",
       "blockers": [
-        "SpecGov and SDLC identity and deeper comparative research pending"
+        "Which SDLC reference the plan means needs the owner's confirmation"
       ],
-      "next_action": "Close priority primary-source gaps"
+      "next_action": "Confirm the SDLC reference, classify competitor issues and run competitors locally"
     },
     {
       "id": "ADK3-002",
@@ -45,13 +47,17 @@
         "static inspection and license review"
       ],
       "evidence": [
-        "docs/migration"
+        "docs/migration",
+        "docs/migration/SOURCE_PROVENANCE.md",
+        "docs/migration/LATTICELOG_QUALIFICATION.md",
+        "docs/execution/evidence/ADK3-001-002.md"
       ],
       "status": "IMPLEMENTED",
       "blockers": [
-        "Full history and per-package provenance pending"
+        "History secret scan and signature verification pending",
+        "Intelligence cannot be incorporated without a written license"
       ],
-      "next_action": "Close audits and measure LatticeLog"
+      "next_action": "Scan source history for secrets and qualify the LatticeLog collector restart that failed once in ten runs"
     },
     {
       "id": "ADK3-003",
@@ -72,13 +78,13 @@
         "pytest and differential fixture inventory"
       ],
       "evidence": [
-        "docs/execution/VALIDATION_REPORT.md"
+        "docs/execution/VALIDATION_REPORT.md",
+        "tests/vectors",
+        "docs/execution/evidence/ADK3-003.md"
       ],
       "status": "TESTED",
-      "blockers": [
-        "Complete shared fixture corpus pending"
-      ],
-      "next_action": "Add portable vectors for authority and freshness"
+      "blockers": [],
+      "next_action": "Use the portable vectors as the ADK3-210 regression oracle"
     },
     {
       "id": "ADK3-004",
@@ -167,11 +173,12 @@
         "Scoped Rust, browser or controlled runtime checks"
       ],
       "evidence": [
-        "docs/execution/VALIDATION_REPORT.md"
+        "docs/execution/VALIDATION_REPORT.md",
+        "docs/execution/evidence/ADK3-111-112.md"
       ],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Add provider-specific reset and same-timestamp ambiguity qualification."
+      "next_action": "Observe a real Codex rollout whose cumulative total decreases"
     },
     {
       "id": "ADK3-112",
@@ -193,11 +200,12 @@
         "Scoped Rust, browser or controlled runtime checks"
       ],
       "evidence": [
-        "docs/execution/VALIDATION_REPORT.md"
+        "docs/execution/VALIDATION_REPORT.md",
+        "docs/execution/evidence/ADK3-111-112.md"
       ],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Qualify old-store backup and restore and write failures under a full disk"
+      "next_action": "Run the storage tests on native Windows and against a real full disk"
     },
     {
       "id": "ADK3-120",
@@ -326,11 +334,12 @@
         "Scoped Rust, browser or controlled runtime checks"
       ],
       "evidence": [
-        "docs/execution/VALIDATION_REPORT.md"
+        "docs/execution/VALIDATION_REPORT.md",
+        "docs/execution/evidence/ADK3-131.md"
       ],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Expand keyboard and screen-reader validation, translations and session detail."
+      "next_action": "Check the console with a real screen reader and translate the 404 page"
     },
     {
       "id": "ADK3-132",
