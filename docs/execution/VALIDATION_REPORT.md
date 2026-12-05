@@ -48,6 +48,17 @@ Tras añadir el prototipo en su propia tarea, el alcance del contrato histórico
 
 La consola y el adaptador permanecen experimentales. El repositorio protege los workflows de CI y el control plane requiere revisión de los cambios en esa ruta. Se mantiene pendiente el workflow Rust junto con Claude Code, la sobrecarga del runtime, la validación prolongada y las verificaciones de accesibilidad con lectores de pantalla.
 
+## Rollouts reales de Codex
+
+- El lector acepta rollouts de Codex CLI 0.151.0 a 0.173.x después de comprobar que los registros `session_meta` y `token_count` tienen la misma forma en ese intervalo. Rechaza otras versiones con un error explícito.
+- `adk observe-codex --sessions-dir` importa una vez cada rollout de la carpeta de sesiones, y `adk ui --watch-codex` incorpora las sesiones nuevas mientras la consola está abierta. Cada sesión se asigna a su proyecto por el nombre del repositorio o de la carpeta de trabajo, sin conservar rutas ni URLs remotas.
+- Con las sesiones locales del autor, Observer importó 11 rollouts con 11 eventos de sesión y 13.888 observaciones de consumo. Nueve líneas superaron el límite de 1 MiB por registro y se descartaron según lo previsto. Todavía no se ha comparado la suma persistida con el acumulado final que reporta cada rollout.
+
+| Herramienta y comando | Código | Hora UTC | Artefacto bajo TEMP, carpeta adk3-upstream-audit | SHA-256 del artefacto |
+| --- | --- | --- | --- | --- |
+| Cargo `cargo test --locked --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T16:18:29.257421407Z | `observer-codex-rollouts-rust.txt` | `3d8ffd20fc328c76ad7a820019900f3aa83aef338d882d1e1ae661d8cc34ba39` |
+| Clippy `cargo clippy --locked --all-targets --manifest-path crates/adk/Cargo.toml -- -D warnings` | 0 | 2026-12-05T16:18:30.212513201Z | `observer-codex-rollouts-clippy.txt` | `2230466a470e2645b36d567d4acdcf732ca159feb274adfaeb8b8770d51b1e21` |
+
 ## Revisión visual de la consola Observer
 
 - Se comparó el Resumen anterior y el nuevo en Chromium para Windows a 1280 y 1440 píxeles, en claro y oscuro, con la demostración y con el almacén vacío. Las sesiones recientes con datos quedaron dentro del primer viewport de escritorio. También se verificó la ausencia de desbordamiento horizontal en la vista móvil a 390 píxeles.

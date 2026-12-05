@@ -143,7 +143,7 @@
       ],
       "status": "EXPERIMENTAL",
       "blockers": [
-        "Continuous ingest and broader recovery qualification remain for phase acceptance"
+        "Broader recovery qualification and sustained-ingest measurements remain for phase acceptance"
       ],
       "next_action": "Validate real adapters and measure the behavior under continuous ingestion"
     },
@@ -222,7 +222,7 @@
       "evidence": [],
       "status": "EXPERIMENTAL",
       "blockers": [
-        "A controlled real Codex turn produced rollout metadata but no token observations. Claude Code remains pending."
+        "Real Codex rollouts from CLI 0.151.0 through 0.173.x are imported with token observations. Agreement with the totals Codex reports and the Claude Code adapter remain pending."
       ],
       "next_action": "Complete ADK3-121 and ADK3-122 with real sessions"
     },
@@ -250,7 +250,7 @@
       ],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Complete the controlled real turn and verify reported token agreement."
+      "next_action": "Compare the persisted interval sums with the final cumulative usage each real rollout reports."
     },
     {
       "id": "ADK3-122",
