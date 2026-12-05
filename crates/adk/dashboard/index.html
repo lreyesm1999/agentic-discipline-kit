@@ -51,7 +51,7 @@
     <symbol id="i-document" viewBox="0 0 24 24"><path d="M6.5 3h7.5l4.5 4.5V21h-12z"/><path d="M13.5 3v5h5M9 13h6m-6 3.5h6"/></symbol>
   </svg>
   <div class="workspace">
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="Barra lateral">
       <a class="brand" href="#overview" aria-label="Agentic Discipline, resumen">
         <svg class="brand-mark" viewBox="0 0 300 160" aria-hidden="true">
           <defs>
@@ -240,6 +240,10 @@
           <div id="session-hero" class="session-hero"></div>
           <dl id="session-info" class="settings-info session-info"></dl>
         </section>
+        <section class="panel" id="session-events-panel" aria-labelledby="session-events-title">
+          <header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-activity"/></svg><div><h2 id="session-events-title">Eventos recientes</h2><p>Los más recientes primero, hora UTC</p></div></div><a href="#sessions" id="session-events-link" class="text-link">Abrir línea de tiempo <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header>
+          <div id="session-events"></div>
+        </section>
       </div>
       <section class="register panel" id="register" aria-labelledby="register-title" hidden>
         <header class="section-head register-head">
@@ -268,7 +272,7 @@
         <div id="record-layout" class="record-layout">
           <div class="results">
             <div class="table-scroll" role="region" aria-label="Tabla de eventos" tabindex="0">
-              <table id="records">
+              <table id="records" aria-labelledby="register-title">
                 <thead><tr><th scope="col">Evento</th><th scope="col">Sesión · adaptador</th><th scope="col">Medición</th><th scope="col">Hora UTC</th></tr></thead>
                 <tbody id="events"></tbody>
               </table>
@@ -415,6 +419,7 @@
     <footer class="statusbar">
       <a href="#settings" id="connection" data-state="pending"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Conectando al runtime</span></a>
       <span id="freshness">Sin actualización</span>
+      <p id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
       <label class="language-control"><span class="sr-only">Idioma</span><svg aria-hidden="true"><use href="#i-globe"/></svg><select id="language-footer" data-language-picker translate="no"></select></label>
     </footer>
   </div>

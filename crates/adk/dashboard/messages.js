@@ -54,6 +54,9 @@ window.observerMessages = {
   "Actualizado {time}": ["Updated {time}", "Aggiornato {time}", "Atualizado {time}", "Aktualisiert {time}", "Mis à jour {time}"],
   "Almacén accesible": ["Store available", "Archivio accessibile", "Armazenamento acessível", "Speicher erreichbar", "Stockage accessible"],
   "Lectura interrumpida": ["Read interrupted", "Lettura interrotta", "Leitura interrompida", "Lesen unterbrochen", "Lecture interrompue"],
+  "Se perdió la conexión con Observer. Los datos visibles corresponden a la última lectura.": ["The connection to Observer was lost. The data shown is from the last successful read.", "Connessione con Observer persa. I dati visibili corrispondono all'ultima lettura.", "A conexão com o Observer foi perdida. Os dados exibidos correspondem à última leitura.", "Die Verbindung zu Observer ist unterbrochen. Die angezeigten Daten stammen aus dem letzten Lesevorgang.", "La connexion à Observer a été perdue. Les données affichées proviennent de la dernière lecture."],
+  "Conexión restablecida. La vista está al día.": ["Connection restored. The view is up to date.", "Connessione ripristinata. La vista è aggiornata.", "Conexão restabelecida. A visualização está atualizada.", "Verbindung wiederhergestellt. Die Ansicht ist aktuell.", "Connexion rétablie. La vue est à jour."],
+  "{value} · parcial": ["{value} · partial", "{value} · parziale", "{value} · parcial", "{value} · teilweise", "{value} · partiel"],
   "Hay eventos nuevos": ["New events available", "Ci sono nuovi eventi", "Há eventos novos", "Neue Ereignisse verfügbar", "De nouveaux événements sont disponibles"],
   "Hay eventos nuevos · Ir al inicio": ["New events · Go to the start", "Nuovi eventi · Vai all'inizio", "Eventos novos · Ir para o início", "Neue Ereignisse · Zum Anfang", "Nouveaux événements · Aller au début"],
   "Hay eventos nuevos. Vuelve a la primera página para verlos.": ["There are new events. Go back to the first page to see them.", "Ci sono nuovi eventi. Torna alla prima pagina per vederli.", "Há eventos novos. Volte à primeira página para vê-los.", "Es gibt neue Ereignisse. Gehe zur ersten Seite, um sie zu sehen.", "Il y a de nouveaux événements. Revenez à la première page pour les voir."],
@@ -98,6 +101,7 @@ window.observerMessages = {
   "«{id}» no figura en la hoja de ruta incluida. Comprueba el identificador o vuelve al listado.": ["“{id}” is not in the included roadmap. Check the identifier or go back to the list.", "«{id}» non compare nella roadmap inclusa. Controlla l'identificativo o torna all'elenco.", "“{id}” não consta no roteiro incluído. Verifique o identificador ou volte à lista.", "„{id}“ ist nicht in der enthaltenen Roadmap. Prüfe die Kennung oder kehre zur Liste zurück.", "« {id} » ne figure pas dans la feuille de route incluse. Vérifiez l'identifiant ou revenez à la liste."],
 
   // Projects
+  "Resumen de proyectos": ["Projects summary", "Riepilogo progetti", "Resumo dos projetos", "Projektübersicht", "Résumé des projets"],
   "Cambiar de proyecto": ["Switch project", "Cambia progetto", "Trocar de projeto", "Projekt wechseln", "Changer de projet"],
   "{n} proyecto": ["{n} project", "{n} progetto", "{n} projeto", "{n} Projekt", "{n} projet"],
   "{n} proyectos": ["{n} projects", "{n} progetti", "{n} projetos", "{n} Projekte", "{n} projets"],
@@ -430,6 +434,10 @@ window.observerMessages = {
   "Próximos pasos": ["Next steps", "Prossimi passi", "Próximos passos", "Nächste Schritte", "Prochaines étapes"],
 
   // Sessions
+  "Eventos recientes": ["Recent events", "Eventi recenti", "Eventos recentes", "Neueste Ereignisse", "Événements récents"],
+  "Los más recientes primero, hora UTC": ["Newest first, UTC time", "Prima i più recenti, ora UTC", "Mais recentes primeiro, hora UTC", "Neueste zuerst, Uhrzeit UTC", "Les plus récents d'abord, heure UTC"],
+  "Sin eventos observados para esta sesión.": ["No events observed for this session.", "Nessun evento osservato per questa sessione.", "Nenhum evento observado para esta sessão.", "Keine Ereignisse für diese Sitzung beobachtet.", "Aucun événement observé pour cette session."],
+  "Sin proyecto": ["No project", "Nessun progetto", "Sem projeto", "Kein Projekt", "Aucun projet"],
   "Resumen de sesiones": ["Sessions summary", "Riepilogo sessioni", "Resumo das sessões", "Sitzungsübersicht", "Résumé des sessions"],
   "Registro de sesiones": ["Session log", "Registro sessioni", "Registro de sessões", "Sitzungsprotokoll", "Journal des sessions"],
   "Buscar sesiones": ["Search sessions", "Cerca sessioni", "Buscar sessões", "Sitzungen suchen", "Rechercher des sessions"],

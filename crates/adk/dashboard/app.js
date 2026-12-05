@@ -282,7 +282,22 @@ async function get(endpoint, options, signal) {
   return (await response(endpoint, options, signal)).json();
 }
 
-function table(target, columns, rows, emptyMessage, { numeric = [] } = {}) {
+let headingIds = 0;
+
+// A table is named by the heading of the section that holds it, or by `label`
+// when it stands outside one, so screen readers announce what each table lists.
+function nameTable(table, container, label) {
+  if (label) {
+    table.setAttribute("aria-label", label);
+    return;
+  }
+  const heading = container.closest("section")?.querySelector("h2");
+  if (!heading) return;
+  if (!heading.id) heading.id = "table-heading-" + (headingIds += 1);
+  table.setAttribute("aria-labelledby", heading.id);
+}
+
+function table(target, columns, rows, emptyMessage, { numeric = [], label } = {}) {
   const container = el(target);
   if (!rows.length) {
     const empty = text("div", "", "empty-state");
@@ -295,6 +310,7 @@ function table(target, columns, rows, emptyMessage, { numeric = [] } = {}) {
   const wrapper = document.createElement("div");
   wrapper.className = "table-scroll";
   const table = document.createElement("table");
+  nameTable(table, container, label);
   const header = table.createTHead().insertRow();
   for (const [index, column] of columns.entries()) {
     const cell = text("th", column);
@@ -372,11 +388,15 @@ function renderSession(page) {
       text("strong", durationLabel(session.first_signal, session.last_signal), "session-span-total"),
     );
     const stats = text("div", "", "session-stats");
+    // Cache and reasoning are subsets of the token totals: shown only when the source reported them.
+    const subsets = ["cached_tokens", "reasoning_tokens"].filter((metric) => page.totals.usage[metric])
+      .map((metric) => [metrics[metric], stableAmount(page.totals.usage[metric].value)]);
     for (const [label, value, tone] of [
       ["Eventos", number.format(session.events)],
       ["Eventos con error", number.format(page.totals.errors), page.totals.errors ? "error" : ""],
       ["Tokens de entrada", stableAmount(page.totals.input_tokens)],
       ["Tokens de salida", stableAmount(page.totals.output_tokens)],
+      ...subsets,
     ]) {
       const stat = text("div", "", "session-stat");
       if (tone) stat.dataset.tone = tone;
@@ -387,12 +407,34 @@ function renderSession(page) {
   }
   const properties = session ? [
     ["Identificador", session.id], ["Adaptador", session.adapter],
+    ["Proyecto", session.project || "Sin proyecto"],
     ["Estado", labels[session.status] || labels.UNKNOWN],
     ["Primera señal UTC", timeLabel(session.first_signal)], ["Última señal UTC", timeLabel(session.last_signal)],
+    ["Tipos de evento", page.kinds.map((kind) => tr(kinds[kind] || kind)).join(", ") || "—"],
   ] : [["Estado", "Esta sesión no está en el almacén del proyecto seleccionado."]];
   el("session-info").replaceChildren(...properties.flatMap(([key, value]) => [
     text("dt", key), text("dd", value, value === session?.id ? "mono" : ""),
   ]));
+  renderSessionEvents(session, session ? page.events.slice(0, 8) : []);
+}
+
+// The latest events of the session, each one opening the timeline filtered to it.
+function renderSessionEvents(session, recent) {
+  el("session-events-panel").hidden = !session;
+  if (!session) return;
+  el("session-events-link").href = "#" + sessionPath(session, "activity");
+  table("session-events", ["Evento", "Medición", "Hora UTC"], recent.map((record) => {
+    const event = record.event;
+    const open = button(kinds[event.event_type] || event.event_type,
+      () => jumpToActivity({ session, query: event.event_id }), "event-button");
+    open.dataset.eventId = event.event_id;
+    const identity = text("span", "", "record-identity");
+    const meta = text("span", "#" + record.sequence + " · " + event.event_id, "event-meta");
+    meta.translate = false;
+    identity.append(open, meta);
+    if (event.attributes.status === "error") identity.dataset.error = "true";
+    return [identity, text("span", measure(record), "measure"), text("span", timeLabel(event.timestamp), "mono nowrap")];
+  }), "Sin eventos observados para esta sesión.", { numeric: [1] });
 }
 
 function renderChart(points, id, open, unit) {
@@ -431,7 +473,7 @@ function renderChart(points, id, open, unit) {
     meter.value = Number(day.value);
     meter.setAttribute("aria-hidden", "true");
     bar.append(meter);
-    const tooltip = text("span", stableAmount(day.value) + (day.partial ? " · parcial" : ""), "chart-value");
+    const tooltip = text("span", day.partial ? t("{value} · parcial", { value: stableAmount(day.value) }) : stableAmount(day.value), "chart-value");
     tooltip.setAttribute("aria-hidden", "true");
     control.append(bar, text("span", label), tooltip);
     chart.append(control);
@@ -1097,7 +1139,24 @@ function sessionPath(session, tab) {
     + (tab ? "/" + tab : "");
 }
 
+let announcedConnection = "pending|";
+
+// Screen readers hear when the link to Observer drops or comes back and when the
+// view falls behind the store. The first successful read is not announced.
+function announceConnection(state, label) {
+  const key = state + "|" + label;
+  const previous = announcedConnection;
+  if (key === previous) return;
+  announcedConnection = key;
+  let message = "";
+  if (state === "offline") message = "Se perdió la conexión con Observer. Los datos visibles corresponden a la última lectura.";
+  else if (state === "ready") message = previous.startsWith("offline|") ? "Conexión restablecida. La vista está al día." : "";
+  else if (state === "stale") message = label;
+  if (message) el("announcer").textContent = message;
+}
+
 function connection(state, label) {
+  announceConnection(state, label);
   el("connection").dataset.state = state;
   el("connection-label").textContent = label;
   el("live").dataset.state = state;

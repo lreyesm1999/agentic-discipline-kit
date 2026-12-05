@@ -620,7 +620,7 @@ function renderTaskBoard(catalog) {
       const id = taskLink(task.id);
       id.classList.add("id-pill");
       return [id, task.objective, phaseLabel(task.phase), riskLabel(task.risk), taskBadge(task)];
-    }), "Sin tareas para esta selección.", { icon: "tasks" });
+    }), "Sin tareas para esta selección.", { icon: "tasks", label: "Tareas" });
     el("task-list").querySelector("table")?.classList.add("task-table");
     return;
   }
@@ -872,10 +872,13 @@ const sessionKinds = {
 function durationLabel(from, to) {
   const minutes = Math.max(0, Math.round((new Date(to) - new Date(from)) / 60000));
   if (!Number.isFinite(minutes)) return "—";
-  if (minutes < 60) return minutes + " min";
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return hours + " h" + (minutes % 60 ? " " + (minutes % 60) + " min" : "");
-  return Math.round(hours / 24) + " d";
+  const parts = minutes < 60 ? [[minutes, "minute"]]
+    : hours < 48 ? [[hours, "hour"], ...(minutes % 60 ? [[minutes % 60, "minute"]] : [])]
+    : [[Math.round(hours / 24), "day"]];
+  // Units follow the chosen language, as dates and numbers do.
+  return parts.map(([value, unit]) => new Intl.NumberFormat(intlLocale, { style: "unit", unit, unitDisplay: "short" })
+    .format(value)).join(" ");
 }
 
 // The API omits empty days, so the axis is rebuilt to show the gaps as zero bars.
