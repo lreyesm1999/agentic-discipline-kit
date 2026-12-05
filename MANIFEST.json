@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-11-23T03:46:49.389073+00:00",
+  "generated_at_utc": "2026-12-05T21:17:02.885113+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -75,8 +75,8 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "103d1eec124a21db78c828d6e1ca4db2573f0f7865f7dc4ec8b3c8410a3ec0ba",
-      "bytes": 5065
+      "sha256": "b7b200f18936b6281497f26a46019d67e5bb70db314f88f2d90d21907801d3a0",
+      "bytes": 6534
     },
     {
       "path": ".github/workflows/release.yml",
