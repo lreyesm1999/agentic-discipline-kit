@@ -103,6 +103,7 @@ pub fn serve(database: PathBuf, port: u16, demo: bool, no_open: bool) -> Result<
             .route("/api/v1/context", get(context))
             .route("/api/v1/project", get(project_data))
             .route("/api/v1/events/{sequence}/export", get(export_event))
+            .fallback(not_found)
             .layer(middleware::from_fn_with_state(state.clone(), local_only))
             .with_state(state);
 
@@ -180,6 +181,14 @@ async fn index() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
         include_str!("../dashboard/index.html"),
+    )
+}
+
+async fn not_found() -> impl IntoResponse {
+    (
+        StatusCode::NOT_FOUND,
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        include_str!("../dashboard/404.html"),
     )
 }
 

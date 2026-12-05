@@ -21,28 +21,55 @@ const metrics = {
   duration: "Duración", cost: "Coste", requests: "Solicitudes", retry_count: "Reintentos",
 };
 const pages = {
-  resumen: ["overview-page", "Resumen", ""],
-  planificacion: ["planning-page", "Planificación", ""],
-  tareas: ["tasks-page", "Tareas", ""],
+  overview: ["overview-page", "Resumen", ""],
+  planning: ["planning-page", "Planificación", ""],
+  tasks: ["tasks-page", "Tareas", ""],
   task: ["task-page", "Detalle de tarea", ""],
-  desarrollo: ["development-page", "Desarrollo", ""],
-  calidad: ["quality-page", "Calidad", ""],
-  mejoras: ["improvements-page", "Mejoras", ""],
-  sesiones: ["sessions-page", "Sesiones", ""],
+  development: ["development-page", "Desarrollo", ""],
+  quality: ["quality-page", "Calidad", ""],
+  improvements: ["improvements-page", "Mejoras", ""],
+  sessions: ["sessions-page", "Sesiones", ""],
   session: ["session-page", "Sesión", ""],
-  actividad: ["register", "Actividad", ""],
-  consumo: ["usage-page", "Consumo", ""],
-  agentes: ["agents-page", "Agentes", ""],
-  ajustes: ["settings-page", "Ajustes", ""],
+  activity: ["register", "Actividad", ""],
+  usage: ["usage-page", "Consumo", ""],
+  agents: ["agents-page", "Agentes", ""],
+  settings: ["settings-page", "Ajustes", ""],
+  "not-found": ["error-page", "Página no encontrada", ""],
 };
 const pageIcons = {
-  resumen: "overview", planificacion: "calendar", tareas: "tasks", task: "tasks", desarrollo: "code",
-  calidad: "shield", mejoras: "improve", sesiones: "sessions", session: "sessions", actividad: "activity",
-  consumo: "usage", agentes: "agents", ajustes: "settings",
+  overview: "overview", planning: "calendar", tasks: "tasks", task: "tasks", development: "code",
+  quality: "shield", improvements: "improve", sessions: "sessions", session: "sessions", activity: "activity",
+  usage: "usage", agents: "agents", settings: "settings", "not-found": "alert",
+};
+// Spanish addresses from earlier versions keep working: they are rewritten in place.
+const legacyViews = {
+  resumen: "overview", planificacion: "planning", tareas: "tasks", desarrollo: "development", calidad: "quality",
+  mejoras: "improvements", sesiones: "sessions", actividad: "activity", consumo: "usage", agentes: "agents", ajustes: "settings",
+};
+const legacyTabs = {
+  resumen: "summary", ejecucion: "execution", evidencias: "evidence", consumo: "usage", historial: "history", actividad: "activity",
+};
+const errorPages = {
+  "not-found": {
+    code: "404", eyebrow: "Ruta desconocida", symbol: "search", title: "Página no encontrada",
+    description: (path) => "La dirección «#" + path + "» no corresponde a ninguna vista de Observer. Puede que el enlace esté incompleto o que la página haya cambiado de nombre.",
+  },
+  session: {
+    code: "401", eyebrow: "Acceso", symbol: "shield", title: "Sesión no válida", hint: true,
+    description: () => "Este enlace no incluye una clave válida o la sesión de Observer ya terminó.",
+  },
+  offline: {
+    code: "503", eyebrow: "Conexión", symbol: "alert", title: "Sin conexión con Observer", hint: true, retry: true,
+    description: () => "El servidor local no responde. En cuanto vuelva a estar disponible, la vista se recupera sola.",
+  },
+  failed: {
+    code: "500", eyebrow: "Lectura de datos", symbol: "alert", title: "No se pudo leer el almacén", retry: true,
+    description: () => "Observer encontró un error al consultar los datos. Vuelve a intentarlo en unos segundos.",
+  },
 };
 const labels = { UNKNOWN: "Desconocido", COMPLETED: "Completada", FAILED: "Fallida", INTERRUPTED: "Interrumpida" };
 const activityFilters = ["query", "kind", "day", "source", "outcome", "trace", "event-task"];
-const telemetryViews = ["resumen", "actividad", "sesiones", "session", "consumo", "desarrollo", "agentes"];
+const telemetryViews = ["overview", "activity", "sessions", "session", "usage", "development", "agents"];
 const savedViewFields = ["project", "period", "session-search", "session-order", "task-search", "task-phase", "task-layout"];
 
 let token = location.hash.slice(1);
@@ -217,12 +244,12 @@ function notice(message = "", error = false, retry = error, { loading = false } 
   status.classList.toggle("error", error);
 }
 
-function readProblem(message, retry = true) {
-  return Object.assign(new Error(message), { retry });
+function readProblem(message, retry = true, kind = "failed") {
+  return Object.assign(new Error(message), { retry, kind });
 }
 
 async function response(endpoint, options, signal) {
-  if (!token) throw readProblem("Abre el enlace que muestra adk ui en la terminal.", false);
+  if (!token) throw readProblem("Abre el enlace que muestra adk ui en la terminal.", false, "session");
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(options)) {
     if (value !== "" && value !== undefined && value !== null) params.set(key, value);
@@ -234,10 +261,10 @@ async function response(endpoint, options, signal) {
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw readProblem("Se perdió la conexión con Observer. Comprueba que adk ui siga abierto.");
+    throw readProblem("Se perdió la conexión con Observer. Comprueba que adk ui siga abierto.", true, "offline");
   }
-  if (result.status === 401) throw readProblem("Abre el enlace de la sesión actual de adk ui.", false);
-  if (result.status === 400) throw readProblem("Revisa el periodo o los filtros de la selección.", false);
+  if (result.status === 401) throw readProblem("Abre el enlace de la sesión actual de adk ui.", false, "session");
+  if (result.status === 400) throw readProblem("Revisa el periodo o los filtros de la selección.", false, "filters");
   if (!result.ok) throw readProblem("Observer no pudo completar la lectura.");
   return result;
 }
@@ -303,7 +330,7 @@ function renderSessionSummary(sessions) {
     projectMetric("Sesiones", number.format(totalSessions || sessions.length), "En el almacén", { symbol: "sessions" }),
     projectMetric("Completadas", sessions.length ? Math.round((completed / sessions.length) * 100) + " %" : "—",
       number.format(completed) + " de " + number.format(sessions.length) + " en esta página", { tone: "positive", symbol: "check" }),
-    projectMetric("Eventos", number.format(totalEvents), "De todas las sesiones", { href: "#actividad", symbol: "activity" }),
+    projectMetric("Eventos", number.format(totalEvents), "De todas las sesiones", { href: "#activity", symbol: "activity" }),
     projectMetric("Duración media", average === null ? "—" : durationLabel(0, average), "Primera a última señal", { symbol: "calendar" }),
   );
 }
@@ -435,7 +462,7 @@ function renderOverview(page, latest) {
   for (const item of sources) {
     const entry = document.createElement("li");
     const link = document.createElement("a");
-    link.href = "#actividad";
+    link.href = "#activity";
     link.addEventListener("click", (event) => {
       event.preventDefault();
       jumpToActivity({ source: item.id });
@@ -752,12 +779,12 @@ function dayFromPeriod() {
 }
 
 function timelineOptions(view) {
-  const scopes = { actividad: selection, consumo: usageSelection, session: sessionDetail };
+  const scopes = { activity: selection, usage: usageSelection, session: sessionDetail };
   const scopedSession = scopes[view];
   const options = { include_sessions: false, project, from: view === "session" ? "" : dayFromPeriod() };
   if (scopedSession) Object.assign(options, { adapter: scopedSession.adapter, session: scopedSession.id });
   if (view === "task") Object.assign(options, { task: taskDetail?.id, project: "", from: "" });
-  if (view === "actividad") Object.assign(options, {
+  if (view === "activity") Object.assign(options, {
     q: el("query").value.trim(), kind: el("kind").value, day: el("day").value, source: el("source").value,
     trace: el("trace").value.trim(),
     task: el("event-task").value.trim(),
@@ -775,7 +802,7 @@ function updateHeading() {
   el("all-sessions").hidden = !selection;
   el("session-actions").hidden = !scopedSession;
   for (const [view, id] of [
-    ["session", "session-summary"], ["actividad", "session-timeline"], ["consumo", "session-consumption"],
+    ["session", "session-summary"], ["activity", "session-timeline"], ["usage", "session-consumption"],
   ]) {
     if (scopedSession && currentView === view) el(id).setAttribute("aria-current", "page");
     else el(id).removeAttribute("aria-current");
@@ -820,7 +847,7 @@ function activityNavigationKey() {
 }
 
 function saveActivity() {
-  if (currentView !== "actividad") return;
+  if (currentView !== "activity") return;
   history.replaceState({
     ...history.state, observerActivity: { fields: activityFieldValues(), cursors: eventCursors },
   }, "");
@@ -877,53 +904,102 @@ function focusReturnedItem() {
 function route() {
   const target = location.hash.slice(1);
   const [view, adapter, id, tab, extra] = target.split("/");
-  if (view === "tareas" && adapter && !tab && !extra && (!id || Object.hasOwn(workTabs, id))) {
+  if (view === "tasks" && adapter && !tab && !extra && (!id || Object.hasOwn(workTabs, id))) {
     try {
       const task = decodeURIComponent(adapter);
-      if (/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(task)) return { view: "task", task: { id: task, tab: id || "resumen" } };
+      if (/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(task)) return { view: "task", task: { id: task, tab: id || "summary" } };
     } catch {
-      return { view: "tareas" };
+      return { view: "tasks" };
     }
   }
-  if (view === "sesiones" && adapter && id && !extra && (!tab || ["actividad", "consumo"].includes(tab))) {
+  if (view === "sessions" && adapter && id && !extra && (!tab || ["activity", "usage"].includes(tab))) {
     try {
       const identity = { adapter: decodeURIComponent(adapter), id: decodeURIComponent(id) };
       if (Object.values(identity).every((value) => /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value))) {
         return { view: tab || "session", identity };
       }
     } catch {
-      return { view: "sesiones" };
+      return { view: "sessions" };
     }
   }
-  return { view: Object.hasOwn(pages, target) && !["session", "task"].includes(target) ? target : "resumen" };
+  if (!target) return { view: "overview" };
+  if (Object.hasOwn(pages, target) && !["session", "task", "not-found"].includes(target)) return { view: target };
+  return { view: "not-found" };
+}
+
+function upgradeLegacyRoute() {
+  const parts = location.hash.slice(1).split("/");
+  const view = legacyViews[parts[0]];
+  if (!view) return;
+  parts[0] = view;
+  const tab = view === "tasks" ? 2 : view === "sessions" ? 3 : 0;
+  if (tab && parts[tab]) parts[tab] = legacyTabs[parts[tab]] || parts[tab];
+  history.replaceState(history.state, "", "#" + parts.join("/"));
+}
+
+let failureShown = false;
+
+function showErrorPage(kind) {
+  const page = errorPages[kind] || errorPages.failed;
+  el("error-code").textContent = page.code;
+  el("error-eyebrow").textContent = page.eyebrow;
+  el("error-links").hidden = kind !== "not-found";
+  el("error-symbol").firstElementChild.setAttribute("href", "#i-" + page.symbol);
+  el("error-title").textContent = page.title;
+  el("error-description").textContent = page.description(decodeURIComponent(location.hash.slice(1)));
+  el("error-hint").hidden = !page.hint;
+  el("error-retry").hidden = !page.retry;
+  el("error-home").hidden = kind !== "not-found";
+  el("error-search").hidden = kind !== "not-found";
+  el("error-page").dataset.kind = kind;
+}
+
+function showFailure(kind) {
+  if (currentView === "not-found") return;
+  failureShown = true;
+  showErrorPage(kind);
+  el(pages[currentView][0]).hidden = true;
+  el("error-page").hidden = false;
+  notice();
+}
+
+function clearFailure() {
+  if (!failureShown) return;
+  failureShown = false;
+  el("error-page").hidden = currentView !== "not-found";
+  el(pages[currentView][0]).hidden = false;
 }
 
 function navigate() {
+  if (location.hash === "#main") return;
+  upgradeLegacyRoute();
   const { view: next, identity, task } = route();
   const key = activityNavigationKey();
   if (key === navigationKey) return;
   navigationKey = key;
   const initial = !currentView;
-  returnTarget = next === "tareas" && taskDetail ? { task: taskDetail.id }
-    : next === "sesiones" && sessionDetail ? { session: sessionDetail.id, adapter: sessionDetail.adapter } : undefined;
+  returnTarget = next === "tasks" && taskDetail ? { task: taskDetail.id }
+    : next === "sessions" && sessionDetail ? { session: sessionDetail.id, adapter: sessionDetail.adapter } : undefined;
   sessionDetail = identity;
   taskDetail = task;
-  if (next === "actividad") {
+  if (next === "activity") {
     selection = identity;
     restoreActivity();
   }
-  if (next === "consumo") usageSelection = identity;
+  if (next === "usage") usageSelection = identity;
   currentView = next;
+  failureShown = false;
+  if (next === "not-found") showErrorPage("not-found");
   for (const [view, [panel]] of Object.entries(pages)) {
     el(panel).hidden = view !== next;
     const link = el("navigation").querySelector('[href="#' + view + '"]');
     if (!link) continue;
-    if (view === (identity ? "sesiones" : task ? "tareas" : next)) link.setAttribute("aria-current", "page");
+    if (view === (identity ? "sessions" : task ? "tasks" : next)) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   closeDetail(false);
   updateHeading();
-  el("period-control").hidden = !["resumen", "actividad", "consumo", "desarrollo"].includes(currentView);
+  el("period-control").hidden = !["overview", "activity", "usage", "development"].includes(currentView);
   el("project-control").hidden = !context?.projects.length || !telemetryViews.includes(currentView);
   document.title = pages[next][1] + " · Agentic Discipline";
   setMobileMenu(false);
@@ -935,7 +1011,7 @@ function navigate() {
 }
 
 function jumpToActivity({ session, query = "", kind = "", day = "", source = "", errors = false, trace = "", task = "" } = {}) {
-  const destination = session ? sessionPath(session, "actividad") : "actividad";
+  const destination = session ? sessionPath(session, "activity") : "activity";
   const fields = { query, kind, day, source, outcome: errors ? "error" : "", trace: trace || "", "event-task": task || "" };
   const activity = { fields, cursors: [] };
   if (location.hash === "#" + destination && JSON.stringify(history.state?.observerActivity) === JSON.stringify(activity)) {
@@ -951,13 +1027,68 @@ function openSession(session) {
 }
 
 function sessionPath(session, tab) {
-  return "sesiones/" + encodeURIComponent(session.adapter) + "/" + encodeURIComponent(session.id)
+  return "sessions/" + encodeURIComponent(session.adapter) + "/" + encodeURIComponent(session.id)
     + (tab ? "/" + tab : "");
 }
 
 function connection(state, label) {
   el("connection").dataset.state = state;
   el("connection-label").textContent = label;
+  el("live").dataset.state = state;
+  el("live-label").textContent = { ready: "En vivo", offline: "Sin conexión", pending: "Conectando" }[state]
+    || (paused && currentView === "activity" ? "En pausa" : "Novedades");
+}
+
+let shownEntry;
+
+function liveSnapshot(panel) {
+  const values = new Map();
+  panel.querySelectorAll(".metric").forEach((tile, index) => {
+    const value = tile.querySelector("strong");
+    if (value) values.set(index + ":" + (tile.querySelector(".metric-label")?.textContent || ""), value.textContent);
+  });
+  const rows = new Set([...panel.querySelectorAll("[data-sequence]")].map((row) => row.dataset.sequence));
+  return { values, rows };
+}
+
+function markLiveChanges(panel, previous) {
+  panel.querySelectorAll(".metric").forEach((tile, index) => {
+    const value = tile.querySelector("strong");
+    const before = previous.values.get(index + ":" + (tile.querySelector(".metric-label")?.textContent || ""));
+    if (value && before !== undefined && before !== value.textContent) replay(value, "value-updated", 700);
+  });
+  if (!previous.rows.size) return;
+  for (const row of panel.querySelectorAll("[data-sequence]")) {
+    if (!previous.rows.has(row.dataset.sequence)) replay(row, "row-new", 2400);
+  }
+}
+
+function replay(node, className, duration) {
+  node.classList.remove(className);
+  void node.offsetWidth;
+  node.classList.add(className);
+  setTimeout(() => node.classList.remove(className), duration);
+}
+
+function switchTheme(next, origin) {
+  const apply = () => {
+    savePreference("theme", next);
+    applyTheme(next);
+  };
+  if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    apply();
+    return;
+  }
+  const box = origin.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const transition = document.startViewTransition(apply);
+  transition.ready.then(() => {
+    document.documentElement.animate({
+      clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"],
+    }, { duration: 560, easing: "cubic-bezier(.2, .8, .2, 1)", pseudoElement: "::view-transition-new(root)" });
+  }).catch(() => {});
 }
 
 function freshness() {
@@ -965,7 +1096,7 @@ function freshness() {
   el("newest").textContent = stale ? "Hay eventos nuevos · Ir al inicio" : "Ir al evento más reciente";
   if (failed) connection("offline", "Lectura interrumpida");
   else if (stale) connection("stale", "Hay eventos nuevos");
-  else if (paused && currentView === "actividad") connection("stale", "Vista en pausa");
+  else if (paused && currentView === "activity") connection("stale", "Vista en pausa");
   else if (runtime) connection("ready", "Almacén accesible");
 }
 
@@ -980,7 +1111,6 @@ async function refreshView({ quiet = false, loadRuntime = false } = {}) {
   requestedRevision = revision;
   const panel = el(pages[view][0]);
   panel.setAttribute("aria-busy", "true");
-  el("refresh").disabled = true;
   if (!quiet) notice(panel.dataset.loaded ? "Actualizando la vista…" : "Consultando el almacén…", false, false, { loading: true });
   try {
     if (loadRuntime || !runtime) {
@@ -991,41 +1121,46 @@ async function refreshView({ quiet = false, loadRuntime = false } = {}) {
     }
     const contextPromise = !context || context.project !== project || context.revision !== requestedRevision
       ? get("context", { project }, signal) : Promise.resolve(null);
-    const taskTelemetry = view === "task" && ["ejecucion", "consumo"].includes(taskDetail?.tab);
-    const timeline = taskTelemetry || ["resumen", "actividad", "consumo", "session", "desarrollo"].includes(view)
+    const taskTelemetry = view === "task" && ["execution", "usage"].includes(taskDetail?.tab);
+    const timeline = taskTelemetry || ["overview", "activity", "usage", "session", "development"].includes(view)
       ? get("dashboard", timelineOptions(view), signal) : Promise.resolve(null);
-    const sessions = ["resumen", "sesiones", "desarrollo"].includes(view)
+    const sessions = ["overview", "sessions", "development"].includes(view)
       ? get("sessions", {
-        project, q: view === "sesiones" ? el("session-search").value.trim() : "",
-        before: view === "sesiones" ? sessionCursors.at(-1) : undefined,
-        order: view === "sesiones" ? el("session-order").value : undefined,
+        project, q: view === "sessions" ? el("session-search").value.trim() : "",
+        before: view === "sessions" ? sessionCursors.at(-1) : undefined,
+        order: view === "sessions" ? el("session-order").value : undefined,
       }, signal) : Promise.resolve(null);
-    const portfolio = ["resumen", "planificacion", "tareas", "task", "calidad", "mejoras"].includes(view)
+    const portfolio = ["overview", "planning", "tasks", "task", "quality", "improvements"].includes(view)
       ? readProject() : Promise.resolve(null);
     const [nextContext, page, latest, catalog] = await Promise.all([contextPromise, timeline, sessions, portfolio]);
     if (signal.aborted) return;
     if (nextContext) renderContext({ ...nextContext, project, revision: requestedRevision });
 
     notice();
-    if (view === "resumen") {
+    const previous = quiet ? liveSnapshot(panel) : null;
+    if (view === "overview") {
       renderOverview(page, latest);
       renderProjectSummary(catalog);
     }
-    if (view === "planificacion") renderPlanning(catalog);
-    if (view === "tareas") renderTaskBoard(catalog);
+    if (view === "planning") renderPlanning(catalog);
+    if (view === "tasks") renderTaskBoard(catalog);
     if (view === "task") renderWorkItem(catalog, taskDetail, page);
-    if (view === "desarrollo") renderDevelopment(page, latest);
-    if (view === "calidad") renderQuality(catalog);
-    if (view === "mejoras") renderImprovements(catalog);
-    if (view === "sesiones") renderSessions(latest);
+    if (view === "development") renderDevelopment(page, latest);
+    if (view === "quality") renderQuality(catalog);
+    if (view === "improvements") renderImprovements(catalog);
+    if (view === "sessions") renderSessions(latest);
     if (view === "session") renderSession(page);
-    if (view === "actividad") {
+    if (view === "activity") {
       populateSelect(el("kind"), page.kinds.map((kind) => [kind, kinds[kind] || kind]));
       renderRows(page);
     }
-    if (view === "consumo") renderUsage(page);
-    if (view === "agentes") renderAgents();
-    if (view === "ajustes") renderSettings();
+    if (view === "usage") renderUsage(page);
+    if (view === "agents") renderAgents();
+    if (view === "settings") renderSettings();
+    clearFailure();
+    if (previous) markLiveChanges(panel, previous);
+    else if (location.hash !== shownEntry) replay(panel, "view-enter", 900);
+    shownEntry = location.hash;
     focusReturnedItem();
     if (lastFilterFocus && document.activeElement === document.body) el(lastFilterFocus).focus();
     lastFilterFocus = undefined;
@@ -1037,14 +1172,14 @@ async function refreshView({ quiet = false, loadRuntime = false } = {}) {
   } catch (error) {
     if (!signal.aborted) {
       failed = true;
-      notice(error.message + (panel.dataset.loaded ? " Los datos visibles corresponden a la última lectura." : ""), true, error.retry !== false);
+      if (!panel.dataset.loaded && error.kind !== "filters") showFailure(error.kind);
+      else notice(error.message + (panel.dataset.loaded ? " Los datos visibles corresponden a la última lectura." : ""), true, error.retry !== false);
     }
   } finally {
     if (request === controller || view !== currentView) panel.setAttribute("aria-busy", "false");
     if (request === controller) {
       if (!failed) panel.dataset.loaded = "true";
       request = undefined;
-      el("refresh").disabled = false;
       freshness();
     }
   }
@@ -1053,13 +1188,12 @@ async function refreshView({ quiet = false, loadRuntime = false } = {}) {
 function renderRuntime(status) {
   runtime = status;
   revision = status.revision;
-  el("demo-label").hidden = !status.demo;
   el("version").textContent = "v" + status.version;
 }
 
 function scheduleStatus() {
   clearTimeout(statusTimer);
-  if (!document.hidden && token) statusTimer = setTimeout(pollStatus, failed ? 12_000 : 5_000);
+  if (!document.hidden && token) statusTimer = setTimeout(pollStatus, failed ? 8_000 : 2_000);
 }
 
 async function pollStatus() {
@@ -1070,12 +1204,12 @@ async function pollStatus() {
   try {
     renderRuntime(await get("status", {}, controller.signal));
     if (requestedRevision !== revision || failed) {
-      if ((currentView === "actividad" && (paused || eventCursors.length || currentEvent !== undefined))
-        || (currentView === "sesiones" && sessionCursors.length)) {
+      if ((currentView === "activity" && (paused || eventCursors.length || currentEvent !== undefined))
+        || (currentView === "sessions" && sessionCursors.length)) {
         if (requestedRevision !== revision) {
           stale = true;
           failed = false;
-          notice("Hay eventos nuevos en el almacén. Puedes conservar esta vista o actualizarla.");
+          notice("Hay eventos nuevos. Vuelve a la primera página para verlos.");
         }
       } else {
         await refreshView({ quiet: true });
@@ -1084,7 +1218,8 @@ async function pollStatus() {
   } catch (error) {
     if (!controller.signal.aborted) {
       failed = true;
-      notice(error.message, true, error.retry !== false);
+      if (failureShown || !el(pages[currentView][0]).dataset.loaded) showFailure(error.kind);
+      else notice(error.message, true, error.retry !== false);
     }
   } finally {
     statusRequest = undefined;
@@ -1139,7 +1274,7 @@ function renderCommands() {
     label: link.getAttribute("aria-label"), destination: link.hash, type: "Página",
   }));
   const tasks = query ? (projectCatalog?.tasks || []).map((task) => ({
-    label: task.objective, keywords: task.id, destination: "#tareas/" + encodeURIComponent(task.id), type: task.id,
+    label: task.objective, keywords: task.id, destination: "#tasks/" + encodeURIComponent(task.id), type: task.id,
   })) : [];
   const matches = [...routes, ...tasks].filter((item) => !query
     || commandText([item.label, item.keywords || ""].join(" ")).includes(query)).slice(0, 12);
@@ -1240,9 +1375,7 @@ el("theme").addEventListener("change", () => {
 });
 theme.addEventListener("change", () => applyTheme(el("theme").value));
 el("theme-toggle").addEventListener("click", () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  savePreference("theme", next);
-  applyTheme(next);
+  switchTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", el("theme-toggle"));
 });
 el("density").addEventListener("change", () => {
   savePreference("density", el("density").value);
@@ -1261,7 +1394,7 @@ el("project").addEventListener("change", () => {
   sessionCursors = [];
   eventCursors = [];
   closeDetail(false);
-  if (currentView === "actividad") {
+  if (currentView === "activity") {
     saveActivity();
     updateActivityFilters();
   }
@@ -1271,20 +1404,21 @@ el("period").addEventListener("change", () => {
   period = el("period").value;
   eventCursors = [];
   closeDetail(false);
-  if (currentView === "actividad") saveActivity();
+  if (currentView === "activity") saveActivity();
   refreshView();
 });
-function refreshFromBeginning() {
-  if (currentView === "sesiones") sessionCursors = [];
-  refreshView({ loadRuntime: true });
-}
-el("refresh").addEventListener("click", refreshFromBeginning);
 el("retry").addEventListener("click", async () => {
   const view = currentView;
   await refreshView({ loadRuntime: true });
   if (view === currentView && document.activeElement === document.body) {
-    (el("retry").hidden ? el("refresh") : el("retry")).focus({ preventScroll: true });
+    (el("retry").hidden ? el("title") : el("retry")).focus({ preventScroll: true });
   }
+});
+el("error-retry").addEventListener("click", () => refreshView({ loadRuntime: true }));
+el("error-search").addEventListener("click", () => el("open-command").click());
+el("skip-link").addEventListener("click", (event) => {
+  event.preventDefault();
+  el("main").focus();
 });
 el("events-link").addEventListener("click", (event) => {
   event.preventDefault();
@@ -1315,10 +1449,10 @@ el("session-summary").addEventListener("click", () => {
   if (sessionDetail) openSession(sessionDetail);
 });
 el("session-timeline").addEventListener("click", () => {
-  if (sessionDetail && currentView !== "actividad") jumpToActivity({ session: sessionDetail });
+  if (sessionDetail && currentView !== "activity") jumpToActivity({ session: sessionDetail });
 });
 el("session-consumption").addEventListener("click", () => {
-  if (sessionDetail) location.hash = sessionPath(sessionDetail, "consumo");
+  if (sessionDetail) location.hash = sessionPath(sessionDetail, "usage");
 });
 el("all-sessions").addEventListener("click", () => {
   const fields = activityFieldValues();
@@ -1381,7 +1515,7 @@ for (const [previous, next, cursors, value] of [
 ]) {
   el(previous).addEventListener("click", () => {
     cursors().pop();
-    if (currentView === "actividad") saveActivity();
+    if (currentView === "activity") saveActivity();
     lastFilterFocus = next;
     closeDetail(false);
     refreshView();
@@ -1389,7 +1523,7 @@ for (const [previous, next, cursors, value] of [
   el(next).addEventListener("click", () => {
     if (!value()) return;
     cursors().push(value());
-    if (currentView === "actividad") saveActivity();
+    if (currentView === "activity") saveActivity();
     lastFilterFocus = previous;
     closeDetail(false);
     refreshView();
@@ -1460,7 +1594,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && currentEvent !== undefined && el("details").contains(document.activeElement)) closeDetail();
   if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey
       && !event.target.closest?.("input, textarea, select, [contenteditable]")) {
-    const field = { actividad: "query", tareas: "task-search", sesiones: "session-search" }[currentView];
+    const field = { activity: "query", tasks: "task-search", sessions: "session-search" }[currentView];
     if (!field) return;
     event.preventDefault();
     el(field).focus();
@@ -1473,7 +1607,7 @@ document.addEventListener("visibilitychange", () => {
     clearTimeout(statusTimer);
     statusRequest?.abort();
   } else {
-    scheduleStatus();
+    pollStatus();
   }
 });
 wireProject();

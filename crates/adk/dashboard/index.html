@@ -9,9 +9,8 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <a href="#main" class="skip">Ir al contenido</a>
+  <a href="#main" class="skip" id="skip-link">Ir al contenido</a>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="i-logo" viewBox="0 0 32 32"><path d="M16 3.5 27 9.75v12.5L16 28.5 5 22.25V9.75z"/><path d="M5 9.75 16 16l11-6.25M16 16v12.5"/><path d="m10.5 6.6 11 6.3v6.2"/></symbol>
     <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13h2m3 0h2m-7 3.5h2m3 0h2"/></symbol>
     <symbol id="i-tasks" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12.2 2.6 2.6L16 9.4"/></symbol>
@@ -24,12 +23,12 @@
     <symbol id="i-agents" viewBox="0 0 24 24"><rect x="4" y="7.5" width="16" height="12" rx="3.5"/><path d="M12 7.5V4.2M10 4h4M9.2 12.5v1.5m5.6-1.5v1.5M2.5 12.5v3m19-3v3"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4m0 13.6v2.4M2.8 12h2.4m13.6 0h2.4M5.5 5.5l1.7 1.7m9.6 9.6 1.7 1.7m0-13-1.7 1.7m-9.6 9.6-1.7 1.7"/></symbol>
     <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M9.5 4v16"/></symbol>
-    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 5.5v4.8h-4.8M4.5 18.5v-4.8h4.8"/><path d="M18.9 10.3A7.2 7.2 0 0 0 6 7.1M5.1 13.7A7.2 7.2 0 0 0 18 16.9"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8"/><path d="M12 2.5v2m0 15v2M2.5 12h2m15 0h2M5.3 5.3l1.4 1.4m10.6 10.6 1.4 1.4m0-13.4-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.8 14.6A8 8 0 1 1 9.4 4.2a6.4 6.4 0 0 0 10.4 10.4z"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6 6-6-6 6-6"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13.5m-5.5-5.5 5.5 5.5-5.5 5.5"/></symbol>
+    <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.2"/></symbol>
@@ -45,23 +44,31 @@
   </svg>
   <div class="workspace">
     <aside class="sidebar">
-      <a class="brand" href="#resumen" aria-label="Agentic Discipline, resumen">
-        <svg class="brand-mark" aria-hidden="true"><use href="#i-logo"/></svg>
+      <a class="brand" href="#overview" aria-label="Agentic Discipline, resumen">
+        <svg class="brand-mark" viewBox="0 0 300 160" aria-hidden="true">
+          <defs>
+            <linearGradient id="logo-a" x1="0" y1="160" x2="150" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" class="logo-a-start"/><stop offset="1" class="logo-a-end"/></linearGradient>
+            <linearGradient id="logo-d" x1="150" y1="20" x2="300" y2="110" gradientUnits="userSpaceOnUse"><stop offset="0" class="logo-d-start"/><stop offset=".55" class="logo-d-mid"/><stop offset="1" class="logo-d-end"/></linearGradient>
+          </defs>
+          <path d="M0 158 94 4h50L56 158z" fill="url(#logo-a)"/>
+          <path d="M92 114h54l-13 24H79z" fill="url(#logo-a)"/>
+          <path d="M156 4h58c50 0 86 34 86 76s-36 76-86 76h-80l19-34h61c25 0 42-18 42-42s-17-42-42-42h-58z" fill="url(#logo-d)"/>
+        </svg>
         <span class="brand-text"><strong>Agentic Discipline</strong><span id="version">Observer</span></span>
       </a>
       <button type="button" id="mobile-menu" class="button mobile-menu" aria-expanded="false" aria-controls="navigation"><svg aria-hidden="true"><use href="#i-panel"/></svg><span>Menú</span></button>
       <nav id="navigation" aria-label="Páginas de Observer">
-        <a href="#resumen" aria-label="Resumen" title="Resumen"><svg aria-hidden="true"><use href="#i-overview"/></svg><span>Resumen</span></a>
-        <a href="#planificacion" aria-label="Planificación" title="Planificación"><svg aria-hidden="true"><use href="#i-calendar"/></svg><span>Planificación</span></a>
-        <a href="#tareas" aria-label="Tareas" title="Tareas"><svg aria-hidden="true"><use href="#i-tasks"/></svg><span>Tareas</span></a>
-        <a href="#desarrollo" aria-label="Desarrollo" title="Desarrollo"><svg aria-hidden="true"><use href="#i-code"/></svg><span>Desarrollo</span></a>
-        <a href="#calidad" aria-label="Calidad" title="Calidad"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Calidad</span></a>
-        <a href="#consumo" aria-label="Consumo" title="Consumo"><svg aria-hidden="true"><use href="#i-usage"/></svg><span>Consumo</span></a>
-        <a href="#mejoras" aria-label="Mejoras" title="Mejoras"><svg aria-hidden="true"><use href="#i-improve"/></svg><span>Mejoras</span></a>
-        <a href="#sesiones" aria-label="Sesiones" title="Sesiones"><svg aria-hidden="true"><use href="#i-sessions"/></svg><span>Sesiones</span></a>
-        <a href="#actividad" aria-label="Actividad" title="Actividad"><svg aria-hidden="true"><use href="#i-activity"/></svg><span>Actividad</span></a>
-        <a href="#agentes" aria-label="Agentes" title="Agentes"><svg aria-hidden="true"><use href="#i-agents"/></svg><span>Agentes</span></a>
-        <a href="#ajustes" aria-label="Ajustes" title="Ajustes"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>Ajustes</span></a>
+        <a href="#overview" aria-label="Resumen" title="Resumen"><svg aria-hidden="true"><use href="#i-overview"/></svg><span>Resumen</span></a>
+        <a href="#planning" aria-label="Planificación" title="Planificación"><svg aria-hidden="true"><use href="#i-calendar"/></svg><span>Planificación</span></a>
+        <a href="#tasks" aria-label="Tareas" title="Tareas"><svg aria-hidden="true"><use href="#i-tasks"/></svg><span>Tareas</span></a>
+        <a href="#development" aria-label="Desarrollo" title="Desarrollo"><svg aria-hidden="true"><use href="#i-code"/></svg><span>Desarrollo</span></a>
+        <a href="#quality" aria-label="Calidad" title="Calidad"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Calidad</span></a>
+        <a href="#usage" aria-label="Consumo" title="Consumo"><svg aria-hidden="true"><use href="#i-usage"/></svg><span>Consumo</span></a>
+        <a href="#improvements" aria-label="Mejoras" title="Mejoras"><svg aria-hidden="true"><use href="#i-improve"/></svg><span>Mejoras</span></a>
+        <a href="#sessions" aria-label="Sesiones" title="Sesiones"><svg aria-hidden="true"><use href="#i-sessions"/></svg><span>Sesiones</span></a>
+        <a href="#activity" aria-label="Actividad" title="Actividad"><svg aria-hidden="true"><use href="#i-activity"/></svg><span>Actividad</span></a>
+        <a href="#agents" aria-label="Agentes" title="Agentes"><svg aria-hidden="true"><use href="#i-agents"/></svg><span>Agentes</span></a>
+        <a href="#settings" aria-label="Ajustes" title="Ajustes"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>Ajustes</span></a>
       </nav>
       <svg class="sidebar-wave" viewBox="0 0 240 180" preserveAspectRatio="none" aria-hidden="true">
         <defs>
@@ -80,17 +87,16 @@
           <div><h1 id="title" tabindex="-1">Resumen</h1><p class="subtitle" id="subtitle"></p></div>
         </div>
         <div class="head-actions">
-          <span id="demo-label" class="demo-tag" hidden>Demostración</span>
           <label class="scope-control" id="project-control" hidden><span class="sr-only">Proyecto</span><select id="project"><option value="">Todos los proyectos</option></select></label>
           <label class="scope-control" id="period-control"><span class="sr-only">Periodo</span><select id="period"><option value="">Todo el historial</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option></select></label>
-          <button class="button refresh icon-only" id="refresh" type="button" title="Actualizar" aria-label="Actualizar"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span class="sr-only">Actualizar</span></button>
+          <span id="live" class="live-pill" data-state="pending" aria-hidden="true"><span class="live-dot"></span><span id="live-label">Conectando</span></span>
           <button class="button command-trigger" id="open-command" type="button" aria-haspopup="dialog" aria-label="Ir a una página o tarea" aria-keyshortcuts="Control+k Meta+k"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Ir a…</span><kbd id="command-hint" aria-hidden="true">Ctrl K</kbd></button>
           <button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Activar tema oscuro" title="Cambiar tema"><svg aria-hidden="true" class="theme-moon"><use href="#i-moon"/></svg><svg aria-hidden="true" class="theme-sun"><use href="#i-sun"/></svg></button>
         </div>
       </header>
       <div id="status" class="notice" data-kind="loading"><span class="notice-mark" aria-hidden="true"></span><span id="status-message" role="status">Cargando el almacén local…</span><button id="retry" class="button" type="button" hidden>Reintentar</button></div>
       <div id="session-actions" class="session-nav" hidden>
-        <a href="#sesiones" class="icon-button" title="Volver a sesiones" aria-label="Volver a sesiones"><svg aria-hidden="true"><use href="#i-back"/></svg></a>
+        <a href="#sessions" class="icon-button" title="Volver a sesiones" aria-label="Volver a sesiones"><svg aria-hidden="true"><use href="#i-back"/></svg></a>
         <nav aria-label="Vistas de la sesión">
           <button id="session-summary" type="button">Resumen</button>
           <button id="session-timeline" type="button" aria-label="Abrir línea de tiempo">Línea de tiempo</button>
@@ -99,14 +105,14 @@
       </div>
       <div id="overview-page">
         <div class="metrics" aria-label="Resumen de la selección">
-          <a class="metric" id="events-link" href="#actividad"><span class="metric-icon" data-tone="accent" aria-hidden="true"><svg><use href="#i-activity"/></svg></span><span class="metric-body"><span class="metric-label">Eventos observados</span><strong id="event-total">—</strong></span><span class="metric-spark" id="events-spark" data-tone="accent" aria-hidden="true"></span></a>
-          <a class="metric usage-link" data-series="input_tokens" href="#consumo"><span class="metric-icon" data-tone="positive" aria-hidden="true"><svg><use href="#i-input"/></svg></span><span class="metric-body"><span class="metric-label">Tokens de entrada</span><strong id="input-total">—</strong><small id="input-note">Sin mediciones</small></span><span class="metric-spark" id="input-spark" data-tone="positive" aria-hidden="true"></span></a>
-          <a class="metric usage-link" data-series="output_tokens" href="#consumo"><span class="metric-icon" data-tone="accent" aria-hidden="true"><svg><use href="#i-output"/></svg></span><span class="metric-body"><span class="metric-label">Tokens de salida</span><strong id="output-total">—</strong><small id="output-note">Sin mediciones</small></span><span class="metric-spark" id="output-spark" data-tone="accent" aria-hidden="true"></span></a>
-          <a id="errors-link" class="metric" href="#actividad"><span class="metric-icon" data-tone="error" aria-hidden="true"><svg><use href="#i-alert"/></svg></span><span class="metric-body"><span class="metric-label">Eventos con error</span><strong id="errors-total">—</strong></span><span class="metric-spark" id="errors-spark" data-tone="error" aria-hidden="true"></span></a>
+          <a class="metric" id="events-link" href="#activity"><span class="metric-icon" data-tone="accent" aria-hidden="true"><svg><use href="#i-activity"/></svg></span><span class="metric-body"><span class="metric-label">Eventos observados</span><strong id="event-total">—</strong></span><span class="metric-spark" id="events-spark" data-tone="accent" aria-hidden="true"></span></a>
+          <a class="metric usage-link" data-series="input_tokens" href="#usage"><span class="metric-icon" data-tone="positive" aria-hidden="true"><svg><use href="#i-input"/></svg></span><span class="metric-body"><span class="metric-label">Tokens de entrada</span><strong id="input-total">—</strong><small id="input-note">Sin mediciones</small></span><span class="metric-spark" id="input-spark" data-tone="positive" aria-hidden="true"></span></a>
+          <a class="metric usage-link" data-series="output_tokens" href="#usage"><span class="metric-icon" data-tone="accent" aria-hidden="true"><svg><use href="#i-output"/></svg></span><span class="metric-body"><span class="metric-label">Tokens de salida</span><strong id="output-total">—</strong><small id="output-note">Sin mediciones</small></span><span class="metric-spark" id="output-spark" data-tone="accent" aria-hidden="true"></span></a>
+          <a id="errors-link" class="metric" href="#activity"><span class="metric-icon" data-tone="error" aria-hidden="true"><svg><use href="#i-alert"/></svg></span><span class="metric-body"><span class="metric-label">Eventos con error</span><strong id="errors-total">—</strong></span><span class="metric-spark" id="errors-spark" data-tone="error" aria-hidden="true"></span></a>
         </div>
         <div id="project-summary"></div>
         <section class="panel" aria-labelledby="recent-title">
-          <header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-sessions"/></svg><div><h2 id="recent-title">Sesiones recientes</h2></div></div><a class="text-link" href="#sesiones">Ver sesiones <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header>
+          <header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-sessions"/></svg><div><h2 id="recent-title">Sesiones recientes</h2></div></div><a class="text-link" href="#sessions">Ver sesiones <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header>
           <div id="recent-sessions"></div>
         </section>
         <div class="overview-grid">
@@ -116,10 +122,10 @@
             <div id="chart-empty" class="empty-state chart-empty" hidden><p id="chart-empty-message">Sin eventos para el periodo seleccionado.</p></div>
           </section>
           <section class="panel observation" aria-labelledby="sources-title">
-            <header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-cube"/></svg><div><h2 id="sources-title">Adaptadores</h2></div></div><a class="text-link" href="#agentes">Ver agentes <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header>
+            <header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-cube"/></svg><div><h2 id="sources-title">Adaptadores</h2></div></div><a class="text-link" href="#agents">Ver agentes <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header>
             <div class="source-heading"><span>Adaptador</span><span>Eventos</span></div>
             <ul class="source-list" id="overview-sources"></ul>
-            <a href="#ajustes" class="storage-summary">
+            <a href="#settings" class="storage-summary">
               <span class="storage-icon" aria-hidden="true"><svg><use href="#i-storage"/></svg></span>
               <span class="storage-label"><strong>Almacenamiento</strong><small id="storage-limit">SQLite local</small></span>
               <strong id="storage-total">—</strong>
@@ -155,7 +161,7 @@
       <div id="task-page" class="project-page" hidden>
         <div id="task-context"></div>
         <div class="session-nav">
-          <a href="#tareas" class="icon-button" title="Volver a tareas" aria-label="Volver a tareas"><svg aria-hidden="true"><use href="#i-back"/></svg></a>
+          <a href="#tasks" class="icon-button" title="Volver a tareas" aria-label="Volver a tareas"><svg aria-hidden="true"><use href="#i-back"/></svg></a>
           <nav id="task-tabs" aria-label="Detalle de tarea"></nav>
         </div>
         <div id="task-content"></div>
@@ -167,8 +173,8 @@
           <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-cube"/></svg><div><h2>Tipos de evento</h2><p id="development-kinds-note"></p></div></div></header><div id="development-kinds"></div></section>
         </div>
         <div class="dev-grid dev-grid-flip">
-          <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-sessions"/></svg><div><h2>Sesiones recientes</h2></div></div><a href="#sesiones" class="text-link">Ver sesiones <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header><div id="development-sessions"></div></section>
-          <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-calendar"/></svg><div><h2>Actividad observada</h2><p>Hora UTC</p></div></div><a href="#actividad" id="development-activity-link" class="text-link">Abrir registro <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header><div id="development-events"></div></section>
+          <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-sessions"/></svg><div><h2>Sesiones recientes</h2></div></div><a href="#sessions" class="text-link">Ver sesiones <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header><div id="development-sessions"></div></section>
+          <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-calendar"/></svg><div><h2>Actividad observada</h2><p>Hora UTC</p></div></div><a href="#activity" id="development-activity-link" class="text-link">Abrir registro <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header><div id="development-events"></div></section>
         </div>
       </div>
       <div id="quality-page" class="project-page" hidden>
@@ -277,7 +283,7 @@
         </section>
         </div>
         <section class="panel" aria-labelledby="usage-title">
-          <header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-input"/></svg><div><h2 id="usage-title">Mediciones de consumo</h2><p>Los subconjuntos de caché y razonamiento se muestran por separado.</p></div></div><a class="text-link" id="usage-back" href="#actividad">Abrir actividad <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header>
+          <header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-input"/></svg><div><h2 id="usage-title">Mediciones de consumo</h2><p>Los subconjuntos de caché y razonamiento se muestran por separado.</p></div></div><a class="text-link" id="usage-back" href="#activity">Abrir actividad <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></header>
           <div id="usage-table"></div>
         </section>
       </div>
@@ -297,8 +303,8 @@
           <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-activity"/></svg><div><h2>Runtime</h2></div></div></header><dl id="runtime-info" class="settings-info"></dl></section>
           <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-storage"/></svg><div><h2>Almacenamiento</h2></div></div></header><dl id="storage-info" class="settings-info"></dl></section>
           <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-overview"/></svg><div><h2>Proyecto</h2></div></div></header>
-            <div class="settings-row"><span>Plan, tareas y evidencias</span><a href="#planificacion" class="text-link">Abrir planificación <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-            <div class="settings-row"><span>Adaptadores observados</span><a href="#agentes" class="text-link">Ver agentes <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+            <div class="settings-row"><span>Plan, tareas y evidencias</span><a href="#planning" class="text-link">Abrir planificación <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+            <div class="settings-row"><span>Adaptadores observados</span><a href="#agents" class="text-link">Ver agentes <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
           </section>
           <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-shield"/></svg><div><h2>Privacidad y exportación</h2></div></div></header>
             <div class="settings-row"><span>Acceso a la consola</span><span>Local y autenticado</span></div>
@@ -307,10 +313,34 @@
           </section>
         </div>
       </div>
+      <div id="error-page" class="project-page" hidden>
+        <section class="panel error-state" aria-labelledby="error-title">
+          <span class="error-glow" aria-hidden="true"></span>
+          <div class="error-visual" aria-hidden="true">
+            <span id="error-code" class="error-numeral">404</span>
+            <span class="error-ring"><svg id="error-symbol"><use href="#i-search"/></svg></span>
+          </div>
+          <span id="error-eyebrow" class="error-eyebrow">Ruta desconocida</span>
+          <h2 id="error-title">Página no encontrada</h2>
+          <p id="error-description"></p>
+          <p id="error-hint" class="error-hint" hidden><span>Inicia Observer y abre el enlace que muestra la terminal</span><code>adk ui</code></p>
+          <div class="error-actions">
+            <a id="error-home" class="button button-primary" href="#overview"><svg aria-hidden="true"><use href="#i-overview"/></svg>Ir al resumen</a>
+            <button id="error-retry" class="button button-primary" type="button" hidden><svg aria-hidden="true"><use href="#i-refresh-cw"/></svg>Reintentar ahora</button>
+            <button id="error-search" class="button" type="button"><svg aria-hidden="true"><use href="#i-search"/></svg>Buscar una página<kbd>Ctrl K</kbd></button>
+          </div>
+          <nav id="error-links" class="error-links" aria-label="Páginas sugeridas">
+            <a href="#planning"><span class="error-link-icon"><svg aria-hidden="true"><use href="#i-calendar"/></svg></span><span class="error-link-text"><strong>Planificación</strong><small>Hoja de ruta y fases</small></span><svg class="error-link-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a href="#tasks"><span class="error-link-icon"><svg aria-hidden="true"><use href="#i-tasks"/></svg></span><span class="error-link-text"><strong>Tareas</strong><small>Tablero y detalle</small></span><svg class="error-link-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a href="#activity"><span class="error-link-icon"><svg aria-hidden="true"><use href="#i-activity"/></svg></span><span class="error-link-text"><strong>Actividad</strong><small>Eventos observados</small></span><svg class="error-link-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a href="#sessions"><span class="error-link-icon"><svg aria-hidden="true"><use href="#i-sessions"/></svg></span><span class="error-link-text"><strong>Sesiones</strong><small>Trabajo de los agentes</small></span><svg class="error-link-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </nav>
+        </section>
+      </div>
     </main>
     <footer class="statusbar">
-      <a href="#ajustes" id="connection" data-state="pending"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Conectando al runtime</span></a>
-      <span id="freshness">Sin actualización</span><span class="status-mode">Observer</span><span>UTC</span>
+      <a href="#settings" id="connection" data-state="pending"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Conectando al runtime</span></a>
+      <span id="freshness">Sin actualización</span>
     </footer>
   </div>
   <dialog id="command-dialog" class="command-dialog" aria-labelledby="command-title">

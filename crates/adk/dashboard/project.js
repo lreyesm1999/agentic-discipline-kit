@@ -5,8 +5,8 @@ const taskStates = {
   IN_PROGRESS: "En curso",
 };
 const workTabs = {
-  resumen: "Resumen", ejecucion: "Ejecución", evidencias: "Evidencias",
-  consumo: "Consumo", historial: "Historial",
+  summary: "Resumen", execution: "Ejecución", evidence: "Evidencias",
+  usage: "Consumo", history: "Historial",
 };
 let projectCatalog;
 let projectRead;
@@ -48,9 +48,9 @@ function phaseLabel(phase) {
   return "Fase " + phase + " · " + (phaseNames[phase] || "Proyecto");
 }
 
-function taskLink(id, label = id, tab = "resumen") {
+function taskLink(id, label = id, tab = "summary") {
   const link = text("a", label, "text-link");
-  link.href = "#tareas/" + encodeURIComponent(id) + (tab === "resumen" ? "" : "/" + tab);
+  link.href = "#tasks/" + encodeURIComponent(id) + (tab === "summary" ? "" : "/" + tab);
   link.dataset.taskId = id;
   return link;
 }
@@ -130,7 +130,7 @@ function renderProjectSummary(catalog) {
   for (const [phase, tasks] of groupTasks(catalog)) {
     const line = text("div", "", "project-list-row");
     const link = text("a", phaseLabel(phase), "text-link");
-    link.href = "#planificacion";
+    link.href = "#planning";
     link.addEventListener("click", () => setPlanningView("list"));
     line.append(link, phaseProgress(tasks));
     phases.append(line);
@@ -163,7 +163,7 @@ function renderProjectSummary(catalog) {
     }
     const more = text("a", "Ver impedimentos ", "text-link");
     more.append(icon("arrow"));
-    more.href = "#mejoras";
+    more.href = "#improvements";
     more.addEventListener("click", () => setImprovementsView("risks"));
     const row = text("div", "", "attention-row");
     row.append(more);
@@ -247,11 +247,11 @@ function renderPlanningSummary(catalog) {
   el("planning-summary").replaceChildren(
     projectMetric("Fases", number.format(phases.length),
       current ? "En curso: " + (phaseNames[current[0]] || "Fase " + current[0]) : "Todas entregadas", { symbol: "calendar" }),
-    projectMetric("Tareas", number.format(tasks.length), "", { href: "#tareas", symbol: "tasks" }),
+    projectMetric("Tareas", number.format(tasks.length), "", { href: "#tasks", symbol: "tasks" }),
     projectMetric("Entregadas", share + " %", number.format(delivered) + " de " + number.format(tasks.length),
       { tone: "positive", symbol: "check" }),
     projectMetric("Con impedimentos", number.format(blocked), "", {
-      href: "#tareas", tone: blocked ? "warning" : undefined, symbol: "alert",
+      href: "#tasks", tone: blocked ? "warning" : undefined, symbol: "alert",
     }),
   );
 }
@@ -744,7 +744,7 @@ function renderWorkItem(catalog, selection, data) {
     el("subtitle").textContent = "Tarea fuera de la hoja de ruta incluida";
     const back = document.createElement("a");
     back.className = "button";
-    back.href = "#tareas";
+    back.href = "#tasks";
     back.append(icon("back"), document.createTextNode("Volver a Tareas"));
     const missing = text("section", "", "panel");
     missing.append(blankState("search", "Tarea no encontrada",
@@ -760,7 +760,7 @@ function renderWorkItem(catalog, selection, data) {
     el("task-tabs").append(link);
   }
   const panels = [];
-  if (selection.tab === "resumen") {
+  if (selection.tab === "summary") {
     const details = text("div", "", "task-details");
     if (task.next_action) {
       const next = text("div", "", "next-step");
@@ -781,7 +781,7 @@ function renderWorkItem(catalog, selection, data) {
         ? number.format(task.acceptance.length) + (task.acceptance.length === 1 ? " criterio" : " criterios") : "", "check"),
     );
   }
-  if (selection.tab === "ejecucion") {
+  if (selection.tab === "execution") {
     const dependents = catalog.tasks.filter((item) => item.dependencies.includes(task.id));
     const relations = text("div", "", "task-relations");
     relations.append(
@@ -794,19 +794,19 @@ function renderWorkItem(catalog, selection, data) {
     panels.push(projectPanel("Impedimentos", blockers, "", "alert"));
     const events = text("div", "");
     events.id = "work-item-events";
-    panels.push(projectPanel("Actividad vinculada", events, "Coincidencia por identificador de tarea", "activity"));
+    panels.push(projectPanel("Actividad vinculada", events, "", "activity"));
   }
-  if (selection.tab === "evidencias") {
+  if (selection.tab === "evidence") {
     panels.push(
       projectPanel("Verificadores declarados", task.verifiers.length
         ? verifierChips(task.verifiers)
         : blankState("shield", "Sin verificadores", "El plan no declara cómo se comprueba esta tarea."),
       task.verifiers.length ? countLabel(task.verifiers.length, "verificador", "verificadores") : "", "shield"),
       projectPanel("Fuentes declaradas", evidenceList(task.evidence),
-        "Referencias del plan · no equivalen a aprobación", "document"),
+        task.evidence.length ? countLabel(task.evidence.length, "fuente", "fuentes") : "", "document"),
     );
   }
-  if (selection.tab === "consumo") {
+  if (selection.tab === "usage") {
     const usage = data?.totals?.usage || {};
     const events = data?.totals?.events || 0;
     const activity = button("", () => jumpToActivity({ task: task.id }), "button");
@@ -824,11 +824,11 @@ function renderWorkItem(catalog, selection, data) {
       }
       grid.append(projectMetric("Eventos", number.format(events), "Con vínculo explícito a la tarea", { symbol: "activity" }));
       const footer = text("div", "", "task-usage-footer");
-      footer.append(text("span", "Solo cuenta eventos que registran " + task.id + ".", "muted"), activity);
+      footer.append(activity);
       panels.push(grid, footer);
     }
   }
-  if (selection.tab === "historial") {
+  if (selection.tab === "history") {
     const checkpoints = catalog.checkpoints.filter((item) => item.phase === task.phase).slice().reverse();
     const history = text("div", "");
     history.id = "work-item-history";
@@ -837,18 +837,18 @@ function renderWorkItem(catalog, selection, data) {
     renderCheckpoints(history.id, checkpoints, { phase: false });
     return;
   }
-  if (["resumen", "evidencias"].includes(selection.tab)) {
+  if (["summary", "evidence"].includes(selection.tab)) {
     const columns = text("div", "", "project-columns");
     columns.append(...panels);
     el("task-content").replaceChildren(columns);
-  } else if (selection.tab === "ejecucion") {
+  } else if (selection.tab === "execution") {
     const columns = text("div", "", "project-columns");
     columns.append(panels[0], panels[1]);
     el("task-content").replaceChildren(columns, panels[2]);
   } else {
     el("task-content").replaceChildren(...panels);
   }
-  if (selection.tab === "ejecucion") renderWorkEvents("work-item-events", data?.events || []);
+  if (selection.tab === "execution") renderWorkEvents("work-item-events", data?.events || []);
 }
 
 function renderWorkEvents(target, events) {
@@ -1029,7 +1029,7 @@ function renderDevelopment(data, latest) {
   const completed = sessions.filter((item) => item.status === "COMPLETED").length;
   const tokens = Number(totals.input_tokens || 0) + Number(totals.output_tokens || 0);
   const eventsTile = projectMetric("Eventos observados", number.format(totals.events), "", { symbol: "activity" });
-  const tokensTile = projectMetric("Tokens", stableAmount(String(tokens)), "Entrada y salida", { href: "#consumo", tone: "positive", symbol: "usage" });
+  const tokensTile = projectMetric("Tokens", stableAmount(String(tokens)), "Entrada y salida", { href: "#usage", tone: "positive", symbol: "usage" });
   const draws = [
     metricWithSpark(eventsTile, "development-events-spark", continuousDays(data.activity || []).map((day) => day.events)),
     metricWithSpark(tokensTile, "development-tokens-spark", (data.usage_activity || [])
@@ -1038,7 +1038,7 @@ function renderDevelopment(data, latest) {
   el("development-metrics").replaceChildren(
     eventsTile,
     projectMetric("Sesiones", number.format(sessions.length),
-      number.format(completed) + (completed === 1 ? " completada" : " completadas"), { href: "#sesiones", symbol: "sessions" }),
+      number.format(completed) + (completed === 1 ? " completada" : " completadas"), { href: "#sessions", symbol: "sessions" }),
     tokensTile,
     projectMetric("Eventos con error", number.format(totals.errors), "", {
       tone: totals.errors ? "error" : undefined, symbol: "alert",
@@ -1221,7 +1221,7 @@ function renderQuality(catalog) {
   const visibleCriteria = qualityRows("criteria", catalog.tasks);
   table("quality-criteria", ["Tarea", "Criterios", "Verificadores", "Estado del plan"], visibleCriteria.map((task) => {
     const cell = text("div", "", "criteria-task");
-    const id = taskLink(task.id, task.id, "evidencias");
+    const id = taskLink(task.id, task.id, "evidence");
     id.classList.add("id-pill");
     cell.append(id, text("span", task.objective, "criteria-objective"));
     return [cell, number.format(task.acceptance.length), verifierChips(task.verifiers), taskBadge(task)];

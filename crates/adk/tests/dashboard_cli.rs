@@ -97,6 +97,13 @@ fn embedded_demo_is_isolated_and_api_requires_local_authenticated_requests() {
     assert!(!data.exists());
     let (unauthenticated, _) = dashboard.request("GET", "/api/v1/project", &dashboard.host, "");
     assert!(unauthenticated.starts_with("HTTP/1.1 401"));
+    let (missing, page) = dashboard.request("GET", "/no-such-page", &dashboard.host, "");
+    assert!(missing.starts_with("HTTP/1.1 404"));
+    assert!(missing.to_ascii_lowercase().contains("content-type: text/html"));
+    assert!(page.contains("Página no encontrada"));
+    let (missing_api, error) = dashboard.request("GET", "/api/v1/missing", &dashboard.host, "");
+    assert!(missing_api.starts_with("HTTP/1.1 404"));
+    assert!(error.contains("\"status\":404"));
     let project = dashboard.get_data("/api/v1/project");
     assert!(
         project["tasks"]

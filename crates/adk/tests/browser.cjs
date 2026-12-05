@@ -40,7 +40,7 @@ async function visible(page, selector) {
 
 async function ready(page) {
   await page.waitForFunction(() => document.getElementById("connection")?.dataset.state === "ready", null, optional);
-  await page.waitForFunction(() => document.getElementById("refresh").disabled === false, null, optional);
+  await page.waitForFunction(() => !document.querySelector("main [aria-busy='true']"), null, optional);
 }
 
 async function openView(page, name) {
@@ -84,7 +84,7 @@ async function main() {
     await page.getByRole("heading", { name: "Planificación", level: 1 }).waitFor(optional);
     await openView(page, "Resumen");
     assert.equal(await page.locator("#event-total").innerText(), "18");
-    assert.equal(await page.locator("#demo-label").innerText(), "Demostración");
+    assert.equal(await page.locator("#demo-label").count(), 0);
     const overview = page.getByRole("navigation", { name: "Páginas de Observer" }).getByRole("link", { name: "Resumen" });
     assert.equal(await overview.getAttribute("aria-current"), "page");
     await capture(page, "resumen-claro.png");
@@ -290,7 +290,7 @@ async function main() {
     await live.getByRole("searchbox", { name: "Buscar eventos" }).fill("browser-24");
     await live.waitForFunction(() => document.querySelectorAll("#events tr").length === 1);
     await capture(live, "actividad-filtros-activos.png");
-    assert.equal(new URL(live.url()).hash, "#actividad");
+    assert.equal(new URL(live.url()).hash, "#activity");
     await live.getByRole("button", { name: "Quitar filtro Búsqueda: browser-24" }).click();
     await live.waitForFunction(() => document.querySelectorAll("#events tr").length === 20);
     await live.getByRole("searchbox", { name: "Buscar eventos" }).fill("event-absent");
