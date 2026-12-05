@@ -80,7 +80,7 @@ Datos: [latticelog-crates-licenses.json](provenance/latticelog-crates-licenses.j
 
 ## Pendiente
 
-- Escaneo de secretos con Gitleaks del historial completo de Intelligence, SkillMesh y LatticeLog. Gitleaks no está instalado en este host y su descarga requiere autorización. Mientras tanto hay un **escaneo parcial con expresiones regulares** (abajo).
+- ~~Escaneo de secretos con Gitleaks~~: hecho el 2026-12-05, ver la sección siguiente.
 - Verificación criptográfica de las firmas de commits.
 - Confirmación del titular sobre el contenido de los 25 paquetes de SkillMesh con fuentes privadas y sobre la licencia de Intelligence.
 - Revisión de componentes C embebidos (`ring`, `zlib-rs`) y SBOM firmada al distribuir.
@@ -98,5 +98,18 @@ Datos: [latticelog-crates-licenses.json](provenance/latticelog-crates-licenses.j
 
 **Control positivo.** En un repositorio sintético con siete credenciales falsas sembradas y una contraseña de baja entropía, el script detectó las siete y descartó la contraseña.
 
-**Qué no cubre.** Asignaciones sin comillas, valores de menos de 20 caracteres o de entropía menor que 4,0 (los digests hexadecimales tienen como máximo 4,0, de modo que los tres falsos positivos de Gitleaks en ADK quedan fuera por diseño), archivos binarios, contenido codificado o partido entre líneas, objetos no alcanzables desde una ref, y formatos de proveedores fuera de la lista. Cero coincidencias no prueba la ausencia de secretos. El escaneo con Gitleaks sigue pendiente de autorización.
+**Qué no cubre.** Asignaciones sin comillas, valores de menos de 20 caracteres o de entropía menor que 4,0 (los digests hexadecimales tienen como máximo 4,0, de modo que los tres falsos positivos de Gitleaks en ADK quedan fuera por diseño), archivos binarios, contenido codificado o partido entre líneas, objetos no alcanzables desde una ref, y formatos de proveedores fuera de la lista. Cero coincidencias no prueba la ausencia de secretos. El escaneo con Gitleaks se hizo después, con autorización del titular (sección siguiente).
+
+## Escaneo de secretos con Gitleaks (2026-12-05)
+
+Gitleaks 8.30.1 con la configuración por defecto, instalado con autorización del titular. Cada repositorio se clonó con `git clone --mirror` en una carpeta temporal fuera del repositorio: ADK y LatticeLog desde sus checkouts locales, y SkillMesh e Intelligence desde GitHub, incluidas las refs `refs/pull/*`. Comando: `gitleaks git <espejo>.git --log-opts="--all" --redact --report-format json --report-path <repo>-gitleaks.json --no-banner`. Los informes crudos contienen identidades de autor y se conservan fuera del repositorio. Resumen sin valores: [gitleaks-2026-12-05.json](provenance/gitleaks-2026-12-05.json).
+
+| Repositorio | Commits escaneados | Exit | Hallazgos | Disposición |
+| --- | ---: | ---: | ---: | --- |
+| ADK | 319 | 1 | 3 | Falsos positivos. `generic-api-key` en `docs/v2/evidence/validation.json` (commits `e41440d1`, línea 48, y `0f40dfeb`, línea 43) y `docs/v2/evidence/dogfood.json` (`0f40dfeb`, línea 50). Son los mismos digests SHA-256 de mapas de huellas de artefactos ya descritos en la [validación](../execution/VALIDATION_REPORT.md). |
+| Intelligence | 52 | 0 | 0 | — |
+| LatticeLog | 102 | 1 | 1 | Falso positivo. `generic-api-key` en `tests/LatticeLog.Tests/TlsTests.cs`, línea 19 (commit `cef5426f`): la coincidencia es el nombre de tipo `X509Certificate2` tras el elemento de tupla `Password`. El certificado del test se genera en ejecución con `RSA.Create`. El archivo pertenece al motor .NET retirado y no existe en el pin `830bc093`. |
+| SkillMesh | 37 | 0 | 0 | — |
+
+Gitleaks cuenta los commits que aportan diff, por eso sus cifras son menores que las de `git rev-list --all`. Resultado: **ningún secreto real detectado** con las reglas por defecto en el historial completo de los cuatro repositorios. El escaneo parcial con expresiones regulares tampoco encontró nada, y no detectó estos cuatro casos porque excluye por diseño los valores de entropía menor que 4,0.
 
