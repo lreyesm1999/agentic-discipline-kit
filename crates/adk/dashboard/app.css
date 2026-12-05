@@ -1090,6 +1090,11 @@ tr.row-new, .row-new > td { animation: row-new 2.4s ease-out; }
 
 /* Theme switch: the new theme opens as a circle from the toggle (see switchTheme). */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* Language change: the text cross-fades in place, the layout stays put. */
+@keyframes language-out { to { opacity: 0; } }
+@keyframes language-in { from { opacity: 0; } }
+.language-transition::view-transition-old(root) { animation: language-out 180ms ease-in both; }
+.language-transition::view-transition-new(root) { animation: language-in 280ms cubic-bezier(.2, .8, .2, 1) 60ms both; }
 
 /* Skeletons: only on the first read of a view, while its containers are still empty. */
 :root { --skeleton: linear-gradient(90deg, var(--subtle) 25%, color-mix(in srgb, var(--subtle) 35%, var(--surface)) 50%, var(--subtle) 75%) 0 0 / 220% 100%; }

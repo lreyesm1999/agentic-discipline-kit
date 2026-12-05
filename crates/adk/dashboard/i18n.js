@@ -24,12 +24,13 @@ function chooseLanguage() {
   return "es";
 }
 
-const language = chooseLanguage();
-const intlLocale = languages.find(([code]) => code === language)[2];
+let language = chooseLanguage();
+let intlLocale = languages.find(([code]) => code === language)[2];
 const dictionary = new Map();
 const missingText = new Set();
 
 function loadDictionary() {
+  dictionary.clear();
   const column = translatedLanguages.indexOf(language);
   if (column < 0) return;
   for (const [source, targets] of Object.entries(window.observerMessages || {})) {
@@ -67,12 +68,24 @@ function translateValue(value) {
   return value.replace(trimmed, hit);
 }
 
+// The Spanish text behind each translated node and attribute, so that a later
+// language change starts again from the source instead of from a translation.
+const sourceText = new WeakMap();
+const sourceAttributes = new WeakMap();
+
+function remember(store, key, source, written) {
+  if (source !== written) store.set(key, { source, written });
+  else store.delete(key);
+}
+
 function translateElement(element) {
   if (untranslatedTags.has(element.tagName) || element.closest?.("[translate='no']")) return;
   for (const name of translatedAttributes) {
     const value = element.getAttribute(name);
-    if (value === null) continue;
+    if (value === null || sourceAttributes.get(element)?.get(name)?.written === value) continue;
     const next = translateValue(value);
+    if (!sourceAttributes.has(element)) sourceAttributes.set(element, new Map());
+    remember(sourceAttributes.get(element), name, value, next);
     if (next !== value) element.setAttribute(name, next);
   }
 }
@@ -80,8 +93,35 @@ function translateElement(element) {
 function translateText(node) {
   const parent = node.parentElement;
   if (!parent || untranslatedTags.has(parent.tagName) || parent.closest("[translate='no']")) return;
-  const next = translateValue(node.data);
-  if (next !== node.data) node.data = next;
+  const value = node.data;
+  if (sourceText.get(node)?.written === value) return;
+  const next = translateValue(value);
+  if (next !== value) {
+    sourceText.set(node, { source: value, written: next });
+    node.data = next;
+  } else {
+    sourceText.delete(node);
+  }
+}
+
+// Puts back the Spanish source of every node this script translated and that
+// nothing has rewritten since.
+function restoreSource(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let node = root; node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const saved = sourceText.get(node);
+      if (saved && node.data === saved.written) node.data = saved.source;
+      sourceText.delete(node);
+      continue;
+    }
+    const saved = sourceAttributes.get(node);
+    if (!saved) continue;
+    for (const [name, { source, written }] of saved) {
+      if (node.getAttribute(name) === written) node.setAttribute(name, source);
+    }
+    sourceAttributes.delete(node);
+  }
 }
 
 function translateTree(root) {
@@ -111,10 +151,40 @@ const translator = new MutationObserver((records) => {
   translator.observe(document.documentElement, watchOptions);
 });
 
+function applyLanguage(code) {
+  translator.disconnect();
+  translator.takeRecords();
+  restoreSource(document.documentElement);
+  language = code;
+  intlLocale = languages.find(([known]) => known === code)[2];
+  document.documentElement.lang = language;
+  document.documentElement.dataset.language = language;
+  loadDictionary();
+  for (const picker of document.querySelectorAll("select[data-language-picker]")) picker.value = language;
+  if (language !== "es") {
+    translateTree(document.documentElement);
+    translator.observe(document.documentElement, watchOptions);
+  }
+}
+
+// Changes the language in place. Text the scripts build from values is
+// rendered again by the "observer-language" listeners, inside one cross-fade.
 function setLanguage(code) {
   if (code === language || !languages.some(([known]) => known === code)) return;
   localStorage.setItem("observer-language", code);
-  location.reload();
+  const change = () => {
+    applyLanguage(code);
+    const pending = [];
+    window.dispatchEvent(new CustomEvent("observer-language", { detail: { language: code, wait: (work) => pending.push(work) } }));
+    return Promise.allSettled(pending);
+  };
+  if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    change();
+    return;
+  }
+  document.documentElement.classList.add("language-transition");
+  document.startViewTransition(change).finished
+    .finally(() => document.documentElement.classList.remove("language-transition"));
 }
 
 function wireLanguagePickers() {
@@ -124,11 +194,5 @@ function wireLanguagePickers() {
   }
 }
 
-document.documentElement.lang = language;
-document.documentElement.dataset.language = language;
-loadDictionary();
 wireLanguagePickers();
-if (language !== "es") {
-  translateTree(document.documentElement);
-  translator.observe(document.documentElement, watchOptions);
-}
+applyLanguage(language);

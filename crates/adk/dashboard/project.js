@@ -862,7 +862,7 @@ function renderWorkEvents(target, events) {
   }), "Sin eventos vinculados en el almacén.");
 }
 
-const dayFormat = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
+let dayFormat = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
 const sessionKinds = {
   "agent.session.started": "start", "agent.session.observed": "start", "agent.session.completed": "done",
   "agent.session.failed": "error", "agent.session.interrupted": "warning",
@@ -1262,7 +1262,7 @@ function evidenceList(paths) {
   return list;
 }
 
-const checkpointDate = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+let checkpointDate = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function checkpointDay(value) {
   const date = value ? new Date(value + "T00:00:00Z") : null;
@@ -1393,3 +1393,8 @@ function wireProject() {
     jumpToActivity();
   });
 }
+
+window.addEventListener("observer-language", () => {
+  dayFormat = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
+  checkpointDate = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+});

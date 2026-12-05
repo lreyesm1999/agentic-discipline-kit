@@ -1,10 +1,18 @@
 const el = (id) => document.getElementById(id);
-const number = new Intl.NumberFormat(intlLocale);
-const timestamp = new Intl.DateTimeFormat(intlLocale, {
-  day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
-  timeZone: "UTC", hourCycle: "h23",
-});
-const dayLabel = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
+let number;
+let timestamp;
+let dayLabel;
+
+function localeFormats() {
+  number = new Intl.NumberFormat(intlLocale);
+  timestamp = new Intl.DateTimeFormat(intlLocale, {
+    day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
+    timeZone: "UTC", hourCycle: "h23",
+  });
+  dayLabel = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+localeFormats();
 const kinds = {
   "agent.session.started": "Inicio de sesión",
   "agent.session.observed": "Sesión observada",
@@ -1100,7 +1108,7 @@ function freshness() {
   else if (runtime) connection("ready", "Almacén accesible");
 }
 
-async function refreshView({ quiet = false, loadRuntime = false } = {}) {
+async function refreshView({ quiet = false, loadRuntime = false, relabel = false } = {}) {
   clearTimeout(filterTimer);
   filterTimer = undefined;
   request?.abort();
@@ -1137,7 +1145,7 @@ async function refreshView({ quiet = false, loadRuntime = false } = {}) {
     if (nextContext) renderContext({ ...nextContext, project, revision: requestedRevision });
 
     notice();
-    const previous = quiet ? liveSnapshot(panel) : null;
+    const previous = quiet && !relabel ? liveSnapshot(panel) : null;
     if (view === "overview") {
       renderOverview(page, latest);
       renderProjectSummary(catalog);
@@ -1159,7 +1167,7 @@ async function refreshView({ quiet = false, loadRuntime = false } = {}) {
     if (view === "settings") renderSettings();
     clearFailure();
     if (previous) markLiveChanges(panel, previous);
-    else if (location.hash !== shownEntry) replay(panel, "view-enter", 900);
+    else if (!relabel && location.hash !== shownEntry) replay(panel, "view-enter", 900);
     shownEntry = location.hash;
     focusReturnedItem();
     if (lastFilterFocus && document.activeElement === document.body) el(lastFilterFocus).focus();
@@ -1599,6 +1607,17 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     el(field).focus();
   }
+});
+// A language change keeps the page: the current view is drawn again with the
+// new language and the text built from values follows it.
+window.addEventListener("observer-language", ({ detail }) => {
+  localeFormats();
+  if (!currentView) return;
+  document.title = tr(pages[currentView][1]) + " · Agentic Discipline";
+  if (context) renderContext(context);
+  if (currentView === "not-found") showErrorPage("not-found");
+  if (el("command-dialog").open) renderCommands();
+  detail.wait(refreshView({ quiet: true, relabel: true }));
 });
 window.addEventListener("hashchange", navigate);
 window.addEventListener("popstate", navigate);
