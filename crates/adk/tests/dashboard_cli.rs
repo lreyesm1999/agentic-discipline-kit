@@ -619,3 +619,33 @@ fn a_project_filter_skips_events_without_a_project() {
         "{everything}"
     );
 }
+
+#[test]
+fn concurrent_reads_wait_for_a_reader_instead_of_failing() {
+    let root = TempDir::new().unwrap();
+    let dashboard = Dashboard::start(root.path(), true);
+    let (host, authorization) = (dashboard.host.clone(), dashboard.authorization());
+    let readers: Vec<_> = (0..16)
+        .map(|index| {
+            let (host, authorization) = (host.clone(), authorization.clone());
+            std::thread::spawn(move || {
+                let mut stream = TcpStream::connect(&host).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(20)))
+                    .unwrap();
+                write!(
+                    stream,
+                    "GET /api/v1/dashboard?project=p{index} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n{authorization}\r\n"
+                )
+                .unwrap();
+                let mut response = String::new();
+                stream.read_to_string(&mut response).unwrap();
+                response.lines().next().unwrap_or_default().to_string()
+            })
+        })
+        .collect();
+    for reader in readers {
+        let status = reader.join().unwrap();
+        assert!(status.starts_with("HTTP/1.1 200"), "{status}");
+    }
+}

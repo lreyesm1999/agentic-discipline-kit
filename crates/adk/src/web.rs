@@ -16,6 +16,8 @@ use tokio::sync::Semaphore;
 
 use crate::{Result, event, project, store};
 
+const READER_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+
 #[derive(Clone)]
 struct Dashboard {
     database: PathBuf,
@@ -376,10 +378,12 @@ async fn read<T: Send + 'static>(
     {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    let permit = state
-        .readers
-        .try_acquire_owned()
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    // Bursts such as the portfolio queue for one of the bounded readers rather than fail.
+    let permit = tokio::time::timeout(READER_WAIT, state.readers.clone().acquire_owned())
+        .await
+        .ok()
+        .and_then(std::result::Result::ok)
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
         query(state.database)

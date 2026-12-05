@@ -17,4 +17,4 @@ serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
 tempfile = "3"
 time = { version = "0.3", features = ["formatting", "parsing"] }
-tokio = { version = "1", features = ["net", "rt", "signal", "sync"] }
+tokio = { version = "1", features = ["net", "rt", "signal", "sync", "time"] }
