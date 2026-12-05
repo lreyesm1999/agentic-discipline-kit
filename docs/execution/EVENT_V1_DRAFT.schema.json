@@ -121,6 +121,8 @@
             "input_tokens",
             "output_tokens",
             "cached_tokens",
+            "cache_creation_tokens",
+            "cache_read_tokens",
             "reasoning_tokens",
             "duration",
             "requests",
@@ -149,6 +151,12 @@
             "partial",
             "unknown"
           ]
+        },
+        "semantics": {
+          "enum": ["DELTA_COUNTER", "CUMULATIVE_COUNTER", "GAUGE", "DURATION"]
+        },
+        "counter_id": {
+          "$ref": "#/$defs/id"
         }
       },
       "allOf": [
@@ -173,6 +181,23 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "required": ["semantics"],
+            "properties": {"semantics": {"const": "CUMULATIVE_COUNTER"}}
+          },
+          "then": {
+            "required": ["counter_id", "metric", "value"],
+            "properties": {
+              "metric": {
+                "enum": ["input_tokens", "output_tokens", "cached_tokens", "cache_creation_tokens",
+                         "cache_read_tokens", "reasoning_tokens", "requests", "retry_count"]
+              },
+              "value": {"type": "integer"}
+            }
+          },
+          "else": {"not": {"required": ["counter_id"]}}
         }
       ]
     }

@@ -13,7 +13,8 @@ getrandom = "0.4"
 open = "5"
 rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.10"
 tempfile = "3"
-time = { version = "0.3", features = ["parsing"] }
+time = { version = "0.3", features = ["formatting", "parsing"] }
 tokio = { version = "1", features = ["net", "rt", "signal", "sync"] }

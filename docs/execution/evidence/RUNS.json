@@ -232,6 +232,136 @@
       "artifact": "local-temp:adk3-upstream-audit/dashboard-work-finish.json",
       "sha256": "b3ae7fe2fd693a950c4bff72cb78646289d1ed2d99de32df6bca9d9cd4b6400d",
       "observed": "Dashboard and installer subtask completed after integration and focused concurrency verification."
+    },
+    {
+      "id": "observer-console-rust",
+      "tool": "Cargo",
+      "command": "cargo test --locked --manifest-path crates/adk/Cargo.toml",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:12:54.159439+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-console-rust.txt",
+      "sha256": "50e1bc9a352917c07c7bef69d7fcffafb9d1c9a497141ff74b6a14d32a2452f9",
+      "observed": "13 integration tests passed under Ubuntu WSL2 x64."
+    },
+    {
+      "id": "observer-console-clippy",
+      "tool": "Clippy",
+      "command": "cargo clippy --locked --manifest-path crates/adk/Cargo.toml --all-targets -- -D warnings",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:12:54.961168+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-console-clippy.txt",
+      "sha256": "5169fe81a9c8dee6af938a7ddbd7d9a358218c6194d366aad4391ef9ef0e0f73",
+      "observed": "No denied warnings."
+    },
+    {
+      "id": "observer-console-windows",
+      "tool": "Cargo and llvm-mingw",
+      "command": "cargo build --release --locked -j 2 --target x86_64-pc-windows-gnullvm --manifest-path crates/adk/Cargo.toml",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:13:00.079034+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-console-windows-build.txt",
+      "sha256": "cabe7be71f6db342ef707144e5df127480e0d193fcf3fce661783154dd1502d5",
+      "observed": "Optimized Windows x64 executable."
+    },
+    {
+      "id": "observer-console-browser",
+      "tool": "Playwright and Chromium on Windows",
+      "command": "node crates/adk/tests/browser.cjs",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:14:04.928307+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-browser.txt",
+      "sha256": "5b5f2495d2cbc756a7ccd9f5f7a256af45b38ece0d9888c7df5d19d460a20141",
+      "observed": "Six views and session detail, themes, viewport, pause, reconnection and JSONL download."
+    },
+    {
+      "id": "observer-console-real-rollout",
+      "tool": "adk and controlled Codex CLI 0.151.0",
+      "command": "adk --data-dir <isolated-store> observe-codex --rollout <controlled-rollout>",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:09:25.046758+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-real-validation.json",
+      "sha256": "f5802026a0426921c9d327c6e10b46f0a4b6a881d1ab01a6073c440943f87d0d",
+      "observed": "Read-only metadata observation. One normalized record, zero token samples. The producer had reached its usage limit."
+    },
+    {
+      "id": "observer-console-follow-compat",
+      "tool": "adk on Windows",
+      "command": "adk --data-dir <existing-alpha.3-store> export --all; adk --data-dir <isolated-store> observe-codex --rollout <synthetic-rollout> --follow",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:14:18.277999+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-follow-and-migration.json",
+      "sha256": "e896a1fa094ece936f2d63a625efc11d122bc5f1022c23c119ba9a87de88fbb3",
+      "observed": "Two legacy events preserved with unchanged store digest. Follow committed a partial record only after newline and resumed without duplication."
+    },
+    {
+      "id": "observer-console-v2-characterization",
+      "tool": "pytest",
+      "command": "python -m pytest -q tests/test_v3_characterization.py",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:13:54.392690+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-console-characterization.txt",
+      "sha256": "c45e25292aa881ebda412879920c7afc9e5b158520c3e4f603caf8f530d6cc73",
+      "observed": "Five tests passed."
+    },
+    {
+      "id": "observer-console-integrity",
+      "tool": "Agentic Discipline",
+      "command": "python -m agentic_discipline integrity --base-ref HEAD",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:14:21.606953+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-console-integrity.json",
+      "sha256": "b5074ae563716124034a4f482737963fe8c5783f4b2accea8d7fed1be3231a48",
+      "observed": "PASS, no findings and no retired tests."
+    },
+    {
+      "id": "observer-console-osv",
+      "tool": "OSV API",
+      "command": "POST https://api.osv.dev/v1/querybatch with crates/adk/Cargo.lock registry packages",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:14:36.850476+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-console-osv.json",
+      "sha256": "05faea8d61749bac5ccecac706761652861de1c9e01e4b78448ac6216b60cd9b",
+      "observed": "No matches for 108 versioned crates.io entries."
+    },
+    {
+      "id": "observer-redesign-rust",
+      "tool": "Cargo",
+      "command": "cargo test --locked --manifest-path crates/adk/Cargo.toml",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:31:50.130662+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-redesign-rust.txt",
+      "sha256": "a2c455c77a094855e3d0f7a7662369800d656d9d0e2109821ba76ecadcb825b7",
+      "observed": "13 integration tests passed, including pagination for every session ordering."
+    },
+    {
+      "id": "observer-redesign-clippy",
+      "tool": "Clippy",
+      "command": "cargo clippy --locked --manifest-path crates/adk/Cargo.toml --all-targets -- -D warnings",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:31:51.052253+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-redesign-clippy.txt",
+      "sha256": "84e83038e39799f9d6d9c21df8ce8c2bf40e1178d9fda4132f36e795dbf8baa8",
+      "observed": "No denied warnings."
+    },
+    {
+      "id": "observer-redesign-windows",
+      "tool": "Cargo and llvm-mingw",
+      "command": "cargo build --release --locked -j 2 --target x86_64-pc-windows-gnullvm --manifest-path crates/adk/Cargo.toml",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:33:17.218128+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-redesign-windows.txt",
+      "sha256": "d0293ac2ecf99a4624bdbadfff77f8efc43eca506e48aad8f5512036dd80b66e",
+      "observed": "Optimized Windows x64 executable for the redesigned console."
+    },
+    {
+      "id": "observer-redesign-browser",
+      "tool": "Playwright and Chromium on Windows",
+      "command": "node crates/adk/tests/browser.cjs",
+      "exit_code": 0,
+      "timestamp": "2026-12-05T00:33:29.602752+00:00",
+      "artifact": "local-temp:adk3-upstream-audit/observer-redesign-browser.txt",
+      "sha256": "5b5f2495d2cbc756a7ccd9f5f7a256af45b38ece0d9888c7df5d19d460a20141",
+      "observed": "Tested the redesigned console, desktop widths 1280 and 1440, both themes, empty store and mobile at 390 pixels."
     }
   ]
 }

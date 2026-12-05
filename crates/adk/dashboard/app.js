@@ -4,20 +4,41 @@ const timestamp = new Intl.DateTimeFormat("es-PA", {
   day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
   timeZone: "UTC", hourCycle: "h23",
 });
-const dayLabel = new Intl.DateTimeFormat("es-PA", {
-  day: "numeric", month: "short", timeZone: "UTC",
-});
+const dayLabel = new Intl.DateTimeFormat("es-PA", { day: "numeric", month: "short", timeZone: "UTC" });
 const kinds = {
   "agent.session.started": "Inicio de sesión",
+  "agent.session.observed": "Sesión observada",
   "agent.session.completed": "Fin de sesión",
+  "agent.session.failed": "Sesión fallida",
+  "agent.session.interrupted": "Sesión interrumpida",
   "agent.usage.reported": "Consumo reportado",
   "agent.tool.completed": "Herramienta completada",
 };
 const metrics = {
-  input_tokens: "tokens de entrada", output_tokens: "tokens de salida",
-  cached_tokens: "tokens en caché", reasoning_tokens: "tokens de razonamiento",
-  duration: "ms", cost: "USD", requests: "solicitudes", retry_count: "reintentos",
+  input_tokens: "Tokens de entrada", output_tokens: "Tokens de salida",
+  cached_tokens: "Tokens en caché", reasoning_tokens: "Tokens de razonamiento",
+  cache_creation_tokens: "Tokens de creación de caché", cache_read_tokens: "Tokens de lectura de caché",
+  duration: "Duración", cost: "Coste", requests: "Solicitudes", retry_count: "Reintentos",
 };
+const pages = {
+  resumen: ["overview-page", "Resumen", "Actividad y consumo registrados"],
+  planificacion: ["planning-page", "Planificación", "Hoja de ruta, fases y dependencias"],
+  tareas: ["tasks-page", "Tareas", "Estado de las tareas del proyecto"],
+  task: ["task-page", "Detalle de tarea", "Alcance, ejecución y evidencias"],
+  desarrollo: ["development-page", "Desarrollo", "Sesiones y actividad observadas por el runtime"],
+  calidad: ["quality-page", "Calidad", "Verificaciones registradas y criterios declarados"],
+  mejoras: ["improvements-page", "Mejoras", "Próximos pasos, impedimentos e historial"],
+  sesiones: ["sessions-page", "Sesiones", "Explora las sesiones del almacén local"],
+  session: ["session-page", "Sesión", "Registro y consumo de una sesión"],
+  actividad: ["register", "Actividad", "Eventos normalizados y su procedencia"],
+  consumo: ["usage-page", "Consumo", "Uso registrado durante el periodo seleccionado"],
+  agentes: ["agents-page", "Agentes", "Fuentes de telemetría en el almacén local"],
+  ajustes: ["settings-page", "Ajustes", "Preferencias de la consola y estado del runtime local"],
+};
+const labels = { UNKNOWN: "Desconocido", COMPLETED: "Completada", FAILED: "Fallida", INTERRUPTED: "Interrumpida" };
+const activityFilters = ["query", "kind", "day", "source", "outcome", "trace", "event-task"];
+const telemetryViews = ["resumen", "actividad", "sesiones", "session", "consumo", "desarrollo", "agentes"];
+const savedViewFields = ["project", "period", "session-search", "session-order", "task-search", "task-phase", "task-layout"];
 
 let token = location.hash.slice(1);
 if (/^[a-f0-9]{64}$/.test(token)) {
@@ -27,16 +48,36 @@ if (/^[a-f0-9]{64}$/.test(token)) {
   token = sessionStorage.getItem("observer-key") || "";
 }
 
-let selection = null;
-let sessions = [];
-let sessionBefore = null;
-let events = [];
-let nextBefore = null;
-let activeSequence = null;
-let eventRequest;
-let sessionRequest;
-let eventTimer;
-let sessionTimer;
+let currentView;
+let navigationKey;
+let returnTarget;
+let request;
+let requestedRevision;
+let revision;
+let statusTimer;
+let filterTimer;
+let statusRequest;
+let runtime;
+let context;
+let project = "";
+let period = "";
+let selection;
+let usageSelection;
+let usageActivity = [];
+let overviewActivity;
+let overviewSeries = "events";
+let sessionDetail;
+let taskDetail;
+let paused = false;
+let stale = false;
+let failed = false;
+let currentEvent;
+let records = [];
+let eventsNext;
+let eventCursors = [];
+let sessionsNext;
+let sessionCursors = [];
+let lastFilterFocus;
 
 function text(tag, value, className) {
   const node = document.createElement(tag);
@@ -45,320 +86,1251 @@ function text(tag, value, className) {
   return node;
 }
 
+function button(label, action, className = "button") {
+  const control = text("button", label, className);
+  control.type = "button";
+  control.addEventListener("click", action);
+  return control;
+}
+
+function icon(name) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", "#i-" + name);
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  return svg;
+}
+
+function glyph(name) {
+  const tile = text("span", "", "glyph");
+  tile.setAttribute("aria-hidden", "true");
+  tile.append(icon(name));
+  return tile;
+}
+
+function statusTag(label, tone = "neutral") {
+  const tag = text("span", "", "status-tag");
+  tag.dataset.tone = tone;
+  const dot = text("i", "", "status-dot");
+  dot.setAttribute("aria-hidden", "true");
+  tag.append(dot, label);
+  return tag;
+}
+
+function sessionStatus(status) {
+  const tones = { COMPLETED: "positive", FAILED: "error", INTERRUPTED: "warning" };
+  return statusTag(labels[status] || labels.UNKNOWN, tones[status]);
+}
+
 function stableAmount(value) {
   if (value === null || value === undefined) return "—";
   return number.format(/^\d+$/.test(value) ? BigInt(value) : Number(value));
 }
 
+function timeLabel(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : timestamp.format(date);
+}
+
+function size(value) {
+  return value === undefined ? "—" : new Intl.NumberFormat("es-PA", {
+    style: "unit", unit: "megabyte", maximumFractionDigits: 2,
+  }).format(value / 1_048_576);
+}
+
 function measure(record) {
   const value = record.measurement_value;
   const metric = record.event.measurement.metric;
-  return value === null ? "—" : `${stableAmount(value)} ${metrics[metric] || record.event.measurement.unit}`;
+  if (value === null) return "—";
+  if (metric === "duration") return stableAmount(value) + " ms";
+  if (metric === "cost") return stableAmount(value) + " USD";
+  return stableAmount(value) + " " + (metrics[metric] || record.event.measurement.unit).toLowerCase();
 }
 
-function notice(message = "", error = false) {
+function notice(message = "", error = false, retry = error) {
   const status = el("status");
   status.hidden = !message;
-  status.textContent = message;
+  el("status-message").textContent = message;
+  el("retry").hidden = !message || !retry;
   status.classList.toggle("error", error);
 }
 
-async function get(path, params, signal) {
-  if (!token) throw new Error("Abre el enlace que muestra adk ui en la terminal.");
-  const response = await fetch(`${path}?${params}`, {
-    headers: { Authorization: `Bearer ${token}` }, signal,
-  });
-  if (response.status === 401) throw new Error("Abre el enlace de la sesión actual de adk ui.");
-  if (response.status === 400) throw new Error("Revisa el tipo de evento o la fecha del filtro.");
-  if (!response.ok) throw new Error("No se pudo leer el almacén. Pulsa Actualizar para reintentar.");
-  return response.json();
+function readProblem(message, retry = true) {
+  return Object.assign(new Error(message), { retry });
 }
 
-function currentFilters() {
-  return { q: el("query").value.trim(), kind: el("kind").value, day: el("day").value };
-}
-
-function renderSessions() {
-  const list = el("session-list");
-  const focused = document.activeElement?.dataset.sessionKey;
-  el("all-sessions").classList.toggle("active", !selection);
-  el("all-sessions").setAttribute("aria-pressed", String(!selection));
-  list.replaceChildren();
-  for (const item of sessions) {
-    const selected = selection?.id === item.id && selection.adapter === item.adapter;
-    const button = text("button", "", `session${selected ? " active" : ""}`);
-    button.type = "button";
-    button.dataset.sessionKey = JSON.stringify([item.id, item.adapter]);
-    button.setAttribute("aria-pressed", String(selected));
-    button.append(text("span", item.id, "session-name"),
-      text("span", `${item.adapter} · ${number.format(item.events)} eventos`, "session-meta"));
-    button.addEventListener("click", () => selectSession(item));
-    list.append(button);
-    if (focused === button.dataset.sessionKey) button.focus();
-  }
-  if (!sessions.length) {
-    list.append(text("p", el("session-search").value ? "Sin sesiones coincidentes." : "Aún no hay sesiones.", "side-note"));
-  }
-  el("more-sessions").hidden = !sessionBefore;
-}
-
-async function loadSessions(append = false) {
-  clearTimeout(sessionTimer);
-  sessionRequest?.abort();
-  const request = new AbortController();
-  sessionRequest = request;
+async function response(endpoint, options, signal) {
+  if (!token) throw readProblem("Abre el enlace que muestra adk ui en la terminal.", false);
   const params = new URLSearchParams();
-  const query = el("session-search").value.trim();
-  if (query) params.set("q", query);
-  if (append && sessionBefore) params.set("before", sessionBefore);
-  el("more-sessions").disabled = true;
+  for (const [key, value] of Object.entries(options)) {
+    if (value !== "" && value !== undefined && value !== null) params.set(key, value);
+  }
+  let result;
   try {
-    const page = await get("/api/sessions", params, request.signal);
-    if (request.signal.aborted) return;
-    sessions = append ? [...sessions, ...page.sessions] : page.sessions;
-    sessionBefore = page.next_before;
-    renderSessions();
-  } catch (error) {
-    if (!request.signal.aborted) {
-      sessions = [];
-      sessionBefore = null;
-      el("more-sessions").hidden = true;
-      el("session-list").replaceChildren(text("p", "No se pudo cargar la lista de sesiones.", "side-note"));
-    }
-  } finally {
-    if (sessionRequest === request) el("more-sessions").disabled = false;
-  }
-}
-
-function selectSession(session) {
-  selection = session;
-  el("title").textContent = session?.id || "Actividad";
-  el("breadcrumb").textContent = session ? `Observer / ${session.adapter}` : "Observer";
-  closeDetail(false);
-  renderSessions();
-  loadEvents();
-}
-
-function renderChart(activity) {
-  const chart = el("chart");
-  const activeDay = el("day").value;
-  const focusedDay = document.activeElement?.dataset.date;
-  chart.replaceChildren();
-  el("chart-empty").hidden = activity.length > 0;
-  const max = Math.max(1, ...activity.map(({events: count}) => count));
-  for (const day of activity) {
-    const label = dayLabel.format(new Date(`${day.date}T00:00:00Z`));
-    const description = `${label}, ${day.events} ${day.events === 1 ? "evento" : "eventos"}`;
-    const button = text("button", "", "chart-day");
-    button.type = "button";
-    button.dataset.date = day.date;
-    button.dataset.level = String(Math.ceil(day.events * 10 / max));
-    button.title = description;
-    button.setAttribute("aria-label", description);
-    button.setAttribute("aria-pressed", String(activeDay === day.date));
-    const bar = text("span", "", "chart-bar");
-    bar.append(document.createElement("i"));
-    button.append(bar, text("span", label));
-    button.addEventListener("click", () => {
-      el("day").value = el("day").value === day.date ? "" : day.date;
-      loadEvents();
+    result = await fetch("/api/v1/" + endpoint + (params.size ? "?" + params : ""), {
+      headers: { Authorization: "Bearer " + token }, signal,
     });
-    chart.append(button);
-    if (focusedDay === day.date) button.focus();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw readProblem("Se perdió la conexión con Observer. Comprueba que adk ui siga abierto.");
+  }
+  if (result.status === 401) throw readProblem("Abre el enlace de la sesión actual de adk ui.", false);
+  if (result.status === 400) throw readProblem("Revisa el periodo o los filtros de la selección.", false);
+  if (!result.ok) throw readProblem("Observer no pudo completar la lectura.");
+  return result;
+}
+
+async function get(endpoint, options, signal) {
+  return (await response(endpoint, options, signal)).json();
+}
+
+function table(target, columns, rows, emptyMessage, { numeric = [], icon = "activity" } = {}) {
+  const container = el(target);
+  if (!rows.length) {
+    const empty = text("div", "", "empty-state");
+    empty.append(glyph(icon), text("p", emptyMessage));
+    container.replaceChildren(empty);
+    return;
+  }
+  const wrapper = document.createElement("div");
+  wrapper.className = "table-scroll";
+  const table = document.createElement("table");
+  const header = table.createTHead().insertRow();
+  for (const [index, column] of columns.entries()) {
+    const cell = text("th", column);
+    cell.scope = "col";
+    if (numeric.includes(index)) cell.className = "numeric";
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const cells of rows) {
+    const row = body.insertRow();
+    for (const [index, value] of cells.entries()) {
+      const cell = row.insertCell();
+      if (numeric.includes(index)) cell.className = "numeric";
+      cell.append(value);
+    }
+  }
+  wrapper.append(table);
+  container.replaceChildren(wrapper);
+}
+
+function sessionTable(target, rows) {
+  table(target, ["Identificador", "Adaptador", "Eventos", "Estado", "Última señal UTC"],
+    rows.map((item) => {
+      const open = button(item.id, () => openSession(item), "session-button session-id mono");
+      open.dataset.sessionId = item.id;
+      open.dataset.adapter = item.adapter;
+      return [open, item.adapter, number.format(item.events), sessionStatus(item.status),
+        text("span", timeLabel(item.last_signal), "mono nowrap")];
+    }), "Sin sesiones observadas para esta selección.", { numeric: [2], icon: "sessions" });
+}
+
+function renderSessions(page) {
+  sessionsNext = page.next_before;
+  sessionTable("session-list", page.sessions);
+  el("session-clear").hidden = !el("session-search").value.trim();
+  el("session-page-number").textContent = "Página " + (sessionCursors.length + 1);
+  el("session-pager").hidden = !sessionsNext && !sessionCursors.length;
+  el("previous-sessions").disabled = !sessionCursors.length;
+  el("more-sessions").disabled = !sessionsNext;
+}
+
+function renderSession(page) {
+  const session = page.session;
+  el("session-state").replaceChildren(...(session ? [sessionStatus(session.status)] : []));
+  const properties = session ? [
+    ["Identificador", session.id], ["Adaptador", session.adapter],
+    ["Estado", labels[session.status] || labels.UNKNOWN],
+    ["Primera señal UTC", timeLabel(session.first_signal)], ["Última señal UTC", timeLabel(session.last_signal)],
+    ["Eventos", number.format(session.events)], ["Eventos con error", number.format(page.totals.errors)],
+    ["Tokens de entrada", stableAmount(page.totals.input_tokens)],
+    ["Tokens de salida", stableAmount(page.totals.output_tokens)],
+  ] : [["Estado", "Esta sesión no está en el almacén del proyecto seleccionado."]];
+  el("session-info").replaceChildren(...properties.flatMap(([key, value]) => [
+    text("dt", key), text("dd", value, value === session?.id ? "mono" : ""),
+  ]));
+}
+
+function renderChart(points, id, open, unit) {
+  const chart = el(id);
+  const scale = el(id + "-scale");
+  const focusedDay = document.activeElement?.dataset.date;
+  const peak = points.reduce((highest, point) => {
+    const count = BigInt(point.value);
+    return count > highest ? count : highest;
+  }, 0n);
+  const rawStep = (peak + 3n) / 4n || 1n;
+  const scaleUnit = 10n ** BigInt(rawStep.toString().length - 1);
+  const step = [1n, 2n, 5n, 10n].map((factor) => factor * scaleUnit).find((tick) => tick >= rawStep);
+  const max = step * 4n;
+  chart.dataset.points = String(points.length);
+  chart.replaceChildren();
+  scale.replaceChildren();
+  el(id + "-empty").hidden = points.length > 0;
+  if (points.length) {
+    for (const tick of [max, step * 3n, step * 2n, step, 0n]) {
+      const label = text("span", stableAmount(tick));
+      scale.append(label);
+    }
+  }
+  for (const day of points) {
+    const label = dayLabel.format(new Date(day.date + "T00:00:00Z"));
+    const description = label + ", " + stableAmount(day.value) + " " + unit + (day.partial ? ", cobertura parcial" : "");
+    const control = button("", () => open(day.date), "chart-day");
+    control.dataset.date = day.date;
+    control.dataset.partial = String(Boolean(day.partial));
+    control.title = description;
+    control.setAttribute("aria-label", description);
+    const bar = text("span", "", "chart-bar");
+    const meter = document.createElement("meter");
+    meter.max = Number(max) || 1;
+    meter.value = Number(day.value);
+    meter.setAttribute("aria-hidden", "true");
+    bar.append(meter);
+    const tooltip = text("span", stableAmount(day.value) + (day.partial ? " · parcial" : ""), "chart-value");
+    tooltip.setAttribute("aria-hidden", "true");
+    control.append(bar, text("span", label), tooltip);
+    chart.append(control);
+    if (focusedDay === day.date) control.focus({ preventScroll: true });
   }
 }
 
-function updateKinds(available) {
-  const select = el("kind");
+function metricNote(usage) {
+  if (!usage) return "Sin mediciones";
+  if (usage.value === null) return "Sin total verificable";
+  return usage.partial ? "Cobertura parcial" : "Medido o reportado";
+}
+
+function renderOverview(page, latest) {
+  const totals = page.totals;
+  el("event-total").textContent = number.format(totals.events);
+  el("errors-total").textContent = number.format(totals.errors);
+  el("errors-link").dataset.hasErrors = String(totals.errors > 0);
+  for (const direction of ["input", "output"]) {
+    const usage = totals.usage[direction + "_tokens"];
+    el(direction + "-total").textContent = stableAmount(usage?.value);
+    el(direction + "-note").textContent = metricNote(usage);
+    el(direction + "-note").dataset.coverage = usage?.partial ? "partial" : "";
+  }
+  el("storage-total").textContent = size(context?.bytes_used);
+  el("storage-limit").textContent = context?.byte_limit ? "SQLite · límite " + size(context.byte_limit) : "SQLite local";
+  overviewActivity = { events: page.activity, usage: page.usage_activity };
+  renderOverviewChart();
+  sessionTable("recent-sessions", latest.sessions.slice(0, 6));
+  const sources = (context?.sources || []).slice(0, 5);
+  const list = el("overview-sources");
+  list.replaceChildren();
+  for (const item of sources) {
+    const entry = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = "#actividad";
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      jumpToActivity({ source: item.id });
+    });
+    const identity = document.createElement("span");
+    identity.append(text("strong", item.id), text("small", timeLabel(item.last_signal) + " UTC"));
+    const initial = text("span", item.id.slice(0, 1).toUpperCase(), "source-initial");
+    initial.setAttribute("aria-hidden", "true");
+    link.append(initial, identity, text("span", number.format(item.events), "numeric"));
+    entry.append(link);
+    list.append(entry);
+  }
+  if (!sources.length) list.append(text("li", "Sin adaptadores observados.", "plain-empty"));
+}
+
+function dailyUsagePoints(days, series) {
+  return days.filter((day) => day[series] !== null).map((day) => ({
+    date: day.date, value: day[series], partial: day.partial,
+  }));
+}
+
+function renderOverviewChart() {
+  if (!overviewActivity) return;
+  const events = overviewSeries === "events";
+  const points = events ? overviewActivity.events.map((day) => ({ date: day.date, value: day.events }))
+    : dailyUsagePoints(overviewActivity.usage, overviewSeries);
+  el("chart").dataset.series = overviewSeries;
+  el("chart-empty-message").textContent = events ? "Sin eventos para el periodo seleccionado."
+    : "Sin incrementos observables para esta serie.";
+  renderChart(points, "chart", (day) => jumpToActivity({ day, query: events ? "" : overviewSeries }),
+    events ? "eventos" : "tokens");
+}
+
+function renderUsage(page) {
+  usageActivity = page.usage_activity;
+  renderUsageChart();
+  renderSourceUsage(page.usage_by_source);
+  const visuals = { input_tokens: "in", output_tokens: "out", cached_tokens: "storage", reasoning_tokens: "usage" };
+  const summary = Object.keys(visuals).map((metric) => {
+    const measurement = page.totals.usage[metric];
+    const card = measurement
+      ? button("", () => jumpToActivity({ session: usageSelection, query: metric }), "metric")
+      : text("div", "", "metric");
+    if (metric === "input_tokens") card.classList.add("metric-primary");
+    const note = text("small", metricNote(measurement));
+    if (measurement?.partial) note.dataset.coverage = "partial";
+    card.append(text("span", metrics[metric]), text("strong", stableAmount(measurement?.value)), note, icon(visuals[metric]));
+    return card;
+  });
+  el("usage-metrics").replaceChildren(...summary);
+  const rows = Object.keys(metrics).filter((metric) => page.totals.usage[metric]).map((metric) => {
+    const usage = page.totals.usage[metric];
+    const open = button(metrics[metric], () => jumpToActivity({
+      session: usageSelection, query: metric,
+    }), "event-button");
+    const provenance = [
+      ["Medido", usage.measured], ["Reportado", usage.reported],
+      ["Estimado", usage.estimated], ["Inferido", usage.inferred],
+    ].filter(([, count]) => count).map(([label, count]) => label + " (" + number.format(count) + ")").join(" · ");
+    return [
+      open, text("span", stableAmount(usage.value), "mono nowrap"), provenance || "Desconocida",
+      statusTag(usage.partial ? "Parcial" : "Completa en las observaciones", usage.partial ? "warning" : "positive"),
+      number.format(usage.excluded),
+    ];
+  });
+  table("usage-table", ["Medición", "Total observado", "Procedencia", "Cobertura", "Muestras excluidas"],
+    rows, "No hay mediciones de consumo para esta selección.", { numeric: [1, 4], icon: "usage" });
+}
+
+function renderSourceUsage(sources) {
+  const entries = sources.map((source) => ({
+    ...source, value: source.input_tokens === null && source.output_tokens === null ? null
+      : BigInt(source.input_tokens || 0) + BigInt(source.output_tokens || 0),
+  })).sort((a, b) => a.value === b.value ? a.adapter.localeCompare(b.adapter)
+    : (a.value ?? -1n) > (b.value ?? -1n) ? -1 : 1);
+  const list = text("ul", "", "source-usage-list");
+  const maximum = entries[0]?.value;
+  for (const item of entries.slice(0, 12)) {
+    const row = document.createElement("li");
+    const top = text("div", "", "source-usage-label");
+    const link = button(item.adapter, () => jumpToActivity({ session: usageSelection, source: item.adapter }), "event-button");
+    top.append(link, text("strong", stableAmount(item.value), "numeric"));
+    row.append(top);
+    if (item.value !== null) {
+      const meter = document.createElement("meter");
+      meter.max = Number(maximum) || 1;
+      meter.value = Number(item.value);
+      meter.setAttribute("aria-label", "Tokens observados por " + item.adapter);
+      row.append(meter);
+    }
+    if (item.partial || item.input_tokens === null || item.output_tokens === null) {
+      row.append(text("small", "Cobertura parcial"));
+    }
+    list.append(row);
+  }
+  const panel = el("source-usage");
+  panel.replaceChildren(entries.length ? list : text("p", "Sin mediciones atribuidas a adaptadores.", "plain-empty"));
+  if (entries.length > 12) panel.append(text("p", "12 adaptadores con mayor consumo observado.", "plain-empty"));
+}
+
+function renderUsageChart() {
+  const series = el("usage-series").value;
+  const points = dailyUsagePoints(usageActivity, series);
+  el("usage-chart").dataset.series = series;
+  renderChart(points, "usage-chart", (day) => jumpToActivity({ session: usageSelection, day, query: series }), "tokens");
+}
+
+function renderAgents() {
+  const sources = context?.sources || [];
+  el("agent-count").textContent = number.format(sources.length) + (context?.sources_truncated ? "+" : "");
+  table("agents-table", ["Adaptador", "Observación", "Versiones", "Sesiones", "Eventos", "Última señal UTC", "Actividad"],
+    sources.map((item) => [
+      text("strong", item.id, "session-id"),
+      statusTag("Histórica"), number.format(item.observed_versions), number.format(item.sessions), number.format(item.events),
+      text("span", timeLabel(item.last_signal), "mono nowrap"),
+      button("Ver eventos", () => jumpToActivity({ source: item.id }), "event-button"),
+    ]), "Todavía no hay telemetría de adaptadores en este almacén.", { numeric: [2, 3, 4], icon: "agents" });
+  if (context?.sources_truncated) notice("Se muestran los 100 adaptadores incorporados más recientemente.");
+}
+
+function renderSettings() {
+  const properties = [
+    ["Versión", runtime?.version], ["Plataforma", [runtime?.platform, runtime?.architecture].filter(Boolean).join(" · ")],
+    ["Modo activo", "Observer"], ["Fuente de datos", runtime?.demo === true ? "Demostración aislada" : runtime ? "Almacén local" : null],
+  ];
+  const storage = [
+    ["Base de datos", "SQLite"], ["Espacio asignado", size(context?.bytes_used)], ["Límite del almacén", size(context?.byte_limit)],
+  ];
+  for (const [id, entries] of [["runtime-info", properties], ["storage-info", storage]]) {
+    el(id).replaceChildren(...entries.flatMap(([key, value]) => [text("dt", key), text("dd", value || "—")]));
+  }
+}
+
+function populateSelect(select, items) {
   const selected = select.value;
-  select.replaceChildren(new Option("Todos los tipos", ""));
-  const options = new Set(available);
-  if (selected) options.add(selected);
-  for (const type of options) select.add(new Option(kinds[type] || type, type));
+  const initial = select.options[0].textContent;
+  select.replaceChildren(new Option(initial, ""));
+  const options = new Map(items);
+  if (selected && !options.has(selected)) options.set(selected, selected);
+  for (const [value, label] of options) select.add(new Option(label, value));
   select.value = selected;
 }
 
-function renderRows(total) {
-  const body = el("events");
-  body.replaceChildren();
-  for (const record of events) {
-    const event = record.event;
-    const row = document.createElement("tr");
-    row.dataset.sequence = String(record.sequence);
-    const chosen = record.sequence === activeSequence;
-    row.classList.toggle("selected", chosen);
-    const name = document.createElement("td");
-    const label = text("button", kinds[event.event_type] || event.event_type, "event-button");
-    label.type = "button";
-    label.setAttribute("aria-pressed", String(chosen));
-    label.addEventListener("click", () => showDetails(record.sequence));
-    name.append(label, text("span", event.event_id, "event-meta"));
-
-    const source = text("td", event.session_id || "Sin sesión");
-    source.append(text("span", event.source.adapter, "event-meta"));
-    const time = new Date(event.timestamp);
-    row.append(name, source, text("td", measure(record), "measure"),
-      text("td", Number.isNaN(time.getTime()) ? event.timestamp : timestamp.format(time)));
-    body.append(row);
-  }
-  el("result-count").textContent = `${number.format(events.length)} de ${number.format(total)}`;
-  el("records").hidden = !events.length;
-  el("empty").hidden = events.length > 0;
-  const filtered = Boolean(selection || Object.values(currentFilters()).some(Boolean));
-  el("empty-title").textContent = filtered ? "Sin coincidencias" : "Tu registro está vacío";
-  el("empty-description").textContent = filtered
-    ? "Ajusta los filtros o elige otra sesión."
-    : "Para cargar un archivo JSONL, ejecuta adk observe --input archivo.jsonl y pulsa Actualizar.";
-}
-
-function showDetails(sequence, focus = true) {
-  const index = events.findIndex((row) => row.sequence === sequence);
-  if (index < 0) {
-    closeDetail(false);
-    return;
-  }
-  activeSequence = sequence;
-  const record = events[index];
-  const event = record.event;
-  el("detail-title").textContent = kinds[event.event_type] || event.event_type;
-  const properties = [
-    ["ID", event.event_id], ["Tipo", event.event_type], ["Hora UTC o con zona", event.timestamp],
-    ["Incorporación", event.received_at], ["Sesión", event.session_id], ["Proyecto", event.project_id],
-    ["Adaptador", `${event.source.adapter} ${event.source.adapter_version}`],
-    ["Medición", measure(record)], ["Procedencia", event.measurement.provenance],
-    ["Método", event.measurement.method], ["Cobertura", event.measurement.coverage],
-  ];
-  const fields = el("detail-fields");
-  fields.replaceChildren();
-  for (const [name, value] of properties) {
-    if (value !== undefined && value !== null) fields.append(text("dt", name), text("dd", value));
-  }
-  el("detail-prev").disabled = index === 0;
-  el("detail-next").disabled = index === events.length - 1;
-  el("details").hidden = false;
-  el("record-layout").classList.add("has-detail");
-  markActiveRow();
-  if (focus) el("details").focus({ preventScroll: true });
+function renderContext(data) {
+  context = data;
+  populateSelect(el("project"), data.projects.map((id) => [id, id]));
+  populateSelect(el("source"), data.sources.map((source) => [source.id, source.id]));
+  el("project-control").hidden = !data.projects.length || !telemetryViews.includes(currentView);
+  el("project").title = data.projects_truncated ? "Se muestran hasta 100 proyectos con telemetría" : "Proyecto";
 }
 
 function markActiveRow() {
   for (const row of el("events").rows) {
-    const active = Number(row.dataset.sequence) === activeSequence;
+    const active = row.dataset.sequence === String(currentEvent);
     row.classList.toggle("selected", active);
     row.querySelector(".event-button").setAttribute("aria-pressed", String(active));
   }
 }
 
 function closeDetail(restoreFocus = true) {
-  const previous = activeSequence;
-  activeSequence = null;
+  const previous = currentEvent;
+  currentEvent = undefined;
   el("details").hidden = true;
   el("record-layout").classList.remove("has-detail");
   markActiveRow();
-  if (restoreFocus && previous !== null) {
-    el("events").querySelector(`[data-sequence="${previous}"] .event-button`)?.focus({ preventScroll: true });
+  if (restoreFocus && previous !== undefined) {
+    el("events").querySelector('[data-sequence="' + previous + '"] .event-button')?.focus();
   }
+}
+
+function showDetails(sequence, focus = true) {
+  const index = records.findIndex((row) => row.sequence === sequence);
+  if (index < 0) return closeDetail(false);
+  currentEvent = sequence;
+  const record = records[index];
+  const event = record.event;
+  el("detail-title").textContent = kinds[event.event_type] || event.event_type;
+  el("detail-status").textContent = "";
+  const groups = [
+    ["Identidad", [
+      ["Event ID", event.event_id], ["Secuencia", sequence], ["Esquema", event.schema_version],
+      ["Tipo", event.event_type], ["Estado", event.attributes.status],
+    ]],
+    ["Origen", [
+      ["Hora de origen", event.timestamp], ["Hora de recepción", event.received_at],
+      ["Adaptador", event.source.adapter], ["Versión", event.source.adapter_version],
+      ["Proveedor", event.attributes.provider], ["Modelo", event.attributes.model],
+    ]],
+    ["Vínculos", [
+      ["Sesión", event.session_id], ["Proyecto", event.project_id], ["Agente", event.agent_id],
+      ["Tarea", event.task_id], ["Trace ID", event.trace_id], ["Span ID", event.span_id],
+      ["Span padre", event.parent_span_id],
+    ]],
+    ["Medición", [
+      ["Valor", measure(record)], ["Unidad", event.measurement.unit],
+      ["Procedencia", event.measurement.provenance], ["Método", event.measurement.method],
+      ["Cobertura", event.measurement.coverage], ["Semántica", event.measurement.semantics],
+      ["Serie", event.measurement.counter_id],
+    ]],
+  ];
+  const sections = document.createDocumentFragment();
+  for (const [title, properties] of groups) {
+    const rows = properties.filter(([, value]) => value !== undefined && value !== null);
+    if (!rows.length) continue;
+    const section = text("section", "", "detail-group");
+    const list = document.createElement("dl");
+    for (const [name, value] of rows) list.append(text("dt", name), text("dd", value));
+    section.append(text("h4", title), list);
+    sections.append(section);
+  }
+  el("detail-fields").replaceChildren(sections);
+  el("detail-prev").disabled = index === 0;
+  el("detail-next").disabled = index === records.length - 1;
+  el("detail-position").textContent = (index + 1) + " de " + records.length;
+  el("open-trace").hidden = !event.trace_id;
+  el("details").hidden = false;
+  el("record-layout").classList.add("has-detail");
+  markActiveRow();
+  if (focus) el("details").focus();
 }
 
 function stepDetail(offset) {
-  const index = events.findIndex((row) => row.sequence === activeSequence);
-  if (events[index + offset]) showDetails(events[index + offset].sequence, false);
+  const index = records.findIndex((row) => row.sequence === currentEvent);
+  if (records[index + offset]) showDetails(records[index + offset].sequence, false);
 }
 
-async function loadEvents(append = false) {
-  clearTimeout(eventTimer);
-  eventRequest?.abort();
-  const request = new AbortController();
-  eventRequest = request;
-  const current = currentFilters();
-  const filters = new URLSearchParams({include_sessions: "false"});
-  for (const [key, value] of Object.entries(current)) {
-    if (value) filters.set(key, value);
+function renderRows(page) {
+  const focused = document.activeElement?.closest("[data-sequence]")?.dataset.sequence;
+  records = page.events;
+  eventsNext = page.next_before;
+  const body = el("events");
+  body.replaceChildren();
+  for (const record of records) {
+    const event = record.event;
+    const row = body.insertRow();
+    row.dataset.sequence = String(record.sequence);
+    const name = row.insertCell();
+    const label = button(kinds[event.event_type] || event.event_type, () => showDetails(record.sequence), "event-button");
+    label.setAttribute("aria-pressed", "false");
+    const identity = text("span", "", "record-identity");
+    identity.append(label, text("span", "#" + record.sequence + " · " + event.event_id, "event-meta"));
+    const kind = event.event_type.includes(".session.") ? "sessions"
+      : event.event_type.includes(".usage.") ? "usage" : "activity";
+    const leading = glyph(event.attributes.status === "error" ? "alert" : kind);
+    if (event.attributes.status === "error") leading.dataset.tone = "error";
+    const content = text("div", "", "record-leading");
+    content.append(leading, identity);
+    name.append(content);
+    const source = row.insertCell();
+    source.append(event.session_id || "Sin sesión", text("span", event.source.adapter, "event-meta"));
+    const measurement = row.insertCell();
+    measurement.append(text("span", measure(record), "measure"));
+    if (record.measurement_value !== null) measurement.append(text("span", event.measurement.provenance, "event-meta"));
+    row.insertCell().append(text("span", timeLabel(event.timestamp), "mono nowrap"));
+    if (focused === row.dataset.sequence) label.focus({ preventScroll: true });
   }
-  if (selection) {
-    filters.set("adapter", selection.adapter);
-    filters.set("session", selection.id);
+  el("result-count").textContent = number.format(page.totals.events)
+    + (page.totals.events === 1 ? " evento" : " eventos") + " · Página " + (eventCursors.length + 1);
+  el("records").hidden = !records.length;
+  el("records").parentElement.hidden = !records.length;
+  el("empty").hidden = records.length > 0;
+  const filtered = Boolean(selection || activityFilters.some((id) => el(id).value));
+  el("empty-title").textContent = filtered ? "Sin coincidencias" : "Sin eventos en esta selección";
+  el("empty-description").textContent = filtered || period || project
+    ? "Ajusta el periodo o los filtros para ampliar la selección."
+    : "Importa un archivo con adk observe --input archivo.jsonl y pulsa Actualizar.";
+  el("empty-reset").hidden = !(filtered || period || project);
+  el("previous-events").disabled = !eventCursors.length;
+  el("load-more").disabled = !eventsNext;
+  if (currentEvent !== undefined) showDetails(currentEvent, false);
+}
+
+function dayFromPeriod() {
+  if (!period) return "";
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - Number(period) + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function timelineOptions(view) {
+  const scopes = { actividad: selection, consumo: usageSelection, session: sessionDetail };
+  const scopedSession = scopes[view];
+  const options = { include_sessions: false, project, from: view === "session" ? "" : dayFromPeriod() };
+  if (scopedSession) Object.assign(options, { adapter: scopedSession.adapter, session: scopedSession.id });
+  if (view === "task") Object.assign(options, { task: taskDetail?.id, project: "", from: "" });
+  if (view === "actividad") Object.assign(options, {
+    q: el("query").value.trim(), kind: el("kind").value, day: el("day").value, source: el("source").value,
+    trace: el("trace").value.trim(),
+    task: el("event-task").value.trim(),
+    errors_only: el("outcome").value === "error", before: eventCursors.at(-1),
+  });
+  return options;
+}
+
+function updateHeading() {
+  const [, title, subtitle] = pages[currentView];
+  const scopedSession = sessionDetail;
+  el("title").textContent = title;
+  el("subtitle").textContent = scopedSession ? "Sesión " + scopedSession.id + " · " + scopedSession.adapter : subtitle;
+  el("all-sessions").hidden = !selection;
+  el("session-actions").hidden = !scopedSession;
+  for (const [view, id] of [
+    ["session", "session-summary"], ["actividad", "session-timeline"], ["consumo", "session-consumption"],
+  ]) {
+    if (scopedSession && currentView === view) el(id).setAttribute("aria-current", "page");
+    else el(id).removeAttribute("aria-current");
   }
-  if (append && nextBefore) filters.set("before", nextBefore);
-  el("clear").disabled = !Object.values(current).some(Boolean);
-  el("refresh").disabled = true;
-  el("load-more").disabled = true;
-  el("register").setAttribute("aria-busy", "true");
-  if (!append) notice("Cargando eventos…");
+}
+
+function fieldValue(id, value = "") {
+  const control = el(id);
+  if (typeof value !== "string") value = "";
+  if (value && ["project", "task-phase", "source", "kind"].includes(id)
+      && ![...control.options].some((option) => option.value === value)) {
+    control.add(new Option(value, value));
+  }
+  control.value = value;
+}
+
+function restoreViewFields() {
+  let fields;
   try {
-    const page = await get("/api/dashboard", filters, request.signal);
-    if (request.signal.aborted) return;
-    events = append ? [...events, ...page.events] : page.events;
-    nextBefore = page.next_before;
-    el("demo-label").hidden = !page.demo;
-    el("event-total").textContent = number.format(page.totals.events);
-    for (const direction of ["input", "output"]) {
-      const total = page.totals[`${direction}_tokens`];
-      el(`${direction}-total`).textContent = stableAmount(total);
-      el(`${direction}-note`).textContent = total === null ? "Sin mediciones" : "Valores registrados";
+    fields = JSON.parse(sessionStorage.getItem("observer-view") || "{}");
+  } catch {
+    fields = {};
+  }
+  for (const id of savedViewFields) {
+    if (typeof fields?.[id] === "string") fieldValue(id, fields[id]);
+  }
+  project = el("project").value;
+  period = el("period").value;
+}
+
+function saveViewFields() {
+  const fields = Object.fromEntries(savedViewFields.map((id) => [id, el(id).value]));
+  sessionStorage.setItem("observer-view", JSON.stringify(fields));
+}
+
+function activityFieldValues() {
+  return Object.fromEntries(activityFilters.map((id) => [id, el(id).value.trim()]));
+}
+
+function activityNavigationKey() {
+  return location.hash + "|" + JSON.stringify(history.state?.observerActivity || null);
+}
+
+function saveActivity() {
+  if (currentView !== "actividad") return;
+  history.replaceState({
+    ...history.state, observerActivity: { fields: activityFieldValues(), cursors: eventCursors },
+  }, "");
+  navigationKey = activityNavigationKey();
+}
+
+function restoreActivity() {
+  const previous = history.state?.observerActivity;
+  for (const id of activityFilters) fieldValue(id, previous?.fields?.[id]);
+  eventCursors = Array.isArray(previous?.cursors)
+    ? previous.cursors.filter((item) => Number.isSafeInteger(item) && item > 0) : [];
+  updateActivityFilters();
+}
+
+function updateActivityFilters() {
+  const titles = {
+    query: "Búsqueda", kind: "Tipo", day: "Fecha", source: "Adaptador",
+    outcome: "Estado", trace: "Traza", "event-task": "Tarea",
+  };
+  const chips = el("active-event-filters");
+  chips.replaceChildren();
+  const fields = Object.entries(activityFieldValues()).filter(([, value]) => value);
+  el("trace-filter").hidden = !el("trace").value;
+  el("task-filter").hidden = !el("event-task").value;
+  el("clear").disabled = fields.length === 0;
+  chips.hidden = fields.length === 0;
+  for (const [id, value] of fields) {
+    const control = el(id);
+    const label = control.selectedOptions?.[0]?.textContent || value;
+    const chip = button("", () => {
+      fieldValue(id);
+      applyActivityFilters();
+      (chips.querySelector("button") || el("query")).focus();
+    }, "filter-chip");
+    const dismiss = text("span", "×");
+    dismiss.setAttribute("aria-hidden", "true");
+    chip.setAttribute("aria-label", "Quitar filtro " + titles[id] + ": " + label);
+    chip.append(text("span", titles[id] + " · " + label), dismiss);
+    chips.append(chip);
+  }
+}
+
+function focusReturnedItem() {
+  const target = returnTarget;
+  returnTarget = undefined;
+  if (!target || ![el("title"), document.body].includes(document.activeElement)) return;
+  const links = target.task ? el("task-list").querySelectorAll("[data-task-id]")
+    : el("session-list").querySelectorAll("[data-session-id]");
+  const item = [...links].find((link) => target.task ? link.dataset.taskId === target.task
+    : link.dataset.sessionId === target.session && link.dataset.adapter === target.adapter);
+  (item || el(target.task ? "task-search" : "session-search")).focus();
+}
+
+function route() {
+  const target = location.hash.slice(1);
+  const [view, adapter, id, tab, extra] = target.split("/");
+  if (view === "tareas" && adapter && !tab && !extra && (!id || Object.hasOwn(workTabs, id))) {
+    try {
+      const task = decodeURIComponent(adapter);
+      if (/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(task)) return { view: "task", task: { id: task, tab: id || "resumen" } };
+    } catch {
+      return { view: "tareas" };
     }
-    updateKinds(page.kinds);
-    renderChart(page.activity);
-    renderRows(page.totals.events);
-    if (activeSequence !== null) showDetails(activeSequence, false);
-    el("pager").hidden = !nextBefore;
-    notice();
-  } catch (error) {
-    if (!request.signal.aborted) {
-      if (!append) {
-        events = [];
-        nextBefore = null;
-        closeDetail(false);
-        el("events").replaceChildren();
-        el("records").hidden = true;
-        el("empty").hidden = true;
-        el("pager").hidden = true;
-        el("result-count").textContent = "";
-        for (const id of ["event-total", "input-total", "output-total"]) el(id).textContent = "—";
-        renderChart([]);
+  }
+  if (view === "sesiones" && adapter && id && !extra && (!tab || ["actividad", "consumo"].includes(tab))) {
+    try {
+      const identity = { adapter: decodeURIComponent(adapter), id: decodeURIComponent(id) };
+      if (Object.values(identity).every((value) => /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value))) {
+        return { view: tab || "session", identity };
       }
-      notice(error.message, true);
+    } catch {
+      return { view: "sesiones" };
+    }
+  }
+  return { view: Object.hasOwn(pages, target) && !["session", "task"].includes(target) ? target : "resumen" };
+}
+
+function navigate() {
+  const { view: next, identity, task } = route();
+  const key = activityNavigationKey();
+  if (key === navigationKey) return;
+  navigationKey = key;
+  const initial = !currentView;
+  returnTarget = next === "tareas" && taskDetail ? { task: taskDetail.id }
+    : next === "sesiones" && sessionDetail ? { session: sessionDetail.id, adapter: sessionDetail.adapter } : undefined;
+  sessionDetail = identity;
+  taskDetail = task;
+  if (next === "actividad") {
+    selection = identity;
+    restoreActivity();
+  }
+  if (next === "consumo") usageSelection = identity;
+  currentView = next;
+  for (const [view, [panel]] of Object.entries(pages)) {
+    el(panel).hidden = view !== next;
+    const link = el("navigation").querySelector('[href="#' + view + '"]');
+    if (!link) continue;
+    if (view === (identity ? "sesiones" : task ? "tareas" : next)) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  closeDetail(false);
+  updateHeading();
+  el("period-control").hidden = !["resumen", "actividad", "consumo", "desarrollo"].includes(currentView);
+  el("project-control").hidden = !context?.projects.length || !telemetryViews.includes(currentView);
+  document.title = pages[next][1] + " · Agentic Discipline";
+  setMobileMenu(false);
+  if (!initial) {
+    window.scrollTo(0, 0);
+    el("title").focus({ preventScroll: true });
+  }
+  refreshView();
+}
+
+function jumpToActivity({ session, query = "", kind = "", day = "", source = "", errors = false, trace = "", task = "" } = {}) {
+  const destination = session ? sessionPath(session, "actividad") : "actividad";
+  const fields = { query, kind, day, source, outcome: errors ? "error" : "", trace: trace || "", "event-task": task || "" };
+  const activity = { fields, cursors: [] };
+  if (location.hash === "#" + destination && JSON.stringify(history.state?.observerActivity) === JSON.stringify(activity)) {
+    refreshView();
+    return;
+  }
+  history.pushState({ observerActivity: activity }, "", "#" + destination);
+  navigate();
+}
+
+function openSession(session) {
+  location.hash = sessionPath(session);
+}
+
+function sessionPath(session, tab) {
+  return "sesiones/" + encodeURIComponent(session.adapter) + "/" + encodeURIComponent(session.id)
+    + (tab ? "/" + tab : "");
+}
+
+function connection(state, label) {
+  el("connection").dataset.state = state;
+  el("connection-label").textContent = label;
+}
+
+function freshness() {
+  el("newest").hidden = !paused && !eventCursors.length && !stale;
+  el("newest").textContent = stale ? "Hay eventos nuevos · Ir al inicio" : "Ir al evento más reciente";
+  if (failed) connection("offline", "Lectura interrumpida");
+  else if (stale) connection("stale", "Hay eventos nuevos");
+  else if (paused && currentView === "actividad") connection("stale", "Vista en pausa");
+  else if (runtime) connection("ready", "Almacén accesible");
+}
+
+async function refreshView({ quiet = false, loadRuntime = false } = {}) {
+  clearTimeout(filterTimer);
+  filterTimer = undefined;
+  request?.abort();
+  const controller = new AbortController();
+  request = controller;
+  const signal = controller.signal;
+  const view = currentView;
+  requestedRevision = revision;
+  const panel = el(pages[view][0]);
+  panel.setAttribute("aria-busy", "true");
+  el("refresh").disabled = true;
+  if (!quiet) notice(panel.dataset.loaded ? "Actualizando la vista…" : "Consultando el almacén…");
+  try {
+    if (loadRuntime || !runtime) {
+      const status = await get("status", {}, signal);
+      if (signal.aborted) return;
+      renderRuntime(status);
+      requestedRevision = revision;
+    }
+    const contextPromise = !context || context.project !== project || context.revision !== requestedRevision
+      ? get("context", { project }, signal) : Promise.resolve(null);
+    const taskTelemetry = view === "task" && ["ejecucion", "consumo"].includes(taskDetail?.tab);
+    const timeline = taskTelemetry || ["resumen", "actividad", "consumo", "session", "desarrollo"].includes(view)
+      ? get("dashboard", timelineOptions(view), signal) : Promise.resolve(null);
+    const sessions = ["resumen", "sesiones", "desarrollo"].includes(view)
+      ? get("sessions", {
+        project, q: view === "sesiones" ? el("session-search").value.trim() : "",
+        before: view === "sesiones" ? sessionCursors.at(-1) : undefined,
+        order: view === "sesiones" ? el("session-order").value : undefined,
+      }, signal) : Promise.resolve(null);
+    const portfolio = ["resumen", "planificacion", "tareas", "task", "calidad", "mejoras"].includes(view)
+      ? readProject() : Promise.resolve(null);
+    const [nextContext, page, latest, catalog] = await Promise.all([contextPromise, timeline, sessions, portfolio]);
+    if (signal.aborted) return;
+    if (nextContext) renderContext({ ...nextContext, project, revision: requestedRevision });
+
+    notice();
+    if (view === "resumen") {
+      renderOverview(page, latest);
+      renderProjectSummary(catalog);
+    }
+    if (view === "planificacion") renderPlanning(catalog);
+    if (view === "tareas") renderTaskBoard(catalog);
+    if (view === "task") renderWorkItem(catalog, taskDetail, page);
+    if (view === "desarrollo") renderDevelopment(page, latest);
+    if (view === "calidad") renderQuality(catalog);
+    if (view === "mejoras") renderImprovements(catalog);
+    if (view === "sesiones") renderSessions(latest);
+    if (view === "session") renderSession(page);
+    if (view === "actividad") {
+      populateSelect(el("kind"), page.kinds.map((kind) => [kind, kinds[kind] || kind]));
+      renderRows(page);
+    }
+    if (view === "consumo") renderUsage(page);
+    if (view === "agentes") renderAgents();
+    if (view === "ajustes") renderSettings();
+    focusReturnedItem();
+    if (lastFilterFocus && document.activeElement === document.body) el(lastFilterFocus).focus();
+    lastFilterFocus = undefined;
+    stale = requestedRevision !== revision;
+    failed = false;
+    el("freshness").textContent = "Actualizado " + new Intl.DateTimeFormat("es-PA", {
+      hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC", hourCycle: "h23",
+    }).format(new Date());
+  } catch (error) {
+    if (!signal.aborted) {
+      failed = true;
+      notice(error.message + (panel.dataset.loaded ? " Los datos visibles corresponden a la última lectura." : ""), true, error.retry !== false);
     }
   } finally {
-    if (eventRequest === request) {
+    if (request === controller || view !== currentView) panel.setAttribute("aria-busy", "false");
+    if (request === controller) {
+      if (!failed) panel.dataset.loaded = "true";
+      request = undefined;
       el("refresh").disabled = false;
-      el("load-more").disabled = false;
-      el("register").setAttribute("aria-busy", "false");
+      freshness();
     }
   }
 }
 
-el("all-sessions").addEventListener("click", () => selectSession(null));
-el("session-search").addEventListener("input", () => {
-  sessionRequest?.abort();
-  el("more-sessions").disabled = true;
-  clearTimeout(sessionTimer);
-  sessionTimer = setTimeout(loadSessions, 180);
+function renderRuntime(status) {
+  runtime = status;
+  revision = status.revision;
+  el("demo-label").hidden = !status.demo;
+  el("version").textContent = "v" + status.version;
+}
+
+function scheduleStatus() {
+  clearTimeout(statusTimer);
+  if (!document.hidden && token) statusTimer = setTimeout(pollStatus, failed ? 12_000 : 5_000);
+}
+
+async function pollStatus() {
+  if (document.hidden || !token || statusRequest) return;
+  if (request || filterTimer) return scheduleStatus();
+  const controller = new AbortController();
+  statusRequest = controller;
+  try {
+    renderRuntime(await get("status", {}, controller.signal));
+    if (requestedRevision !== revision || failed) {
+      if ((currentView === "actividad" && (paused || eventCursors.length || currentEvent !== undefined))
+        || (currentView === "sesiones" && sessionCursors.length)) {
+        if (requestedRevision !== revision) {
+          stale = true;
+          failed = false;
+          notice("Hay eventos nuevos en el almacén. Puedes conservar esta vista o actualizarla.");
+        }
+      } else {
+        await refreshView({ quiet: true });
+      }
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      failed = true;
+      notice(error.message, true, error.retry !== false);
+    }
+  } finally {
+    statusRequest = undefined;
+    freshness();
+    scheduleStatus();
+  }
+}
+
+const theme = window.matchMedia("(prefers-color-scheme: dark)");
+function applyTheme(value) {
+  const chosen = ["light", "dark", "system"].includes(value) ? value : "system";
+  const actual = chosen === "system" ? (theme.matches ? "dark" : "light") : chosen;
+  document.documentElement.dataset.theme = actual;
+  el("theme").value = chosen;
+  el("theme-toggle").setAttribute("aria-label", "Activar tema " + (actual === "dark" ? "claro" : "oscuro"));
+}
+
+function savePreference(name, value) {
+  localStorage.setItem("observer-" + name, value);
+}
+
+function setCollapsed(collapsed) {
+  document.querySelector(".workspace").dataset.collapsed = String(collapsed);
+  const control = el("collapse");
+  const label = collapsed ? "Expandir navegación" : "Contraer navegación";
+  control.setAttribute("aria-expanded", String(!collapsed));
+  control.setAttribute("aria-label", label);
+  control.title = label;
+}
+
+function setMobileMenu(open) {
+  document.querySelector(".workspace").dataset.menuOpen = String(open);
+  el("mobile-menu").setAttribute("aria-expanded", String(open));
+  const label = open ? "Cerrar menú" : "Menú";
+  el("mobile-menu").setAttribute("aria-label", label);
+}
+
+let commandOpener;
+let commandRequest;
+let commandError = false;
+const commandDialog = el("command-dialog");
+
+function commandText(value) {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+function renderCommands() {
+  const query = commandText(el("command-input").value.trim());
+  const target = el("command-results");
+  const active = target.contains(document.activeElement) ? document.activeElement.dataset.destination : undefined;
+  const routes = [...el("navigation").querySelectorAll("a")].map((link) => ({
+    label: link.getAttribute("aria-label"), destination: link.hash, type: "Página",
+  }));
+  const tasks = query ? (projectCatalog?.tasks || []).map((task) => ({
+    label: task.objective, keywords: task.id, destination: "#tareas/" + encodeURIComponent(task.id), type: task.id,
+  })) : [];
+  const matches = [...routes, ...tasks].filter((item) => !query
+    || commandText([item.label, item.keywords || ""].join(" ")).includes(query)).slice(0, 12);
+  target.replaceChildren();
+  for (const item of matches) {
+    const control = button("", () => {
+      const samePage = item.destination === location.hash;
+      commandDialog.close(samePage ? "cancel" : "navigate");
+      if (!samePage) location.hash = item.destination;
+    }, "command-result");
+    control.dataset.destination = item.destination;
+    control.append(
+      glyph(item.keywords ? "tasks" : "overview"), text("span", item.label, "command-label"),
+      text("span", item.type, "command-type"), icon("arrow"),
+    );
+    target.append(control);
+    if (active === item.destination) control.focus();
+  }
+  const message = commandError && query ? "Las tareas no están disponibles. Puedes buscar páginas."
+    : commandRequest && query ? "Cargando tareas…"
+    : matches.length ? matches.length + (matches.length === 1 ? " resultado" : " resultados")
+    : "Sin resultados. Prueba con otro nombre o ID.";
+  if (!matches.length || commandError && query) target.append(text("p", message, "plain-empty"));
+  el("command-status").textContent = message;
+  if (active && !target.contains(document.activeElement)) el("command-input").focus();
+}
+
+function openCommand() {
+  if (commandDialog.open) return;
+  commandOpener = document.activeElement;
+  el("command-input").value = "";
+  commandError = false;
+  commandDialog.showModal();
+  if (!projectCatalog && token) {
+    const pending = readProject();
+    commandRequest = pending;
+    pending.catch(() => {
+      if (commandRequest === pending) commandError = true;
+    }).finally(() => {
+      if (commandRequest !== pending) return;
+      commandRequest = undefined;
+      if (commandDialog.open) renderCommands();
+    });
+  }
+  renderCommands();
+  el("command-input").focus();
+}
+
+el("open-command").addEventListener("click", openCommand);
+el("close-command").addEventListener("click", () => commandDialog.close("cancel"));
+el("command-input").addEventListener("input", renderCommands);
+commandDialog.addEventListener("close", () => {
+  commandRequest = undefined;
+  if (commandDialog.returnValue !== "navigate" && commandOpener?.isConnected
+      && !commandOpener.closest("[hidden]")) commandOpener.focus({ preventScroll: true });
 });
+commandDialog.addEventListener("cancel", () => { commandDialog.returnValue = "cancel"; });
+commandDialog.addEventListener("click", (event) => {
+  if (event.target !== commandDialog) return;
+  const { left, right, top, bottom } = commandDialog.getBoundingClientRect();
+  if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+    commandDialog.close("cancel");
+  }
+});
+commandDialog.addEventListener("keydown", (event) => {
+  const results = [...el("command-results").querySelectorAll("button")];
+  if (!results.length) return;
+  const index = results.indexOf(document.activeElement);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const next = event.key === "ArrowDown" ? index + 1 : (index < 0 ? results.length - 1 : index - 1);
+    (results[next] || el("command-input")).focus();
+  } else if (event.key === "Enter" && event.target === el("command-input") && !event.isComposing) {
+    event.preventDefault();
+    results[0].click();
+  }
+});
+
+el("mobile-menu").addEventListener("click", () => {
+  const open = el("mobile-menu").getAttribute("aria-expanded") === "false";
+  setMobileMenu(open);
+  const menu = el("navigation");
+  if (open) (menu.querySelector('[aria-current="page"]') || menu.querySelector("a"))?.focus();
+});
+
+el("command-hint").textContent = /^Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
+restoreViewFields();
+for (const id of savedViewFields) {
+  el(id).addEventListener(el(id).tagName === "SELECT" ? "change" : "input", saveViewFields);
+}
+
+applyTheme(localStorage.getItem("observer-theme"));
+setCollapsed(localStorage.getItem("observer-navigation") === "collapsed");
+el("density").value = localStorage.getItem("observer-density") === "compact" ? "compact" : "comfortable";
+document.documentElement.dataset.density = el("density").value;
+el("theme").addEventListener("change", () => {
+  savePreference("theme", el("theme").value);
+  applyTheme(el("theme").value);
+});
+theme.addEventListener("change", () => applyTheme(el("theme").value));
+el("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  savePreference("theme", next);
+  applyTheme(next);
+});
+el("density").addEventListener("change", () => {
+  savePreference("density", el("density").value);
+  document.documentElement.dataset.density = el("density").value;
+});
+el("collapse").addEventListener("click", () => {
+  const collapse = el("collapse").getAttribute("aria-expanded") === "true";
+  setCollapsed(collapse);
+  savePreference("navigation", collapse ? "collapsed" : "expanded");
+});
+
+el("project").addEventListener("change", () => {
+  project = el("project").value;
+  el("source").value = "";
+  updateHeading();
+  sessionCursors = [];
+  eventCursors = [];
+  closeDetail(false);
+  if (currentView === "actividad") {
+    saveActivity();
+    updateActivityFilters();
+  }
+  refreshView();
+});
+el("period").addEventListener("change", () => {
+  period = el("period").value;
+  eventCursors = [];
+  closeDetail(false);
+  if (currentView === "actividad") saveActivity();
+  refreshView();
+});
+function refreshFromBeginning() {
+  if (currentView === "sesiones") sessionCursors = [];
+  refreshView({ loadRuntime: true });
+}
+el("refresh").addEventListener("click", refreshFromBeginning);
+el("retry").addEventListener("click", async () => {
+  const view = currentView;
+  await refreshView({ loadRuntime: true });
+  if (view === currentView && document.activeElement === document.body) {
+    (el("retry").hidden ? el("refresh") : el("retry")).focus({ preventScroll: true });
+  }
+});
+el("events-link").addEventListener("click", (event) => {
+  event.preventDefault();
+  jumpToActivity();
+});
+for (const link of document.querySelectorAll(".usage-link")) {
+  link.addEventListener("click", () => { el("usage-series").value = link.dataset.series; });
+}
+el("errors-link").addEventListener("click", (event) => {
+  event.preventDefault();
+  jumpToActivity({ errors: true });
+});
+el("usage-back").addEventListener("click", (event) => {
+  event.preventDefault();
+  jumpToActivity({ session: usageSelection });
+});
+el("usage-series").addEventListener("change", renderUsageChart);
+for (const control of el("overview-series").querySelectorAll("button")) {
+  control.addEventListener("click", () => {
+    overviewSeries = control.value;
+    for (const option of control.parentElement.querySelectorAll("button")) {
+      option.setAttribute("aria-pressed", String(option === control));
+    }
+    renderOverviewChart();
+  });
+}
+el("session-summary").addEventListener("click", () => {
+  if (sessionDetail) openSession(sessionDetail);
+});
+el("session-timeline").addEventListener("click", () => {
+  if (sessionDetail && currentView !== "actividad") jumpToActivity({ session: sessionDetail });
+});
+el("session-consumption").addEventListener("click", () => {
+  if (sessionDetail) location.hash = sessionPath(sessionDetail, "consumo");
+});
+el("all-sessions").addEventListener("click", () => {
+  const fields = activityFieldValues();
+  jumpToActivity({ ...fields, errors: fields.outcome === "error", task: fields["event-task"] });
+});
+
+function applyActivityFilters() {
+  eventCursors = [];
+  closeDetail(false);
+  saveActivity();
+  updateActivityFilters();
+  refreshView();
+}
+function debounce(action) {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(action, 180);
+}
 el("query").addEventListener("input", () => {
-  eventRequest?.abort();
-  el("load-more").disabled = true;
-  el("clear").disabled = !Object.values(currentFilters()).some(Boolean);
-  clearTimeout(eventTimer);
-  eventTimer = setTimeout(loadEvents, 180);
+  eventCursors = [];
+  saveActivity();
+  updateActivityFilters();
+  debounce(applyActivityFilters);
 });
-for (const id of ["kind", "day"]) el(id).addEventListener("change", () => loadEvents());
-el("filters").addEventListener("submit", (event) => { event.preventDefault(); loadEvents(); });
+for (const id of activityFilters.slice(1)) el(id).addEventListener("change", applyActivityFilters);
+el("filters").addEventListener("submit", (event) => {
+  event.preventDefault();
+  applyActivityFilters();
+});
 el("clear").addEventListener("click", () => {
-  for (const id of ["query", "kind", "day"]) el(id).value = "";
+  for (const id of activityFilters) fieldValue(id);
   el("query").focus();
-  loadEvents();
+  applyActivityFilters();
 });
-el("refresh").addEventListener("click", () => { loadSessions(); loadEvents(); });
-el("load-more").addEventListener("click", () => loadEvents(true));
-el("more-sessions").addEventListener("click", () => loadSessions(true));
+el("empty-reset").addEventListener("click", () => {
+  project = "";
+  period = "";
+  fieldValue("project");
+  fieldValue("period");
+  saveViewFields();
+  jumpToActivity();
+});
+el("session-clear").addEventListener("click", () => {
+  fieldValue("session-search");
+  el("session-search").focus();
+  sessionCursors = [];
+  saveViewFields();
+  refreshView();
+});
+el("session-search").addEventListener("input", () => debounce(() => {
+  sessionCursors = [];
+  refreshView();
+}));
+el("session-order").addEventListener("change", () => {
+  sessionCursors = [];
+  refreshView();
+});
+for (const [previous, next, cursors, value] of [
+  ["previous-events", "load-more", () => eventCursors, () => eventsNext],
+  ["previous-sessions", "more-sessions", () => sessionCursors, () => sessionsNext],
+]) {
+  el(previous).addEventListener("click", () => {
+    cursors().pop();
+    if (currentView === "actividad") saveActivity();
+    lastFilterFocus = next;
+    closeDetail(false);
+    refreshView();
+  });
+  el(next).addEventListener("click", () => {
+    if (!value()) return;
+    cursors().push(value());
+    if (currentView === "actividad") saveActivity();
+    lastFilterFocus = previous;
+    closeDetail(false);
+    refreshView();
+  });
+}
+el("pause-live").addEventListener("click", () => {
+  paused = !paused;
+  el("pause-live").setAttribute("aria-pressed", String(paused));
+  el("pause-live").textContent = paused ? "Reanudar" : "Pausar";
+  freshness();
+  if (!paused && stale && !eventCursors.length) refreshView({ loadRuntime: true });
+});
+el("newest").addEventListener("click", () => {
+  eventCursors = [];
+  saveActivity();
+  closeDetail(false);
+  refreshView({ loadRuntime: true });
+});
+
 el("close-detail").addEventListener("click", () => closeDetail());
 el("detail-prev").addEventListener("click", () => stepDetail(-1));
 el("detail-next").addEventListener("click", () => stepDetail(1));
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && activeSequence !== null && el("details").contains(document.activeElement)) {
-    closeDetail();
+el("open-trace").addEventListener("click", () => {
+  const trace = records.find((row) => row.sequence === currentEvent)?.event.trace_id;
+  if (trace) jumpToActivity({ trace });
+});
+el("copy-event").addEventListener("click", async () => {
+  const record = records.find((row) => row.sequence === currentEvent);
+  if (!record) return;
+  try {
+    await navigator.clipboard.writeText(record.event.event_id);
+    el("detail-status").textContent = "ID copiado.";
+  } catch {
+    el("detail-status").textContent = "No se pudo acceder al portapapeles.";
   }
 });
-loadSessions();
-loadEvents();
+el("export-event").addEventListener("click", async () => {
+  const sequence = currentEvent;
+  try {
+    const data = await response("events/" + sequence + "/export", {});
+    const url = URL.createObjectURL(await data.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "adk-event-" + sequence + ".jsonl";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (currentEvent === sequence) el("detail-status").textContent = "Archivo JSONL preparado.";
+  } catch (error) {
+    if (currentEvent === sequence) el("detail-status").textContent = error.message;
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.isComposing) return;
+  if (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey) && !event.altKey) {
+    event.preventDefault();
+    if (commandDialog.open) commandDialog.close("cancel");
+    else openCommand();
+    return;
+  }
+  if (commandDialog.open) return;
+  if (event.key === "Escape" && el("mobile-menu").getAttribute("aria-expanded") === "true") {
+    setMobileMenu(false);
+    el("mobile-menu").focus();
+    return;
+  }
+  if (event.key === "Escape" && currentEvent !== undefined && el("details").contains(document.activeElement)) closeDetail();
+  if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !event.target.closest?.("input, textarea, select, [contenteditable]")) {
+    const field = { actividad: "query", tareas: "task-search", sesiones: "session-search" }[currentView];
+    if (!field) return;
+    event.preventDefault();
+    el(field).focus();
+  }
+});
+window.addEventListener("hashchange", navigate);
+window.addEventListener("popstate", navigate);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(statusTimer);
+    statusRequest?.abort();
+  } else {
+    scheduleStatus();
+  }
+});
+wireProject();
+navigate();
+scheduleStatus();

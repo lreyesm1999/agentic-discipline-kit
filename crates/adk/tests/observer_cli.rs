@@ -64,6 +64,9 @@ fn setup_replay_and_export_preserve_numeric_value() {
         json!({"inserted": 2, "duplicates": 0})
     );
     json_output(command(&directory).arg("setup").output().unwrap());
+    let mut replay = observations.clone();
+    replay[0]["received_at"] = json!("2026-12-02T17:00:00Z");
+    write_events(&input, &replay);
     assert_eq!(
         json_output(observe(&directory, &input).output().unwrap()),
         json!({"inserted": 0, "duplicates": 2})
@@ -78,6 +81,74 @@ fn setup_replay_and_export_preserve_numeric_value() {
         .output()
         .unwrap();
     assert_eq!(json_output(exported), observations[0]);
+}
+
+#[test]
+fn codex_resume_commits_only_complete_lines_and_filters_private_source_data() {
+    use std::io::Write;
+
+    let root = TempDir::new().unwrap();
+    let input = root.path().join("rollout.jsonl");
+    let meta = json!({
+        "type": "session_meta", "timestamp": "2026-12-01T10:00:00Z",
+        "payload": {"id": "12345678-1234-4321-9876-0123456789ab", "cli_version": "0.151.0",
+                    "cwd": "/private-check/path", "instructions": "private-check-message"},
+    });
+    let usage = json!({
+        "type": "event_msg", "timestamp": "2026-12-01T10:00:01Z",
+        "payload": {"type": "token_count", "info": {
+            "total_token_usage": {"input_tokens": 100, "output_tokens": 25, "cached_input_tokens": 40},
+            "last_token_usage": {"input_tokens": 100, "output_tokens": 25},
+            "private": "private-check-usage"
+        }},
+    });
+    fs::write(&input, format!("{meta}\n{usage}")).unwrap();
+    let read = |path: &Path| {
+        command(root.path())
+            .args(["observe-codex", "--rollout"])
+            .arg(path)
+            .output()
+            .unwrap()
+    };
+    assert_eq!(json_output(read(&input))["inserted"], 1);
+    assert!(read(&input).stdout.is_empty());
+    let mut append = fs::OpenOptions::new().append(true).open(&input).unwrap();
+    writeln!(&mut append).unwrap();
+    writeln!(&mut append, "private-check-invalid").unwrap();
+    let run = json_output(read(&input));
+    assert_eq!(run["inserted"], 3);
+    assert_eq!(run["invalid"], 1);
+    let copied = root.path().join("another-rollout.jsonl");
+    fs::copy(&input, &copied).unwrap();
+    let replay = json_output(read(&copied));
+    assert_eq!(replay["inserted"], 0);
+    assert_eq!(replay["duplicates"], 4);
+
+    write_events(&input, std::slice::from_ref(&meta));
+    let truncated = json_output(read(&input));
+    assert_eq!(truncated["restarted"], true);
+    assert_eq!(truncated["duplicates"], 1);
+
+    let mut conflict = usage.clone();
+    conflict["payload"]["info"]["total_token_usage"]["input_tokens"] = json!(901);
+    write_events(&copied, &[meta, conflict]);
+    assert_eq!(json_output(read(&copied))["conflicts"], 1);
+
+    let export = command(root.path())
+        .args(["export", "--all"])
+        .output()
+        .unwrap();
+    assert!(export.status.success());
+    let exported = String::from_utf8(export.stdout).unwrap();
+    assert!(!exported.contains("private-check"));
+    assert!(!exported.contains("12345678-1234-4321-9876-0123456789ab"));
+    assert_eq!(exported.lines().count(), 4);
+    let input_usage: Value = serde_json::from_str(exported.lines().nth(1).unwrap()).unwrap();
+    assert_eq!(
+        input_usage["measurement"]["semantics"],
+        "CUMULATIVE_COUNTER"
+    );
+    assert_eq!(input_usage["measurement"]["value"], 100);
 }
 
 #[test]

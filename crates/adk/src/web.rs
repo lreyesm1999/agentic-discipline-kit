@@ -4,7 +4,7 @@ use std::net::{Ipv4Addr, SocketAddrV4};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::extract::{Query, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -14,7 +14,7 @@ use time::{Date, format_description::well_known::Iso8601};
 use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
 
-use crate::{Result, event, store};
+use crate::{Result, event, project, store};
 
 #[derive(Clone)]
 struct Dashboard {
@@ -33,8 +33,14 @@ struct Filters {
     session: Option<String>,
     before: Option<i64>,
     q: Option<String>,
+    trace: Option<String>,
+    task: Option<String>,
     kind: Option<String>,
     day: Option<String>,
+    from: Option<String>,
+    project: Option<String>,
+    source: Option<String>,
+    errors_only: Option<bool>,
     include_sessions: Option<bool>,
 }
 
@@ -43,6 +49,15 @@ struct Filters {
 struct SessionFilters {
     q: Option<String>,
     before: Option<i64>,
+    project: Option<String>,
+    #[serde(default)]
+    order: store::SessionOrder,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContextFilters {
+    project: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -79,8 +94,15 @@ pub fn serve(database: PathBuf, port: u16, demo: bool, no_open: bool) -> Result<
             .route("/", get(index))
             .route("/app.css", get(stylesheet))
             .route("/app.js", get(script))
+            .route("/project.js", get(project_script))
             .route("/api/dashboard", get(data))
             .route("/api/sessions", get(session_list))
+            .route("/api/v1/dashboard", get(data))
+            .route("/api/v1/sessions", get(session_list))
+            .route("/api/v1/status", get(status))
+            .route("/api/v1/context", get(context))
+            .route("/api/v1/project", get(project_data))
+            .route("/api/v1/events/{sequence}/export", get(export_event))
             .layer(middleware::from_fn_with_state(state.clone(), local_only))
             .with_state(state);
 
@@ -99,6 +121,7 @@ pub fn serve(database: PathBuf, port: u16, demo: bool, no_open: bool) -> Result<
 }
 
 async fn local_only(State(state): State<Dashboard>, request: Request, next: Next) -> Response {
+    let versioned_api = request.uri().path().starts_with("/api/v1/");
     let host_ok = request
         .headers()
         .get(header::HOST)
@@ -112,6 +135,25 @@ async fn local_only(State(state): State<Dashboard>, request: Request, next: Next
     } else {
         StatusCode::FORBIDDEN.into_response()
     };
+    let status = response.status();
+    if versioned_api && (status.is_client_error() || status.is_server_error()) {
+        let mut structured = (
+            status,
+            Json(serde_json::json!({
+                "error": {
+                    "status": status.as_u16(),
+                    "message": status.canonical_reason().unwrap_or("Request failed"),
+                }
+            })),
+        )
+            .into_response();
+        if let Some(allow) = response.headers().get(header::ALLOW) {
+            structured
+                .headers_mut()
+                .insert(header::ALLOW, allow.clone());
+        }
+        response = structured;
+    }
     let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
@@ -155,6 +197,20 @@ async fn script() -> impl IntoResponse {
     )
 }
 
+async fn project_script() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../dashboard/project.js"),
+    )
+}
+
+async fn project_data(
+    State(state): State<Dashboard>,
+    headers: header::HeaderMap,
+) -> std::result::Result<Json<project::Overview>, StatusCode> {
+    read(state, &headers, |_| project::overview().ok()).await
+}
+
 async fn data(
     State(state): State<Dashboard>,
     Query(filters): Query<Filters>,
@@ -167,14 +223,16 @@ async fn data(
     };
     if !valid_scope
         || !valid_query(filters.q.as_deref(), filters.before)
+        || !filters.project.as_deref().is_none_or(event::valid_id)
+        || !filters.source.as_deref().is_none_or(event::valid_id)
+        || !filters.trace.as_deref().is_none_or(event::valid_id)
+        || !filters.task.as_deref().is_none_or(event::valid_id)
         || filters
             .kind
             .as_deref()
             .is_some_and(|kind| !event::valid_event_type(kind))
-        || filters
-            .day
-            .as_deref()
-            .is_some_and(|day| day.len() != 10 || Date::parse(day, &Iso8601::DATE).is_err())
+        || !valid_day(filters.day.as_deref())
+        || !valid_day(filters.from.as_deref())
     {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -185,10 +243,16 @@ async fn data(
             store::TimelineFilter {
                 adapter: filters.adapter.as_deref(),
                 session: filters.session.as_deref(),
+                project: filters.project.as_deref(),
+                source: filters.source.as_deref(),
+                errors_only: filters.errors_only.unwrap_or(false),
                 before: filters.before,
                 search: filters.q.as_deref(),
+                trace: filters.trace.as_deref(),
+                task: filters.task.as_deref(),
                 kind: filters.kind.as_deref(),
                 day: filters.day.as_deref(),
+                from: filters.from.as_deref(),
                 include_sessions: filters.include_sessions.unwrap_or(true),
             },
         )
@@ -203,13 +267,73 @@ async fn session_list(
     Query(filters): Query<SessionFilters>,
     headers: header::HeaderMap,
 ) -> std::result::Result<Json<store::SessionPage>, StatusCode> {
-    if !valid_query(filters.q.as_deref(), filters.before) {
+    if !valid_query(filters.q.as_deref(), filters.before)
+        || !filters.project.as_deref().is_none_or(event::valid_id)
+    {
         return Err(StatusCode::BAD_REQUEST);
     }
     read(state, &headers, move |database| {
-        store::sessions(&database, filters.q.as_deref(), filters.before).ok()
+        store::sessions(
+            &database,
+            filters.q.as_deref(),
+            filters.before,
+            filters.project.as_deref(),
+            filters.order,
+        )
+        .ok()
     })
     .await
+}
+
+async fn status(
+    State(state): State<Dashboard>,
+    headers: header::HeaderMap,
+) -> std::result::Result<Json<serde_json::Value>, StatusCode> {
+    let demo = state.demo;
+    read(state, &headers, move |database| {
+        Some(serde_json::json!({
+            "revision": store::revision(&database).ok()?.to_string(),
+            "demo": demo,
+            "mode": "observer",
+            "version": env!("CARGO_PKG_VERSION"),
+            "platform": std::env::consts::OS,
+            "architecture": std::env::consts::ARCH,
+        }))
+    })
+    .await
+}
+
+async fn context(
+    State(state): State<Dashboard>,
+    Query(filters): Query<ContextFilters>,
+    headers: header::HeaderMap,
+) -> std::result::Result<Json<store::Context>, StatusCode> {
+    if !filters.project.as_deref().is_none_or(event::valid_id) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    read(state, &headers, move |database| {
+        store::context(&database, filters.project.as_deref()).ok()
+    })
+    .await
+}
+
+async fn export_event(
+    State(state): State<Dashboard>,
+    Path(sequence): Path<i64>,
+    headers: header::HeaderMap,
+) -> std::result::Result<impl IntoResponse, StatusCode> {
+    let Json(payload) = read(state, &headers, move |database| {
+        store::event_json(&database, sequence).ok()
+    })
+    .await?;
+    Ok((
+        [(header::CONTENT_TYPE, "application/x-ndjson; charset=utf-8")],
+        payload.ok_or(StatusCode::NOT_FOUND)?,
+    ))
+}
+
+fn valid_day(value: Option<&str>) -> bool {
+    value.is_none_or(|day| day.len() == 10 && Date::parse(day, &Iso8601::DATE).is_ok())
 }
 
 fn valid_query(query: Option<&str>, before: Option<i64>) -> bool {

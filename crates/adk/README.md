@@ -6,7 +6,15 @@ Experimental local dashboard and CLI with an embedded web interface and a versio
 adk ui --demo
 ```
 
-The demo opens your browser on a loopback address and displays three clearly labeled synthetic sessions. Search the stored history by event or session, filter by type and UTC date, or select a day in the activity chart. The event inspector keeps the filtered timeline visible while you inspect adjacent events and their provenance. Totals show the recorded measurements for the current selection. Ctrl+C stops the dashboard. Use `--no-open` to copy the printed address manually. The address grants access for that dashboard process, so keep it on your device.
+The demo opens your browser on a loopback address and displays three clearly labeled synthetic sessions in an isolated store. The console includes Resumen, Sesiones, Actividad, Consumo, Agentes and Ajustes. The overview chart switches between events, input tokens and output tokens, and each bar opens the associated day. Search sessions by ID or adapter and sort all matching sessions by most recent import, event count or identifier. A session detail has tabs for its summary, timeline and usage. Filter the event register by type, UTC date, project, adapter and recorded errors. The inspector shows the origin and receipt timestamps, measurement semantics and coverage, and can copy the ID, open events with the same Trace ID or export the original normalized event to JSONL.
+
+The interface stores theme, sidebar and density preferences locally. Activity checks the store revision every five seconds in a visible tab, with a slower retry after communication failures. Pausing preserves the view while import continues. The link printed by `adk ui --no-open` grants read access for that dashboard process, so keep it on your device. Ctrl+C stops the dashboard process.
+
+Use **Ctrl+K** or **⌘K** to open a page or find a task by ID or title. Use **/** to focus the search field in Tasks, Sessions or Activity. The current tab retains task and session filters across reloads. Activity restores filters and pagination when you go back in the browser. Those filters are kept in local history state. Active filter chips can be removed individually, and unsuccessful reads offer a retry when the connection can be recovered. The navigation menu collapses on mobile after choosing a page.
+
+The engineering workspace also includes Planificación, Tareas, Desarrollo, Calidad and Mejoras. Planning shows phases, dependencies, and a Gantt view of dependency steps. Tareas supports list and Kanban views with phase and text filters. A task shows criteria, declared evidence, phase checkpoints, and activity and consumption linked by an exact `task_id`. Consumo includes the input and output breakdown by adapter. Development shows observed activity from the current store; a historical signal alone cannot establish that an agent is running.
+
+The roadmap, declared evidence, and checkpoint history come from the repository documents included at build time. They remain available in the demo, where only the Observer telemetry comes from a synthetic fixture. The project views are read-only. Calendar dates, sprint assignment, managed task updates, process liveness and authenticated integration settings require authoritative data or controls beyond the included snapshot.
 
 ## Install a release package
 
@@ -31,7 +39,7 @@ The packaging helper takes the matching executable for the target and writes an 
 
 ## View your own events
 
-The dashboard reads Observer data. Capture from live Codex and Claude Code sessions remains a later milestone. Choose a new data directory or reuse an existing Observer store.
+Choose a new data directory or reuse an existing Observer store.
 
 ```sh
 adk --data-dir ./observer-data setup
@@ -39,9 +47,23 @@ adk --data-dir ./observer-data observe --input crates/adk/examples/events.jsonl
 adk --data-dir ./observer-data ui
 adk --data-dir ./observer-data status
 adk --data-dir ./observer-data export --limit 100
+adk --data-dir ./observer-data export --all > retained-events.jsonl
 ```
 
-Replaying the example reports zero inserts and two duplicates. Export emits events in ingestion order. The example is synthetic. An adapter must resolve cumulative provider counters and stable source IDs before reporting event-level usage.
+Replaying the synthetic example reports zero inserts and two duplicates. Export emits events in ingestion order. The single-event export and the streamed CLI export preserve exact integer measurements. Use a closed-store backup before importing cumulative events if you need to return to the previous binary.
+
+## Read one Codex rollout
+
+```sh
+adk --data-dir ./observer-data observe-codex --rollout /path/to/rollout.jsonl
+adk --data-dir ./observer-data observe-codex --rollout /path/to/rollout.jsonl --follow
+```
+
+This experimental opt-in reader accepts the rollout metadata from Codex CLI 0.151.0. It reads the named file only and follows complete appended lines when requested. It keeps a SQLite cursor and commits it in the same transaction as normalized events. After a truncation or replacement, header and preceding-byte hashes detect common discontinuities and trigger an idempotent replay. Batch summaries report inserted, duplicate, conflicting, invalid and skipped observations. Ctrl+C stops following. The reader records a pseudonymous session observation and the input, output, cached input and reasoning totals when present. Paths, contents of prompts and replies, credentials and configuration are excluded from normalized observations. Session state remains unknown unless a supported lifecycle event provides a terminal state.
+
+Imported v1 token measurements without explicit semantics retain their historical delta behavior. Cumulative samples contribute the increase since their previous comparable observation even if the first sample is outside the current filter. The first snapshot provides a baseline. A decrease is counted as partial evidence, and the observer waits for the series to recover to its previous high-water mark. A confirmed reset requires a distinct counter ID. Estimates, inferred amounts and gauges are excluded from measured or reported totals. Cache and reasoning remain separate because they can overlap input and output.
+
+Claude Code, broader Codex versions, resource attribution and paid-cost analytics still require validation or implementation.
 
 Run the CLI demonstration and local startup benchmark with a release executable. The benchmark uses Python as a development tool.
 
@@ -49,8 +71,12 @@ Run the CLI demonstration and local startup benchmark with a release executable.
 python crates/adk/examples/benchmark.py crates/adk/target/release/adk
 ```
 
-Import is atomic, up to 10,000 events and 16 KiB per line. Reusing an event ID with different canonical content rejects the batch. The 64 MiB SQLite size limit leaves room for temporary SQLite transaction files outside that limit. Export returns at most 1,000 rows per request, without a pagination cursor in this checkpoint. Counters accept nonnegative integers, and numeric measurements require metric, unit, method, coverage and provenance. Optional null fields are omitted on export.
+Manual import is atomic, up to 10,000 events and 16 KiB per line. Reusing an event ID with a different receipt timestamp keeps the first receipt. Reusing an ID with a different observation rejects a manual batch. The 64 MiB SQLite size limit leaves room for temporary SQLite transaction files outside that limit. Counters accept nonnegative integers, and numeric measurements require metric, unit, method, coverage and provenance. Optional null fields are omitted on export.
 
 Only use sanitized event identifiers and the supported attributes. The importer rejects unrecognized payload fields, but allowed identifier strings can still contain sensitive data. Default stores are under `%LOCALAPPDATA%\AgenticDiscipline\Observer` on Windows, `$XDG_DATA_HOME/adk` or `~/.local/share/adk` on Linux, and `~/Library/Application Support/AgenticDiscipline/Observer` on macOS. Keep the selected directory accessible only to local users who should see the events.
 
 Rollback consists of stopping use of this executable and retaining its data directory for export. The CLI never rewrites legacy configuration or data. [Draft event schema](../../docs/execution/EVENT_V1_DRAFT.schema.json) · [Migration plan](../../docs/migration/MIGRATION_PLAN.md)
+
+## Validate the frontend
+
+Run `cargo test --locked --manifest-path crates/adk/Cargo.toml` for the embedded API and storage tests. With Node.js and the Playwright package installed in a development environment, set `ADK_BROWSER_BINARY` to the absolute executable path and run `node crates/adk/tests/browser.cjs`. Set `ADK_BROWSER_SCREENSHOTS` to write screenshots, including the overview with and without observations at 1280 and 1440 pixels in light and dark themes. Set `ADK_CHROMIUM` to use an existing compatible Chromium installation. If Playwright is installed outside the repository, set `ADK_PLAYWRIGHT_MODULE` to the absolute path of its package directory.

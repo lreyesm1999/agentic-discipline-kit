@@ -95,6 +95,19 @@ fn embedded_demo_is_isolated_and_api_requires_local_authenticated_requests() {
     assert!(dashboard.host.starts_with("127.0.0.1:"));
     assert_eq!(dashboard.token.len(), 64);
     assert!(!data.exists());
+    let (unauthenticated, _) = dashboard.request("GET", "/api/v1/project", &dashboard.host, "");
+    assert!(unauthenticated.starts_with("HTTP/1.1 401"));
+    let project = dashboard.get_data("/api/v1/project");
+    assert!(
+        project["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|task| task["id"] == "ADK3-110")
+    );
+    assert!(project["runs"][0]["observed"].is_string());
+    assert!(project["runs"][0].get("artifact").is_none());
+    assert!(project["runs"][0].get("command").is_none());
 
     let (head, html) = dashboard.request("GET", "/", &dashboard.host, "");
     assert!(head.starts_with("HTTP/1.1 200"));
@@ -133,6 +146,8 @@ fn embedded_demo_is_isolated_and_api_requires_local_authenticated_requests() {
     assert_eq!(overview["totals"]["events"], 18);
     assert_eq!(overview["totals"]["input_tokens"], "4285");
     assert_eq!(overview["totals"]["output_tokens"], "1327");
+    assert_eq!(overview["usage_by_source"][0]["adapter"], "demo");
+    assert_eq!(overview["usage_by_source"][0]["input_tokens"], "4285");
 
     let selected = dashboard.get_data("/api/dashboard?adapter=demo&session=observer-dashboard");
     assert_eq!(selected["totals"]["events"], 6);
@@ -204,6 +219,11 @@ fn filters_and_session_search_reach_events_beyond_the_newest_pages() {
         .unwrap();
     let mut sample: Value = serde_json::from_str(source).unwrap();
     let mut content = String::new();
+    for index in 0..3 {
+        sample["event_id"] = Value::from(format!("extra-{index}"));
+        sample["session_id"] = Value::from("session-037");
+        content.push_str(&format!("{sample}\n"));
+    }
     for index in 0..105 {
         sample["event_id"] = Value::from(format!("row-{index}"));
         sample["session_id"] = Value::from(format!("session-{index:03}"));
@@ -243,6 +263,46 @@ fn filters_and_session_search_reach_events_beyond_the_newest_pages() {
     assert_eq!(next["sessions"][0]["id"], "session-080");
     let matching = dashboard.get_data("/api/sessions?q=SESSION-000");
     assert_eq!(matching["sessions"][0]["id"], "session-000");
+
+    let most = dashboard.get_data("/api/v1/sessions?order=events");
+    assert_eq!(most["sessions"][0]["id"], "session-037");
+    assert_eq!(most["sessions"][0]["events"], 4);
+    let alphabetical = dashboard.get_data("/api/v1/sessions?order=name");
+    assert_eq!(alphabetical["sessions"][0]["id"], "session-000");
+    assert_eq!(most["sessions"][23]["id"], "session-082");
+    assert_eq!(alphabetical["sessions"][23]["id"], "session-023");
+
+    // Live ingestion: the sessions that anchor both cursors receive new events before
+    // the next page is requested. The cursor must still continue where the page ended.
+    let live = temp.path().join("live.jsonl");
+    let mut appended = String::new();
+    for session in ["session-082", "session-023"] {
+        sample["event_id"] = Value::from(format!("live-{session}"));
+        sample["session_id"] = Value::from(session);
+        appended.push_str(&format!("{sample}\n"));
+    }
+    fs::write(&live, appended).unwrap();
+    success(
+        Command::new(bin)
+            .arg("--data-dir")
+            .arg(temp.path())
+            .args(["observe", "--input"])
+            .arg(&live)
+            .output()
+            .unwrap(),
+    );
+
+    let more = dashboard.get_data(&format!(
+        "/api/v1/sessions?order=events&before={}",
+        most["next_before"].as_i64().unwrap()
+    ));
+    assert_eq!(more["sessions"][0]["id"], "session-081");
+    assert_eq!(more["sessions"].as_array().unwrap().len(), 24);
+    let next_alphabetical = dashboard.get_data(&format!(
+        "/api/v1/sessions?order=name&before={}",
+        alphabetical["next_before"].as_i64().unwrap()
+    ));
+    assert_eq!(next_alphabetical["sessions"][0]["id"], "session-024");
 
     let result =
         dashboard.get_data("/api/dashboard?q=ROW-0&kind=agent.usage.reported&day=2026-12-04");
@@ -296,6 +356,97 @@ fn dashboard_reads_committed_events_while_a_writer_has_an_open_transaction() {
     assert_eq!(after["totals"]["events"], 1);
     assert_eq!(after["sessions"][0]["events"], 1);
     assert_eq!(after["events"][0]["event"], event);
+}
+
+#[test]
+fn cumulative_totals_use_source_order_and_previous_baselines_across_filters() {
+    let root = TempDir::new().unwrap();
+    let dashboard = Dashboard::start(root.path(), false);
+    let input = root.path().join("events.jsonl");
+    let example = include_str!("../dashboard/demo.jsonl")
+        .lines()
+        .nth(1)
+        .unwrap();
+    let baseline = 9_007_199_254_740_993_u64;
+    let events: String = [
+        (
+            "day2-end",
+            "2026-12-02T10:00:00Z",
+            baseline + 800,
+            "REPORTED",
+        ),
+        (
+            "day1-baseline",
+            "2026-12-01T10:00:00Z",
+            baseline,
+            "REPORTED",
+        ),
+        (
+            "day2-drop",
+            "2026-12-02T09:00:00Z",
+            baseline - 1,
+            "REPORTED",
+        ),
+        (
+            "day2-middle",
+            "2026-12-02T04:00:00-05:30",
+            baseline + 250,
+            "REPORTED",
+        ),
+        (
+            "day2-approx",
+            "2026-12-02T09:50:00Z",
+            baseline + 7_000,
+            "ESTIMATED",
+        ),
+    ]
+    .into_iter()
+    .map(|(id, timestamp, value, provenance)| {
+        let mut event: Value = serde_json::from_str(example).unwrap();
+        event["event_id"] = id.into();
+        event["timestamp"] = timestamp.into();
+        event["project_id"] = "observer".into();
+        event["measurement"]["semantics"] = "CUMULATIVE_COUNTER".into();
+        event["measurement"]["counter_id"] = "thread-1".into();
+        event["measurement"]["value"] = value.into();
+        event["measurement"]["provenance"] = provenance.into();
+        format!("{event}\n")
+    })
+    .collect();
+    fs::write(&input, events).unwrap();
+    success(
+        Command::new(env!("CARGO_BIN_EXE_adk"))
+            .arg("--data-dir")
+            .arg(root.path())
+            .args(["observe", "--input"])
+            .arg(input)
+            .output()
+            .unwrap(),
+    );
+    let page = dashboard.get_data("/api/v1/dashboard?project=observer&day=2026-12-02");
+    assert_eq!(page["totals"]["input_tokens"], "800");
+    assert_eq!(page["totals"]["usage"]["input_tokens"]["excluded"], 2);
+    assert_eq!(page["totals"]["usage"]["input_tokens"]["partial"], true);
+    let end = dashboard.get_data("/api/v1/dashboard?q=day2-end");
+    assert_eq!(end["totals"]["input_tokens"], "550");
+    let baseline_only = dashboard.get_data("/api/v1/dashboard?q=day1-baseline");
+    assert_eq!(baseline_only["totals"]["input_tokens"], Value::Null);
+    assert_eq!(dashboard.get_data("/api/v1/status")["revision"], "5");
+    let context = dashboard.get_data("/api/v1/context");
+    assert_eq!(context["projects"][0], "observer");
+    assert_eq!(context["sources"][0]["events"], 5);
+    let (head, body) = dashboard.request(
+        "GET",
+        "/api/v1/events/1/export",
+        &dashboard.host,
+        &dashboard.authorization(),
+    );
+    assert!(head.contains("application/x-ndjson"));
+    let exported: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        exported["measurement"]["value"].as_u64(),
+        Some(baseline + 800)
+    );
 }
 
 #[test]

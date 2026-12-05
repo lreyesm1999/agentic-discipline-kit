@@ -6,9 +6,10 @@
 | Auditoría de fuente y revisión de licencias | IMPLEMENTED | Cuatro repositorios inspeccionados. Inteligencia propietaria. Pendientes de procedencia, historial y madurez. |
 | Caracterización v2 | TESTED | Casos ejecutados según [validación](VALIDATION_REPORT.md). No equivale al oráculo completo. |
 | Arquitectura, schema candidato y grafo de tareas | PLANNED | Decisiones propuestas, con criterios de reconsideración. |
-| Observer Rust | EXPERIMENTAL | CLI local de importación explícita, SQLite y exportación. Seis tests de integración y una demostración sintética en Linux x64 bajo WSL2. [Uso](../../crates/adk/README.md) |
-| Dashboard e instaladores por usuario | EXPERIMENTAL | `adk ui` abre la vista local embebida. Paquetes x64 probados en Windows nativo y Ubuntu bajo WSL2. macOS sigue por validar. |
-| Adaptadores y sobrecarga de Observer | PLANNED | Captura real de Codex y Claude Code, retención bajo carga y medición de CPU, memoria y latencia. |
+| Observer Rust | EXPERIMENTAL | SQLite, replay idempotente y sumas por intervalo para contadores acumulativos. Exportación completa por streaming con `--all`. [Uso](../../crates/adk/README.md) |
+| Consola Observer | EXPERIMENTAL | Resumen, Sesiones, Actividad, Consumo, Agentes y Ajustes consumen la API local. El detalle de sesión enlaza su línea de tiempo y consumo diario. Pendientes los intervalos de herramientas, los recursos, las traducciones y la verificación con lectores de pantalla. |
+| Adaptador Codex | EXPERIMENTAL | Lectura explícita de un rollout 0.151.0 y cursor transaccional. Falta la comparación de tokens con un turno real exitoso. |
+| Claude Code, recursos e instaladores | PLANNED | Adaptador Claude Code, sobrecarga de CPU, memoria y latencia, retención bajo carga y paquete macOS pendientes de calificación. |
 | Assurance Rust, Knowledge, Skills y eficiencia | PLANNED | Ver [tareas](TASKS.json). |
 | Licencia para integrar código de Intelligence | BLOCKED | Requiere licencia compatible. |
 

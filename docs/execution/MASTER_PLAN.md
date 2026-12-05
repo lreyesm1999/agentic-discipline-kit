@@ -17,6 +17,16 @@ Los grafos de código, conocimiento y evidencia tendrán tipos de nodos, enlaces
 3. Consultar y exportar una timeline paginada. Probar UI local embebida en loopback con validación de Host, autenticación local, CSP y API de lectura. Limitar orígenes y mantener mutaciones en CLI en este corte.
 4. Incorporar adaptadores reales de Codex y Claude Code con capacidades documentadas, degradación y fixtures anonimizados. Instalar y medir en un host limpio de cada plataforma inicialmente soportada.
 
+## Orden de la consola
+
+1. Construir el marco común, navegación, estados y temas claro y oscuro.
+2. Conectar Resumen, Sesiones, Actividad, Consumo, Agentes y Ajustes a lecturas autenticadas del Observer. Mantener la demostración aislada.
+3. Incorporar diagnósticos, perfiles de herramientas y salud cuando haya señales verificables.
+4. Incorporar obligaciones, evidencias y trazabilidad cuando Assurance pueda emitir decisiones autoritativas.
+5. Integrar Conocimiento, Contexto, Skills, Benchmark Lab e inspección de MCP conforme estén operativos.
+
+Las capacidades que no tengan fuente de datos permanecen fuera de la navegación. Los indicadores de consumo señalan la cobertura y permiten abrir los eventos de origen.
+
 ## Criterios de aceptación
 
 | Fase | Evidencia de salida | Rollback |

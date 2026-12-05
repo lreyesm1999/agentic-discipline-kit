@@ -148,6 +148,58 @@
       "next_action": "Validate real adapters and measure the behavior under continuous ingestion"
     },
     {
+      "id": "ADK3-111",
+      "phase": 1,
+      "objective": "Canonical counter semantics and replay",
+      "scope": "Canonical counter semantics and replay",
+      "dependencies": [
+        "ADK3-110"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Retain exact ordered deltas, report missing baselines and conflicting identities, preserve v1 readings."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Add provider-specific reset and same-timestamp ambiguity qualification."
+    },
+    {
+      "id": "ADK3-112",
+      "phase": 1,
+      "objective": "Bounded storage, export and recovery",
+      "scope": "Bounded storage, export and recovery",
+      "dependencies": [
+        "ADK3-111"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Stream all retained records, keep cursor and event writes atomic, qualify storage growth and backup recovery."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Exercise abrupt interruption, write failures and old-store backup/restore."
+    },
+    {
       "id": "ADK3-120",
       "phase": 1,
       "objective": "Validate Codex and Claude Code observation",
@@ -168,9 +220,61 @@
         "real session capture, compatibility fixtures and no-write check"
       ],
       "evidence": [],
+      "status": "EXPERIMENTAL",
+      "blockers": [
+        "A controlled real Codex turn produced rollout metadata but no token observations. Claude Code remains pending."
+      ],
+      "next_action": "Complete ADK3-121 and ADK3-122 with real sessions"
+    },
+    {
+      "id": "ADK3-121",
+      "phase": 1,
+      "objective": "Opt-in Codex rollout observation",
+      "scope": "Opt-in Codex rollout observation",
+      "dependencies": [
+        "ADK3-120"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Use a selected read-only rollout, persist approved observations, and compare cumulative usage with a completed real turn."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Complete the controlled real turn and verify reported token agreement."
+    },
+    {
+      "id": "ADK3-122",
+      "phase": 1,
+      "objective": "Claude Code and adapter compatibility",
+      "scope": "Claude Code and adapter compatibility",
+      "dependencies": [
+        "ADK3-121"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Verify real sources, opt-in privacy, normalized measurements and independent source semantics."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [],
       "status": "PLANNED",
       "blockers": [],
-      "next_action": "Verify supported sources"
+      "next_action": "Identify a supported Claude Code version and its observable telemetry."
     },
     {
       "id": "ADK3-130",
@@ -198,7 +302,57 @@
       ],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Connect real agent sources to the dashboard"
+      "next_action": "Continue the console and projections in ADK3-131 and ADK3-132"
+    },
+    {
+      "id": "ADK3-131",
+      "phase": 1,
+      "objective": "Design system and Observer console",
+      "scope": "Design system and Observer console",
+      "dependencies": [
+        "ADK3-130"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Connect six browser views to real local APIs and cover navigation, themes, history, empty views and connection recovery."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Expand keyboard and screen-reader validation, translations and session detail."
+    },
+    {
+      "id": "ADK3-132",
+      "phase": 1,
+      "objective": "Session analysis and health projections",
+      "scope": "Session analysis and health projections",
+      "dependencies": [
+        "ADK3-131"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Add scoped session exploration with time, resources and health when the source can establish attribution."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [],
+      "status": "PLANNED",
+      "blockers": [],
+      "next_action": "Design bounded interval and resource queries using verified source events."
     },
     {
       "id": "ADK3-140",
@@ -226,6 +380,30 @@
         "Live agent integrations and a macOS runner are pending"
       ],
       "next_action": "Collect real-session measurements and verify macOS on a native runner"
+    },
+    {
+      "id": "ADK3-141",
+      "phase": 1,
+      "objective": "Rust verification and sustained-use qualification",
+      "scope": "Rust verification and sustained-use qualification",
+      "dependencies": [
+        "ADK3-140"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Run Rust checks in CI and measure long-running adapters, loss, latency, resources and the console."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [],
+      "status": "PLANNED",
+      "blockers": [],
+      "next_action": "Obtain the required control-plane authorization for the protected CI path."
     },
     {
       "id": "ADK3-210",

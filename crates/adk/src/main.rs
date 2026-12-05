@@ -1,5 +1,7 @@
+mod codex;
 mod event;
 mod install;
+mod project;
 mod store;
 mod web;
 
@@ -37,10 +39,21 @@ enum Command {
         #[arg(long)]
         input: PathBuf,
     },
+    /// Observe an explicitly selected Codex 0.151.0 rollout, read only and experimental.
+    ObserveCodex {
+        #[arg(long)]
+        rollout: PathBuf,
+        /// Continue polling this same rollout for complete appended records.
+        #[arg(long)]
+        follow: bool,
+    },
     /// Export events in ingestion order as JSON Lines.
     Export {
-        #[arg(long, default_value_t = 100, value_parser = clap::value_parser!(u16).range(1..=1000))]
-        limit: u16,
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..=1000))]
+        limit: Option<u16>,
+        /// Stream all retained events.
+        #[arg(long, conflicts_with = "limit")]
+        all: bool,
     },
     /// Open the local Observer dashboard.
     Ui {
@@ -91,7 +104,20 @@ fn run(cli: Cli) -> Result<()> {
                 json!({"inserted": inserted, "duplicates": duplicates})
             );
         }
-        Command::Export { limit } => store::export(&database()?, limit, io::stdout().lock())?,
+        Command::ObserveCodex { rollout, follow } => {
+            let database = database()?;
+            store::setup(&database)?;
+            codex::observe(&database, &rollout, follow)?;
+        }
+        Command::Export { limit, all } => store::export(
+            &database()?,
+            if all {
+                -1
+            } else {
+                i64::from(limit.unwrap_or(100))
+            },
+            io::stdout().lock(),
+        )?,
         Command::Ui {
             demo,
             port,

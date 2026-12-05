@@ -3,7 +3,7 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 use crate::Result;
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Event {
     schema_version: u32,
@@ -30,14 +30,14 @@ pub struct Event {
     measurement: Measurement,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Source {
     adapter: String,
     adapter_version: String,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Attributes {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -48,7 +48,7 @@ struct Attributes {
     status: Option<String>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Measurement {
     provenance: String,
@@ -62,6 +62,26 @@ struct Measurement {
     method: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     coverage: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    semantics: Option<Semantics>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    counter_id: Option<String>,
+}
+
+#[derive(Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum Semantics {
+    DeltaCounter,
+    CumulativeCounter,
+    Gauge,
+    Duration,
+}
+
+impl Event {
+    pub fn matches_replay(&self, mut stored: Self) -> bool {
+        stored.received_at.clone_from(&self.received_at);
+        self == &stored
+    }
 }
 
 pub fn decode(content: &[u8]) -> Result<Event> {
@@ -94,6 +114,7 @@ pub fn decode(content: &[u8]) -> Result<Event> {
         event.attributes.provider.as_deref(),
         event.attributes.model.as_deref(),
         event.measurement.method.as_deref(),
+        event.measurement.counter_id.as_deref(),
     ];
     if !mandatory_ids
         .into_iter()
@@ -150,9 +171,14 @@ impl Measurement {
         }
         let expected_unit = match self.metric.as_deref() {
             None => None,
-            Some("input_tokens" | "output_tokens" | "cached_tokens" | "reasoning_tokens") => {
-                Some("tokens")
-            }
+            Some(
+                "input_tokens"
+                | "output_tokens"
+                | "cached_tokens"
+                | "reasoning_tokens"
+                | "cache_creation_tokens"
+                | "cache_read_tokens",
+            ) => Some("tokens"),
             Some("requests" | "retry_count") => Some("count"),
             Some("duration") => Some("milliseconds"),
             Some("cost") => Some("USD"),
@@ -167,6 +193,22 @@ impl Measurement {
             && !matches!(coverage, "complete" | "partial" | "unknown")
         {
             return Err("invalid measurement coverage".into());
+        }
+        match self.semantics {
+            Some(Semantics::CumulativeCounter)
+                if self.counter_id.is_none()
+                    || !matches!(expected_unit, Some("tokens" | "count"))
+                    || self.value.is_none() =>
+            {
+                return Err(
+                    "cumulative counters require a series identifier and an integer value".into(),
+                );
+            }
+            Some(Semantics::CumulativeCounter) => {}
+            _ if self.counter_id.is_some() => {
+                return Err("counter identifier requires cumulative semantics".into());
+            }
+            _ => {}
         }
         if let Some(value) = &self.value {
             if self.provenance == "UNKNOWN"

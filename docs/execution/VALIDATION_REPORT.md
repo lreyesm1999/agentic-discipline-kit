@@ -37,3 +37,51 @@ Tras añadir el prototipo en su propia tarea, el alcance del contrato histórico
 - Diez pruebas de integración pasaron en Ubuntu x64 bajo WSL2. Cubren autenticación y origen local de la API, navegación paginada, lectura durante una transacción de escritura, cantidades exactas, protección de archivos ajenos e importación atómica.
 - Los paquetes x64 de Windows y Linux pasaron instalación por usuario, repetición de la instalación, arranque y desinstalación dejando intacto el almacén. La prueba de Windows se ejecutó con el binario nativo, y la de Linux en Ubuntu bajo WSL2. El paquete de macOS sigue pendiente de verificación en un equipo nativo.
 - La tarea de dashboard e instalación quedó completada en CHEC-e38ba8c50da34b24aeb573907f56dac0. La integración con sesiones reales y las mediciones de sobrecarga permanecen en ADK3-120 y ADK3-140.
+
+## Consola Observer y lector de Codex en la rama WIP
+
+- Pasaron 13 pruebas de integración Rust, Clippy y la compilación de Windows x64. Los casos cubren cantidades exactas, orden de origen, línea base previa a filtros, replay con otra hora de recepción, conflictos, privacidad y reanudación de un rollout. Los cinco casos de caracterización v2 volvieron a pasar.
+- Playwright en Chromium sobre Windows verificó las seis vistas, el detalle de sesión, la búsqueda, los filtros, la paginación, la navegación por teclado del inspector, la exportación JSONL y la persistencia de tema y densidad. La prueba comprobó una vista de 390 px, pausa durante una nueva importación y recuperación después de interrumpir la API. Mientras la vista estaba en pausa solamente se leyó la revisión para detectar los nuevos eventos. Las capturas de escritorio y móvil se reproducen con `crates/adk/tests/browser.cjs`.
+- En Windows, el binario nuevo exportó los dos eventos de un almacén escrito con el binario anterior 3.0.0-alpha.3. El hash del archivo SQLite permaneció igual durante esa lectura. Otra prueba inició el lector con `--follow`, anexó un registro parcial, confirmó que se ignoró hasta completar la línea y reinició el proceso sin volver a insertar eventos.
+- Una ejecución aislada de Codex CLI 0.151.0 produjo un rollout real y se detuvo por límite de uso. Observer persistió un evento de sesión seudonimizado y el checksum del archivo fuente permaneció igual. La captura contenía cero muestras de tokens. La prueba de equivalencia de tokens queda pendiente hasta que un turno real complete. [Implementación de replay de Codex 0.151.0](https://github.com/openai/codex/blob/rust-v0.151.0/codex-rs/app-server/src/request_processors/token_usage_replay.rs)
+- Integridad reportó cero hallazgos y cero pruebas retiradas. OSV reportó cero coincidencias para las 108 entradas versionadas de crates.io del lockfile. Se conserva el alcance de cada verificación en el [registro de ejecuciones](evidence/RUNS.json).
+
+La consola y el adaptador permanecen experimentales. El repositorio protege los workflows de CI y el control plane requiere revisión de los cambios en esa ruta. Se mantiene pendiente el workflow Rust junto con Claude Code, la sobrecarga del runtime, la validación prolongada y las verificaciones de accesibilidad con lectores de pantalla.
+
+## Revisión visual de la consola Observer
+
+- Se comparó el Resumen anterior y el nuevo en Chromium para Windows a 1280 y 1440 píxeles, en claro y oscuro, con la demostración y con el almacén vacío. Las sesiones recientes con datos quedaron dentro del primer viewport de escritorio. También se verificó la ausencia de desbordamiento horizontal en la vista móvil a 390 píxeles.
+- Playwright verificó el selector de series del Resumen, los estados vacíos, la selección de la sesión, sus pestañas y el inspector fijo. Cubrió también el gráfico de una sola observación, el ordenamiento y los flujos de filtros, exportación, pausa y reconexión.
+- Pasaron 13 pruebas de integración Rust, Clippy y la compilación de Windows x64. La prueba de sesiones verifica los cursores para orden por incorporación, recuento de eventos e identificador. [Registro de ejecuciones](evidence/RUNS.json)
+
+## Vistas del proyecto
+
+La consola muestra el plan y la evidencia incluidos en la compilación. Actividad y Consumo reciben telemetría del almacén en uso. El Gantt representa dependencias por pasos. Los estados, las obligaciones y los resultados de salida se muestran como registros de sus respectivas fuentes.
+
+| Herramienta y comando | Código | Hora UTC | Artefacto bajo TEMP, carpeta adk3-upstream-audit | SHA-256 del artefacto |
+| --- | --- | --- | --- | --- |
+| Cargo `cargo test --locked --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T00:46:57.8467263Z | `observer-workspace-rust.txt` | `c8ca387647eca0fad7abe9787f4c59b66a330271408e5e14b438b904c949f7a5` |
+| Cargo y llvm-mingw `cargo build --release --locked -j 2 --target x86_64-pc-windows-gnullvm --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T00:48:17.5606931Z | `observer-workspace-windows.txt` | `6b6b6da4744b35fd97d659088c60460b5f18fe20380515af63f7dd39e7b5b674` |
+| Playwright con Chromium `node crates/adk/tests/browser.cjs` | 0 | 2026-12-05T00:48:30.6344120Z | `observer-workspace-browser.txt` | `5b5f2495d2cbc756a7ccd9f5f7a256af45b38ece0d9888c7df5d19d460a20141` |
+
+La suite Rust verificó la autenticación del plan y la proyección de evidencias. Chromium recorrió las nuevas vistas, desplegó una fase del Gantt, abrió el historial de una tarea y comprobó el desglose por adaptador. Con un fixture local se verificó que una tarea recibe el evento con su ID exacto y excluye eventos con un identificador de prefijo similar.
+
+## Pulido de componentes
+
+En Chromium para Windows se inspeccionaron las tarjetas, filtros y tablas del Resumen, el tablero Kanban en ambos temas, el detalle de tarea y el inspector de eventos. La suite recorrió los estados de carga y del almacén vacío, los flujos del inspector y la navegación con una anchura de 390 píxeles. Las capturas de escritorio se tomaron a 1280 y 1440 píxeles. En el inspector, las propiedades se desplazan dentro del panel y las acciones ocupan un bloque propio.
+
+| Herramienta y comando | Código | Hora UTC | Artefacto en TEMP, carpeta adk3-upstream-audit | SHA-256 |
+| --- | --- | --- | --- | --- |
+| Cargo `cargo test --locked --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T00:59:05.9750446Z | `observer-componentes-rust.txt` | `25f81749f1f9b049b6713edd6ff618dcb4609a0a8118405b1f4b955b1247f87d` |
+| Cargo y llvm-mingw `cargo build --release --locked -j 2 --target x86_64-pc-windows-gnullvm --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T00:59:09.9061744Z | `observer-componentes-windows.txt` | `7abeb4dc96b77a9edefcce95dcd27c38007363db5f8688e51d26650f76d40945` |
+| Playwright con Chromium `node crates/adk/tests/browser.cjs` | 0 | 2026-12-05T00:59:23.0444685Z | `observer-componentes-browser.txt` | `5b5f2495d2cbc756a7ccd9f5f7a256af45b38ece0d9888c7df5d19d460a20141` |
+
+## Navegación, búsqueda y recuperación
+
+Chromium para Windows comprobó la búsqueda rápida mediante teclado, la recuperación del foco al cerrar el diálogo o volver de una ficha, los filtros de tareas tras recargar y la restauración de filtros y paginación de Actividad al usar Atrás. También verificó el restablecimiento de una consulta vacía, el reintento tras una desconexión y el cierre del menú móvil al elegir una página.
+
+| Herramienta y comando | Código | Hora UTC | Artefacto en TEMP, carpeta adk3-upstream-audit | SHA-256 |
+| --- | --- | --- | --- | --- |
+| Cargo `cargo test --locked --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T01:15:30.8396262Z | `observer-ux-rust.txt` | `5cb4a7ff7980e9899ddf4c56699ee391db1ed59f8841fa420bcd43122e69b687` |
+| Cargo y llvm-mingw `cargo build --release --locked -j 2 --target x86_64-pc-windows-gnullvm --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T01:15:34.9301518Z | `observer-ux-windows.txt` | `de18e8ec92e919476317afd0d32ae4a6f0f53cf9b696af804d61a7ccda28c853` |
+| Playwright con Chromium `node crates/adk/tests/browser.cjs` | 0 | 2026-12-05T01:15:48.2121805Z | `observer-ux-browser.txt` | `5b5f2495d2cbc756a7ccd9f5f7a256af45b38ece0d9888c7df5d19d460a20141` |

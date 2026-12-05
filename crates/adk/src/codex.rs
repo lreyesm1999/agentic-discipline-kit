@@ -1,0 +1,302 @@
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
+use std::path::Path;
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde_json::{json, value::RawValue};
+use sha2::{Digest, Sha256};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+
+use crate::{
+    Result, event,
+    store::{BatchCounts, CodexStore, Cursor},
+};
+
+const CLI_VERSION: &str = "0.151.0";
+const ADAPTER_VERSION: &str = "1";
+const MAX_LINES: usize = 128;
+const MAX_BATCH_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_LINE_BYTES: usize = 1024 * 1024;
+const ANCHOR_BYTES: u64 = 4096;
+
+#[derive(Deserialize)]
+struct Record<'a> {
+    #[serde(rename = "type")]
+    kind: &'a str,
+    timestamp: &'a str,
+    #[serde(borrow)]
+    payload: &'a RawValue,
+}
+
+#[derive(Deserialize)]
+struct Metadata<'a> {
+    id: &'a str,
+    cli_version: &'a str,
+}
+
+#[derive(Deserialize)]
+struct Message<'a> {
+    #[serde(rename = "type")]
+    kind: &'a str,
+    #[serde(borrow)]
+    info: Option<&'a RawValue>,
+}
+
+#[derive(Deserialize)]
+struct Usage {
+    total_token_usage: Totals,
+}
+
+#[derive(Deserialize)]
+struct Totals {
+    input_tokens: u64,
+    output_tokens: u64,
+    cached_input_tokens: Option<u64>,
+    reasoning_output_tokens: Option<u64>,
+}
+
+pub fn observe(database: &Path, rollout: &Path, follow: bool) -> Result<()> {
+    let canonical = fs::canonicalize(rollout).map_err(|_| "cannot resolve the selected rollout")?;
+    let key = digest("rollout-path", canonical.as_os_str().as_encoded_bytes());
+    let mut store = CodexStore::open(database)?;
+    loop {
+        match process(&mut store, rollout, &key)? {
+            Progress::Committed(counts) => {
+                let mut output = std::io::stdout().lock();
+                serde_json::to_writer(&mut output, &counts)?;
+                writeln!(output)?;
+                output.flush()?;
+            }
+            Progress::Idle if !follow => return Ok(()),
+            Progress::Idle => std::thread::sleep(Duration::from_secs(1)),
+            Progress::Retry => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+}
+
+enum Progress {
+    Committed(BatchCounts),
+    Idle,
+    Retry,
+}
+
+fn process(store: &mut CodexStore, path: &Path, key: &str) -> Result<Progress> {
+    let metadata = path
+        .symlink_metadata()
+        .map_err(|_| "cannot access the selected rollout")?;
+    if !metadata.is_file() {
+        return Err("the selected rollout must be a regular file".into());
+    }
+    let source = File::open(path).map_err(|_| "cannot read the selected rollout")?;
+    let mut source = BufReader::new(source);
+    let mut line = Vec::new();
+    match read_line(&mut source, &mut line)? {
+        Line::Pending => return Ok(Progress::Idle),
+        Line::Oversized(_) => return Err("invalid Codex session metadata record".into()),
+        Line::Complete(_) => {}
+    }
+    let header = parse_record(&line).ok_or("invalid Codex session metadata record")?;
+    let metadata: Metadata = serde_json::from_str(header.payload.get())
+        .map_err(|_| "invalid Codex session metadata record")?;
+    if header.kind != "session_meta" || !is_uuid(metadata.id) {
+        return Err("invalid Codex session metadata record".into());
+    }
+    if metadata.cli_version != CLI_VERSION {
+        return Err("unsupported Codex rollout version; expected 0.151.0".into());
+    }
+    let session = digest("codex-session", metadata.id.to_ascii_lowercase().as_bytes());
+    let signature = digest("rollout-header", &line);
+    let previous = store.cursor(key)?;
+    let resume = match &previous {
+        Some(cursor) if cursor.signature == signature => {
+            anchor(&mut source, cursor.offset)?.as_deref() == Some(cursor.anchor.as_str())
+        }
+        _ => false,
+    };
+    let now = OffsetDateTime::now_utc().format(&Rfc3339)?;
+    let mut counts = BatchCounts {
+        restarted: previous.is_some() && !resume,
+        ..BatchCounts::default()
+    };
+    let mut events = Vec::new();
+    let mut offset = if resume {
+        previous.as_ref().ok_or("missing rollout cursor")?.offset
+    } else {
+        events.push(normalize(&session, header.timestamp, &now, None)?);
+        i64::try_from(line.len())?
+    };
+    source.seek(SeekFrom::Start(offset.try_into()?))?;
+    let start = offset;
+    for _ in 0..MAX_LINES {
+        let length = match read_line(&mut source, &mut line)? {
+            Line::Pending => break,
+            Line::Oversized(length) => {
+                counts.invalid += 1;
+                length
+            }
+            Line::Complete(length) => {
+                match usage_events(&line, &session, &now) {
+                    Ok(batch) if batch.is_empty() => counts.skipped += 1,
+                    Ok(batch) => events.extend(batch),
+                    Err(_) => counts.invalid += 1,
+                }
+                length
+            }
+        };
+        offset = offset
+            .checked_add(length.try_into()?)
+            .ok_or("rollout offset limit reached")?;
+        if u64::try_from(offset - start)? >= MAX_BATCH_BYTES {
+            break;
+        }
+    }
+    if resume && offset == start {
+        return Ok(Progress::Idle);
+    }
+    let Some(anchor) = anchor(&mut source, offset)? else {
+        return Ok(Progress::Retry);
+    };
+    let next = Cursor {
+        offset,
+        anchor,
+        signature,
+    };
+    Ok(
+        match store.commit(key, previous.as_ref(), &next, events, counts)? {
+            Some(counts) => Progress::Committed(counts),
+            None => Progress::Retry,
+        },
+    )
+}
+
+enum Line {
+    Pending,
+    Complete(u64),
+    Oversized(u64),
+}
+
+fn read_line(source: &mut impl BufRead, line: &mut Vec<u8>) -> Result<Line> {
+    line.clear();
+    let length = source
+        .by_ref()
+        .take(MAX_LINE_BYTES as u64 + 1)
+        .read_until(b'\n', line)? as u64;
+    let oversized = length > MAX_LINE_BYTES as u64;
+    if line.ends_with(b"\n") {
+        return Ok(if oversized {
+            Line::Oversized(length)
+        } else {
+            Line::Complete(length)
+        });
+    }
+    if !oversized {
+        return Ok(Line::Pending);
+    }
+    let mut scanned = length;
+    while scanned < MAX_BATCH_BYTES {
+        let available = source.fill_buf()?;
+        if available.is_empty() {
+            return Ok(Line::Pending);
+        }
+        let remaining = usize::try_from(MAX_BATCH_BYTES - scanned)?;
+        let chunk = &available[..available.len().min(remaining)];
+        if let Some(newline) = chunk.iter().position(|byte| *byte == b'\n') {
+            source.consume(newline + 1);
+            return Ok(Line::Oversized(scanned + (newline + 1) as u64));
+        }
+        let consumed = chunk.len();
+        scanned += consumed as u64;
+        source.consume(consumed);
+    }
+    Err("Codex rollout record exceeds the scanning limit".into())
+}
+
+fn anchor(source: &mut (impl Read + Seek), offset: i64) -> Result<Option<String>> {
+    let offset = u64::try_from(offset)?;
+    let available = offset.min(ANCHOR_BYTES);
+    source.seek(SeekFrom::Start(offset - available))?;
+    let mut bytes = vec![0; usize::try_from(available)?];
+    match source.read_exact(&mut bytes) {
+        Ok(()) => Ok(Some(digest("rollout-anchor", &bytes))),
+        Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn parse_record(line: &[u8]) -> Option<Record<'_>> {
+    serde_json::from_slice(line).ok()
+}
+
+fn usage_events(line: &[u8], session: &str, now: &str) -> Result<Vec<event::Event>> {
+    let record = parse_record(line).ok_or("invalid Codex record")?;
+    if record.kind != "event_msg" {
+        return Ok(Vec::new());
+    }
+    let message: Message =
+        serde_json::from_str(record.payload.get()).map_err(|_| "invalid Codex event")?;
+    let Some(info) = message.info.filter(|_| message.kind == "token_count") else {
+        return Ok(Vec::new());
+    };
+    let usage: Usage =
+        serde_json::from_str(info.get()).map_err(|_| "invalid Codex token counters")?;
+    let counters = usage.total_token_usage;
+    [
+        ("input_tokens", Some(counters.input_tokens)),
+        ("output_tokens", Some(counters.output_tokens)),
+        ("cached_tokens", counters.cached_input_tokens),
+        ("reasoning_tokens", counters.reasoning_output_tokens),
+    ]
+    .into_iter()
+    .filter_map(|(metric, value)| value.map(|value| (metric, value)))
+    .map(|counter| normalize(session, record.timestamp, now, Some(counter)))
+    .collect()
+}
+
+fn normalize(
+    session: &str,
+    timestamp: &str,
+    now: &str,
+    counter: Option<(&str, u64)>,
+) -> Result<event::Event> {
+    let timestamp = OffsetDateTime::parse(timestamp, &Rfc3339)?
+        .to_offset(time::UtcOffset::UTC)
+        .format(&Rfc3339)?;
+    let kind = if counter.is_some() {
+        "agent.usage.reported"
+    } else {
+        "agent.session.observed"
+    };
+    let metric = counter.map(|(metric, _)| metric).unwrap_or("");
+    let key = format!("{session}:{timestamp}:{kind}:{metric}");
+    let measurement = match counter {
+        None => json!({"provenance": "UNKNOWN"}),
+        Some((metric, value)) => json!({
+            "provenance": "REPORTED", "metric": metric, "value": value, "unit": "tokens",
+            "method": "codex-total-token-usage", "coverage": "partial",
+            "semantics": "CUMULATIVE_COUNTER", "counter_id": session,
+        }),
+    };
+    event::decode(&serde_json::to_vec(&json!({
+        "schema_version": 1, "event_id": digest("codex-event", key.as_bytes()),
+        "event_type": kind, "timestamp": timestamp, "received_at": now, "session_id": session,
+        "source": { "adapter": "codex", "adapter_version": ADAPTER_VERSION },
+        "attributes": { "provider": "openai" }, "measurement": measurement,
+    }))?)
+}
+
+fn is_uuid(value: &str) -> bool {
+    value.len() == 36
+        && value.bytes().enumerate().all(|(index, byte)| match index {
+            8 | 13 | 18 | 23 => byte == b'-',
+            _ => byte.is_ascii_hexdigit(),
+        })
+}
+
+fn digest(domain: &str, value: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(domain.as_bytes());
+    hasher.update([0]);
+    hasher.update(value);
+    format!("{:x}", hasher.finalize())
+}

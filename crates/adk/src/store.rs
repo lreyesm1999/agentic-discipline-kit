@@ -1,10 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::{self, BufRead, Read, Write};
 use std::path::Path;
 use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags, TransactionBehavior, params};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 use crate::{Result, event};
 
@@ -58,14 +59,112 @@ pub fn event_count(path: &Path) -> Result<i64> {
     Ok(database.query_row("SELECT count(*) FROM events", [], |row| row.get(0))?)
 }
 
+pub fn revision(path: &Path) -> Result<i64> {
+    let database = open(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    Ok(
+        database.query_row("SELECT coalesce(max(sequence), 0) FROM events", [], |row| {
+            row.get(0)
+        })?,
+    )
+}
+
+pub fn event_json(path: &Path, sequence: i64) -> Result<Option<String>> {
+    use rusqlite::OptionalExtension;
+    let database = open(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let payload: Option<String> = database
+        .query_row(
+            "SELECT payload FROM events WHERE sequence = ?1",
+            [sequence],
+            |row| row.get(0),
+        )
+        .optional()?;
+    payload
+        .map(|payload| {
+            let event = event::decode(payload.as_bytes()).map_err(|_| "unreadable stored event")?;
+            Ok(serde_json::to_string(&event)? + "\n")
+        })
+        .transpose()
+}
+
+#[derive(serde::Serialize)]
+pub struct Context {
+    pub bytes_used: u64,
+    pub byte_limit: u64,
+    pub projects: Vec<String>,
+    pub projects_truncated: bool,
+    pub sources: Vec<ObservedSource>,
+    pub sources_truncated: bool,
+}
+
+#[derive(serde::Serialize)]
+pub struct ObservedSource {
+    id: String,
+    observed_versions: i64,
+    events: i64,
+    sessions: i64,
+    last_signal: String,
+}
+
+pub fn context(path: &Path, project: Option<&str>) -> Result<Context> {
+    let mut database = open(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let snapshot = database.transaction()?;
+    let pages: u32 = snapshot.pragma_query_value(None, "page_count", |row| row.get(0))?;
+    let size: u32 = snapshot.pragma_query_value(None, "page_size", |row| row.get(0))?;
+    let mut projects = snapshot
+        .prepare(
+            "SELECT DISTINCT payload ->> '$.project_id' AS id FROM events
+         WHERE id IS NOT NULL ORDER BY id LIMIT 101",
+        )?
+        .query_map([], |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
+    let mut sources = snapshot
+        .prepare(
+            "SELECT payload ->> '$.source.adapter' AS adapter,
+                count(DISTINCT payload ->> '$.source.adapter_version'), count(*),
+                count(DISTINCT payload ->> '$.session_id'), max(sequence) AS last
+         FROM events WHERE (?1 IS NULL OR payload ->> '$.project_id' = ?1)
+         GROUP BY adapter ORDER BY last DESC LIMIT 101",
+        )?
+        .query_map([project], |row| {
+            Ok((
+                row.get(3)?,
+                row.get::<_, i64>(4)?,
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let projects_truncated = projects.len() > 100;
+    let sources_truncated = sources.len() > 100;
+    projects.truncate(100);
+    sources.truncate(100);
+    let mut stamp =
+        snapshot.prepare("SELECT payload ->> '$.timestamp' FROM events WHERE sequence = ?1")?;
+    let sources = sources
+        .into_iter()
+        .map(|(sessions, last, id, observed_versions, events)| {
+            Ok(ObservedSource {
+                id,
+                observed_versions,
+                events,
+                sessions,
+                last_signal: stamp.query_row([last], |row| row.get(0))?,
+            })
+        })
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(Context {
+        bytes_used: u64::from(pages) * u64::from(size),
+        byte_limit: u64::from(MAX_PAGES) * u64::from(PAGE_SIZE),
+        projects,
+        projects_truncated,
+        sources,
+        sources_truncated,
+    })
+}
+
 pub fn import(path: &Path, mut input: impl BufRead) -> Result<(usize, usize)> {
-    let mut database = open(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    let page_count: u32 = database.pragma_query_value(None, "page_count", |row| row.get(0))?;
-    let page_size: u32 = database.pragma_query_value(None, "page_size", |row| row.get(0))?;
-    if page_size != PAGE_SIZE || page_count > MAX_PAGES {
-        return Err("database exceeds the Observer storage configuration".into());
-    }
-    database.pragma_update(None, "max_page_count", MAX_PAGES)?;
+    let mut database = writer(path)?;
     let transaction = database.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let mut line = Vec::new();
     let mut inserted = 0;
@@ -97,8 +196,8 @@ pub fn import(path: &Path, mut input: impl BufRead) -> Result<(usize, usize)> {
             if insert.execute(params![event.event_id, payload])? == 1 {
                 inserted += 1;
             } else {
-                let previous: String = existing.query_row([event.event_id], |row| row.get(0))?;
-                if previous != payload {
+                let previous: String = existing.query_row([&event.event_id], |row| row.get(0))?;
+                if !matches_replay(&event, &payload, &previous)? {
                     return Err(
                         format!("line {number}: event ID conflicts with stored content").into(),
                     );
@@ -111,7 +210,7 @@ pub fn import(path: &Path, mut input: impl BufRead) -> Result<(usize, usize)> {
     Ok((inserted, duplicates))
 }
 
-pub fn export(path: &Path, limit: u16, mut output: impl Write) -> Result<()> {
+pub fn export(path: &Path, limit: i64, mut output: impl Write) -> Result<()> {
     let database = open(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let mut query = database.prepare("SELECT payload FROM events ORDER BY sequence LIMIT ?1")?;
     let mut rows = query.query([limit])?;
@@ -123,6 +222,121 @@ pub fn export(path: &Path, limit: u16, mut output: impl Write) -> Result<()> {
     }
     output.flush()?;
     Ok(())
+}
+
+fn matches_replay(event: &event::Event, payload: &str, previous: &str) -> Result<bool> {
+    Ok(previous == payload || event.matches_replay(event::decode(previous.as_bytes())?))
+}
+
+fn writer(path: &Path) -> Result<Connection> {
+    let database = open(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    let page_count: u32 = database.pragma_query_value(None, "page_count", |row| row.get(0))?;
+    let page_size: u32 = database.pragma_query_value(None, "page_size", |row| row.get(0))?;
+    if page_size != PAGE_SIZE || page_count > MAX_PAGES {
+        return Err("database exceeds the Observer storage configuration".into());
+    }
+    database.pragma_update(None, "max_page_count", MAX_PAGES)?;
+    Ok(database)
+}
+
+#[derive(PartialEq, Eq)]
+pub struct Cursor {
+    pub offset: i64,
+    pub anchor: String,
+    pub signature: String,
+}
+
+pub struct CodexStore(Connection);
+
+#[derive(Default, serde::Serialize)]
+pub struct BatchCounts {
+    pub inserted: usize,
+    pub duplicates: usize,
+    pub conflicts: usize,
+    pub invalid: usize,
+    pub skipped: usize,
+    pub restarted: bool,
+}
+
+impl CodexStore {
+    pub fn open(path: &Path) -> Result<Self> {
+        let database = writer(path)?;
+        database.execute_batch(
+            "CREATE TABLE IF NOT EXISTS codex_cursors (
+                source_key TEXT PRIMARY KEY NOT NULL,
+                offset INTEGER NOT NULL CHECK (offset > 0),
+                anchor TEXT NOT NULL,
+                signature TEXT NOT NULL
+            ) STRICT;",
+        )?;
+        Ok(Self(database))
+    }
+
+    pub fn cursor(&self, source_key: &str) -> Result<Option<Cursor>> {
+        Self::read_cursor(&self.0, source_key)
+    }
+
+    fn read_cursor(database: &Connection, source_key: &str) -> Result<Option<Cursor>> {
+        use rusqlite::OptionalExtension;
+        Ok(database
+            .query_row(
+                "SELECT offset, anchor, signature FROM codex_cursors WHERE source_key = ?1",
+                [source_key],
+                |row| {
+                    Ok(Cursor {
+                        offset: row.get(0)?,
+                        anchor: row.get(1)?,
+                        signature: row.get(2)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    pub fn commit(
+        &mut self,
+        source_key: &str,
+        previous: Option<&Cursor>,
+        next: &Cursor,
+        events: Vec<event::Event>,
+        mut counts: BatchCounts,
+    ) -> Result<Option<BatchCounts>> {
+        let transaction = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if Self::read_cursor(&transaction, source_key)?.as_ref() != previous {
+            return Ok(None);
+        }
+        {
+            let mut insert = transaction.prepare(
+                "INSERT INTO events (event_id, payload) VALUES (?1, ?2)
+                 ON CONFLICT(event_id) DO NOTHING",
+            )?;
+            let mut lookup =
+                transaction.prepare("SELECT payload FROM events WHERE event_id = ?1")?;
+            for event in events {
+                let payload = serde_json::to_string(&event)?;
+                if insert.execute(params![event.event_id, payload])? == 1 {
+                    counts.inserted += 1;
+                } else {
+                    let stored: String = lookup.query_row([&event.event_id], |row| row.get(0))?;
+                    if matches_replay(&event, &payload, &stored)? {
+                        counts.duplicates += 1;
+                    } else {
+                        counts.conflicts += 1;
+                    }
+                }
+            }
+        }
+        transaction.execute(
+            "INSERT INTO codex_cursors (source_key, offset, anchor, signature) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(source_key) DO UPDATE
+             SET offset = excluded.offset, anchor = excluded.anchor, signature = excluded.signature",
+            params![source_key, next.offset, next.anchor, next.signature],
+        )?;
+        transaction.commit()?;
+        Ok(Some(counts))
+    }
 }
 
 fn open(path: &Path, flags: OpenFlags) -> Result<Connection> {
@@ -143,11 +357,14 @@ fn open(path: &Path, flags: OpenFlags) -> Result<Connection> {
 #[derive(serde::Serialize)]
 pub struct DashboardPage {
     sessions: Vec<Session>,
+    session: Option<Session>,
     totals: Totals,
     events: Vec<TimelineEvent>,
     next_before: Option<i64>,
     kinds: Vec<String>,
     activity: Vec<Day>,
+    usage_activity: Vec<UsageDay>,
+    usage_by_source: Vec<UsageSource>,
 }
 
 #[derive(serde::Serialize)]
@@ -156,6 +373,9 @@ struct Session {
     adapter: String,
     events: i64,
     last_sequence: i64,
+    last_signal: String,
+    first_signal: String,
+    status: &'static str,
 }
 
 #[derive(serde::Serialize)]
@@ -165,18 +385,59 @@ struct Day {
 }
 
 #[derive(serde::Serialize)]
+struct UsageDay {
+    date: String,
+    input_tokens: Option<String>,
+    output_tokens: Option<String>,
+    partial: bool,
+}
+
+#[derive(serde::Serialize)]
+struct UsageSource {
+    adapter: String,
+    input_tokens: Option<String>,
+    output_tokens: Option<String>,
+    partial: bool,
+}
+
+#[derive(serde::Serialize)]
 pub struct SessionPage {
     sessions: Vec<Session>,
     next_before: Option<i64>,
 }
 
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionOrder {
+    #[default]
+    Recent,
+    Events,
+    Name,
+}
+
+impl SessionOrder {
+    fn sql_key(self) -> &'static str {
+        match self {
+            Self::Recent => "recent",
+            Self::Events => "events",
+            Self::Name => "name",
+        }
+    }
+}
+
 pub struct TimelineFilter<'a> {
     pub adapter: Option<&'a str>,
     pub session: Option<&'a str>,
+    pub project: Option<&'a str>,
+    pub source: Option<&'a str>,
+    pub errors_only: bool,
     pub before: Option<i64>,
     pub search: Option<&'a str>,
+    pub trace: Option<&'a str>,
+    pub task: Option<&'a str>,
     pub kind: Option<&'a str>,
     pub day: Option<&'a str>,
+    pub from: Option<&'a str>,
     pub include_sessions: bool,
 }
 
@@ -185,6 +446,44 @@ struct Totals {
     events: u64,
     input_tokens: Option<String>,
     output_tokens: Option<String>,
+    usage: BTreeMap<String, Usage>,
+    errors: u64,
+}
+
+#[derive(Default)]
+struct UsageTotal {
+    value: Option<u128>,
+    excluded: u64,
+    partial: bool,
+    measured: u64,
+    reported: u64,
+    estimated: u64,
+    inferred: u64,
+}
+
+#[derive(serde::Serialize)]
+struct Usage {
+    value: Option<String>,
+    excluded: u64,
+    partial: bool,
+    measured: u64,
+    reported: u64,
+    estimated: u64,
+    inferred: u64,
+}
+
+impl From<UsageTotal> for Usage {
+    fn from(total: UsageTotal) -> Self {
+        Self {
+            value: total.value.map(|value| value.to_string()),
+            excluded: total.excluded,
+            partial: total.partial || total.excluded > 0,
+            measured: total.measured,
+            reported: total.reported,
+            estimated: total.estimated,
+            inferred: total.inferred,
+        }
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -194,12 +493,21 @@ struct TimelineEvent {
     measurement_value: Option<String>,
 }
 
-pub fn sessions(path: &Path, query: Option<&str>, before: Option<i64>) -> Result<SessionPage> {
+pub fn sessions(
+    path: &Path,
+    query: Option<&str>,
+    before: Option<i64>,
+    project: Option<&str>,
+    order: SessionOrder,
+) -> Result<SessionPage> {
     read_sessions(
         &open(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?,
         query,
         before,
         24,
+        project,
+        None,
+        order,
     )
 }
 
@@ -208,30 +516,99 @@ fn read_sessions(
     query: Option<&str>,
     before: Option<i64>,
     page_length: u16,
+    project: Option<&str>,
+    identity: Option<(&str, &str)>,
+    order: SessionOrder,
 ) -> Result<SessionPage> {
     let mut statement = database.prepare(
         "WITH scoped AS (
             SELECT sequence, payload ->> '$.session_id' AS session,
-                   payload ->> '$.source.adapter' AS adapter FROM events
+                   payload ->> '$.source.adapter' AS adapter,
+                   payload ->> '$.event_type' AS kind, payload ->> '$.timestamp' AS stamp,
+                   payload ->> '$.attributes.status' AS outcome FROM events
+            WHERE (?4 IS NULL OR payload ->> '$.project_id' = ?4)
+               AND (?5 IS NULL OR (payload ->> '$.source.adapter' = ?5 AND payload ->> '$.session_id' = ?6))
+         ), grouped AS (
+            SELECT session, adapter, count(*) AS event_count, max(sequence) AS last_id,
+                   coalesce(min(strftime('%Y-%m-%dT%H:%M:%fZ', stamp)), min(stamp)) AS first_signal,
+                   coalesce(max(strftime('%Y-%m-%dT%H:%M:%fZ', stamp)), max(stamp)) AS last_signal
+            FROM scoped
+            WHERE session IS NOT NULL AND (
+                ?1 IS NULL OR instr(lower(session), lower(?1)) > 0
+                OR instr(lower(adapter), lower(?1)) > 0
+            )
+            GROUP BY session, adapter
+         ), anchor AS (
+            -- The cursor is the last sequence of the final session on the previous page.
+            -- Rebuild that session as it was then, so events appended later cannot move it.
+            SELECT owner.session, count(*) AS event_count, max(member.sequence) AS last_id
+            FROM scoped AS owner JOIN scoped AS member
+              ON member.session = owner.session AND member.adapter = owner.adapter
+             AND member.sequence <= owner.sequence
+            WHERE owner.sequence = ?2
+            GROUP BY owner.session, owner.adapter
+         ), page AS (
+            SELECT grouped.* FROM grouped LEFT JOIN anchor ON true
+            WHERE ?2 IS NULL
+               OR (?7 = 'recent' AND grouped.last_id < ?2)
+               OR (?7 = 'events' AND (grouped.event_count < anchor.event_count OR
+                   (grouped.event_count = anchor.event_count AND grouped.last_id < anchor.last_id)))
+               OR (?7 = 'name' AND (grouped.session COLLATE NOCASE > anchor.session COLLATE NOCASE OR
+                   (grouped.session COLLATE NOCASE = anchor.session COLLATE NOCASE AND grouped.last_id < anchor.last_id)))
+            ORDER BY CASE WHEN ?7 = 'events' THEN grouped.event_count END DESC,
+                     CASE WHEN ?7 = 'name' THEN grouped.session END COLLATE NOCASE,
+                     grouped.last_id DESC
+            LIMIT ?3
          )
-         SELECT session, adapter, count(*), max(sequence) FROM scoped
-         WHERE session IS NOT NULL AND (
-            ?1 IS NULL OR instr(lower(session), lower(?1)) > 0
-            OR instr(lower(adapter), lower(?1)) > 0
+         SELECT page.session, page.adapter, event_count, last_id, last_signal,
+                lifecycle_event.kind, lifecycle_event.outcome, first_signal
+         FROM page
+         LEFT JOIN scoped AS lifecycle_event ON lifecycle_event.sequence = (
+            SELECT candidate.sequence FROM scoped AS candidate
+            WHERE candidate.session = page.session AND candidate.adapter = page.adapter
+              AND candidate.kind IN ('agent.session.completed', 'agent.session.failed',
+                                     'agent.session.interrupted', 'agent.session.started')
+            ORDER BY julianday(candidate.stamp) DESC, candidate.sequence DESC LIMIT 1
          )
-         GROUP BY session, adapter
-         HAVING ?2 IS NULL OR max(sequence) < ?2
-         ORDER BY max(sequence) DESC LIMIT ?3",
+         ORDER BY CASE WHEN ?7 = 'events' THEN event_count END DESC,
+                  CASE WHEN ?7 = 'name' THEN page.session END COLLATE NOCASE,
+                  last_id DESC",
     )?;
     let mut sessions = statement
-        .query_map(params![query, before, page_length + 1], |row| {
-            Ok(Session {
-                id: row.get(0)?,
-                adapter: row.get(1)?,
-                events: row.get(2)?,
-                last_sequence: row.get(3)?,
-            })
-        })?
+        .query_map(
+            params![
+                query,
+                before,
+                page_length + 1,
+                project,
+                identity.map(|(adapter, _)| adapter),
+                identity.map(|(_, session)| session),
+                order.sql_key(),
+            ],
+            |row| {
+                let kind: Option<String> = row.get(5)?;
+                let outcome: Option<String> = row.get(6)?;
+                Ok(Session {
+                    id: row.get(0)?,
+                    adapter: row.get(1)?,
+                    events: row.get(2)?,
+                    last_sequence: row.get(3)?,
+                    last_signal: row.get(4)?,
+                    first_signal: row.get(7)?,
+                    status: match (kind.as_deref(), outcome.as_deref()) {
+                        (
+                            Some("agent.session.failed" | "agent.session.completed"),
+                            Some("error"),
+                        )
+                        | (Some("agent.session.failed"), _) => "FAILED",
+                        (Some("agent.session.interrupted"), _)
+                        | (Some("agent.session.completed"), Some("cancelled")) => "INTERRUPTED",
+                        (Some("agent.session.completed"), _) => "COMPLETED",
+                        _ => "UNKNOWN",
+                    },
+                })
+            },
+        )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let next_before = if sessions.len() > usize::from(page_length) {
         sessions.pop();
@@ -249,77 +626,181 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
     const PAGE_LENGTH: u16 = 20;
     const SCOPE: &str = "WITH scoped AS (
         SELECT sequence, payload, payload ->> '$.event_type' AS kind,
-               date(payload ->> '$.timestamp') AS day
+               date(payload ->> '$.timestamp') AS day,
+               (payload ->> '$.attributes.status' IS 'error'
+                OR payload ->> '$.event_type' = 'agent.session.failed') AS has_error,
+               (?1 IS NULL OR (payload ->> '$.source.adapter' = ?1 AND payload ->> '$.session_id' = ?2))
+               AND (?3 IS NULL OR instr(lower(concat_ws(' ',
+                 event_id, payload ->> '$.event_type', payload ->> '$.session_id',
+                 payload ->> '$.project_id', payload ->> '$.source.adapter',
+                 payload ->> '$.attributes.status', payload ->> '$.attributes.model',
+                 payload ->> '$.measurement.metric', payload ->> '$.trace_id',
+                 payload ->> '$.measurement.provenance'
+               )), lower(?3)) > 0)
+               AND (?4 IS NULL OR payload ->> '$.project_id' = ?4)
+               AND (?5 IS NULL OR payload ->> '$.source.adapter' = ?5)
+               AND (?6 IS NULL OR payload ->> '$.trace_id' = ?6)
+               AND (?7 IS NULL OR payload ->> '$.task_id' = ?7) AS matches_scope
         FROM events
-        WHERE (?1 IS NULL OR
-            (payload ->> '$.source.adapter' = ?1 AND payload ->> '$.session_id' = ?2))
-          AND (?3 IS NULL OR instr(lower(concat_ws(' ',
-            event_id, payload ->> '$.event_type', payload ->> '$.session_id',
-            payload ->> '$.project_id', payload ->> '$.source.adapter',
-            payload ->> '$.attributes.status', payload ->> '$.attributes.model',
-            payload ->> '$.measurement.metric'
-          )), lower(?3)) > 0)
     )";
 
     let mut database = open(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let snapshot = database.transaction()?;
     let sessions = if filter.include_sessions {
-        read_sessions(&snapshot, None, None, 100)?.sessions
+        read_sessions(
+            &snapshot,
+            None,
+            None,
+            100,
+            filter.project,
+            None,
+            SessionOrder::Recent,
+        )?
+        .sessions
     } else {
         Vec::new()
     };
 
     let mut totals_query = snapshot.prepare(&format!(
         "{SCOPE} SELECT kind, day, payload ->> '$.measurement.metric',
-                payload -> '$.measurement.value' FROM scoped"
+                payload -> '$.measurement.value', payload ->> '$.measurement.provenance',
+                payload ->> '$.measurement.coverage', payload ->> '$.measurement.semantics',
+                payload ->> '$.measurement.counter_id', payload ->> '$.source.adapter',
+                payload ->> '$.timestamp', matches_scope, payload ->> '$.attributes.status'
+          FROM scoped WHERE (matches_scope AND (NOT ?8 OR has_error))
+              OR payload ->> '$.measurement.semantics' = 'CUMULATIVE_COUNTER'"
     ))?;
-    let mut rows = totals_query.query(params![filter.adapter, filter.session, filter.search])?;
+    let mut rows = totals_query.query(params![
+        filter.adapter,
+        filter.session,
+        filter.search,
+        filter.project,
+        filter.source,
+        filter.trace,
+        filter.task,
+        filter.errors_only
+    ])?;
     let mut totals = Totals::default();
-    let (mut input, mut output) = (None, None);
+    let mut usage = UsageStats::default();
+    let mut snapshots = Vec::new();
     let mut kinds = std::collections::BTreeSet::new();
     let mut days = BTreeMap::new();
     while let Some(row) = rows.next()? {
         let kind: String = row.get(0)?;
         let day: Option<String> = row.get(1)?;
-        kinds.insert(kind.clone());
-        if filter.kind.is_some_and(|selected| selected != kind) {
-            continue;
+        let matches_scope: bool = row.get(10)?;
+        let status: Option<String> = row.get(11)?;
+        let has_error = status.as_deref() == Some("error") || kind == "agent.session.failed";
+        let mut selected = false;
+        if matches_scope
+            && (!filter.errors_only || has_error)
+            && filter
+                .from
+                .is_none_or(|from| day.as_deref().is_some_and(|d| d >= from))
+        {
+            kinds.insert(kind.clone());
+            if filter.kind.is_none_or(|selected| selected == kind) {
+                if let Some(date) = &day {
+                    *days.entry(date.clone()).or_default() += 1;
+                }
+                selected = filter
+                    .day
+                    .is_none_or(|selected| day.as_deref() == Some(selected));
+            }
         }
-        if let Some(date) = &day {
-            *days.entry(date.clone()).or_default() += 1;
+        if selected {
+            totals.events += 1;
+            if has_error {
+                totals.errors += 1;
+            }
         }
-        if filter.day.is_some() && day.as_deref() != filter.day {
-            continue;
-        }
-        totals.events += 1;
         let metric: Option<String> = row.get(2)?;
-        let counter = match metric.as_deref() {
-            Some("input_tokens") => &mut input,
-            Some("output_tokens") => &mut output,
-            _ => continue,
-        };
         let value: Option<String> = row.get(3)?;
-        if let Some(count) = value.and_then(|text| text.parse::<u64>().ok()) {
-            *counter.get_or_insert(0_u128) += u128::from(count);
+        let Some((metric, value)) = metric.zip(value.and_then(|text| text.parse::<u64>().ok()))
+        else {
+            continue;
+        };
+        if !matches!(
+            metric.as_str(),
+            "input_tokens"
+                | "output_tokens"
+                | "cached_tokens"
+                | "reasoning_tokens"
+                | "cache_creation_tokens"
+                | "cache_read_tokens"
+                | "requests"
+        ) {
+            continue;
+        }
+        let semantics: Option<String> = row.get(6)?;
+        if !selected && semantics.as_deref() != Some("CUMULATIVE_COUNTER") {
+            continue;
+        }
+        let provenance: String = row.get(4)?;
+        let coverage: Option<String> = row.get(5)?;
+        let complete = coverage.as_deref() == Some("complete");
+        if semantics.as_deref() == Some("CUMULATIVE_COUNTER") {
+            let stamp: String = row.get(9)?;
+            snapshots.push(CounterSnapshot {
+                time: OffsetDateTime::parse(&stamp, &Rfc3339)?,
+                source: row.get(8)?,
+                id: row.get(7)?,
+                metric,
+                value,
+                provenance,
+                complete,
+                selected,
+                day,
+            });
+        } else {
+            let delta =
+                matches!(semantics.as_deref(), None | Some("DELTA_COUNTER")).then_some(value);
+            let source: String = row.get(8)?;
+            usage.add(
+                &metric,
+                day.as_deref(),
+                &source,
+                delta,
+                &provenance,
+                complete,
+            );
         }
     }
-    totals.input_tokens = input.map(|count| count.to_string());
-    totals.output_tokens = output.map(|count| count.to_string());
+    apply_snapshots(&mut usage, snapshots);
+    totals.usage = usage
+        .totals
+        .into_iter()
+        .map(|(metric, sum)| (metric, sum.into()))
+        .collect();
+    totals.input_tokens = totals
+        .usage
+        .get("input_tokens")
+        .and_then(|usage| usage.value.clone());
+    totals.output_tokens = totals
+        .usage
+        .get("output_tokens")
+        .and_then(|usage| usage.value.clone());
 
     let mut timeline_query = snapshot.prepare(&format!(
         "{SCOPE} SELECT sequence, payload, payload -> '$.measurement.value' FROM scoped
-         WHERE (?4 IS NULL OR kind = ?4) AND (?5 IS NULL OR day = ?5)
-           AND (?6 IS NULL OR sequence < ?6)
-         ORDER BY sequence DESC LIMIT ?7"
+         WHERE matches_scope AND (?8 IS NULL OR kind = ?8) AND (?9 IS NULL OR day = ?9)
+           AND (?10 IS NULL OR day >= ?10) AND (?11 IS NULL OR sequence < ?11) AND (NOT ?13 OR has_error)
+         ORDER BY sequence DESC LIMIT ?12"
     ))?;
     let mut rows = timeline_query.query(params![
         filter.adapter,
         filter.session,
         filter.search,
+        filter.project,
+        filter.source,
+        filter.trace,
+        filter.task,
         filter.kind,
         filter.day,
+        filter.from,
         filter.before,
-        PAGE_LENGTH + 1
+        PAGE_LENGTH + 1,
+        filter.errors_only
     ])?;
     let mut events = Vec::with_capacity(usize::from(PAGE_LENGTH));
     let mut next_before = None;
@@ -344,12 +825,179 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
         .map(|(date, events)| Day { date, events })
         .collect::<Vec<_>>();
     activity.reverse();
+    let mut usage_activity = usage
+        .days
+        .into_iter()
+        .rev()
+        .take(14)
+        .map(|(date, (input, output))| {
+            let input: Usage = input.into();
+            let output: Usage = output.into();
+            UsageDay {
+                date,
+                input_tokens: input.value,
+                output_tokens: output.value,
+                partial: input.partial || output.partial,
+            }
+        })
+        .collect::<Vec<_>>();
+    usage_activity.reverse();
+    let usage_by_source = usage
+        .sources
+        .into_iter()
+        .map(|(adapter, (input, output))| {
+            let input: Usage = input.into();
+            let output: Usage = output.into();
+            UsageSource {
+                adapter,
+                input_tokens: input.value,
+                output_tokens: output.value,
+                partial: input.partial || output.partial,
+            }
+        })
+        .collect();
+    let session = if filter.before.is_none() {
+        if let Some(identity) = filter.adapter.zip(filter.session) {
+            read_sessions(
+                &snapshot,
+                None,
+                None,
+                1,
+                filter.project,
+                Some(identity),
+                SessionOrder::Recent,
+            )?
+            .sessions
+            .into_iter()
+            .next()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     Ok(DashboardPage {
         sessions,
+        session,
         totals,
         events,
         next_before,
         kinds: kinds.into_iter().take(100).collect(),
         activity,
+        usage_activity,
+        usage_by_source,
     })
+}
+
+impl UsageTotal {
+    fn add(&mut self, delta: Option<u64>, provenance: &str, complete: bool) {
+        let trusted = match provenance {
+            "MEASURED" => {
+                self.measured += 1;
+                true
+            }
+            "REPORTED" => {
+                self.reported += 1;
+                true
+            }
+            "ESTIMATED" => {
+                self.estimated += 1;
+                false
+            }
+            "INFERRED" => {
+                self.inferred += 1;
+                false
+            }
+            _ => false,
+        };
+        self.partial |= !complete;
+        if let Some(delta) = delta.filter(|_| trusted) {
+            *self.value.get_or_insert(0) += u128::from(delta);
+        } else {
+            self.excluded += 1;
+        }
+    }
+}
+
+struct CounterSnapshot {
+    time: OffsetDateTime,
+    source: String,
+    id: String,
+    metric: String,
+    value: u64,
+    provenance: String,
+    complete: bool,
+    selected: bool,
+    day: Option<String>,
+}
+
+#[derive(Default)]
+struct UsageStats {
+    totals: BTreeMap<String, UsageTotal>,
+    days: BTreeMap<String, (UsageTotal, UsageTotal)>,
+    sources: BTreeMap<String, (UsageTotal, UsageTotal)>,
+}
+
+impl UsageStats {
+    fn add(
+        &mut self,
+        metric: &str,
+        day: Option<&str>,
+        source: &str,
+        delta: Option<u64>,
+        provenance: &str,
+        complete: bool,
+    ) {
+        self.totals
+            .entry(metric.to_owned())
+            .or_default()
+            .add(delta, provenance, complete);
+        let input = match metric {
+            "input_tokens" => true,
+            "output_tokens" => false,
+            _ => return,
+        };
+        let add = |pair: &mut (UsageTotal, UsageTotal)| {
+            let sum = if input { &mut pair.0 } else { &mut pair.1 };
+            sum.add(delta, provenance, complete);
+        };
+        if let Some(day) = day {
+            add(self.days.entry(day.to_owned()).or_default());
+        }
+        add(self.sources.entry(source.to_owned()).or_default());
+    }
+}
+
+fn apply_snapshots(usage: &mut UsageStats, mut snapshots: Vec<CounterSnapshot>) {
+    snapshots.sort_unstable_by_key(|entry| (entry.time, entry.value));
+    let mut high_water = HashMap::new();
+    for entry in &snapshots {
+        let mut delta = None;
+        let mut complete = entry.complete;
+        if matches!(entry.provenance.as_str(), "REPORTED" | "MEASURED") {
+            let mark = high_water
+                .entry((&entry.source, &entry.id, &entry.metric))
+                .or_insert(None);
+            if let Some((previous, previous_complete)) = *mark {
+                delta = entry.value.checked_sub(previous);
+                complete &= previous_complete;
+                if delta.is_none() {
+                    *mark = Some((previous, false));
+                }
+            }
+            if mark.is_none_or(|(previous, _)| entry.value >= previous) {
+                *mark = Some((entry.value, entry.complete));
+            }
+        }
+        if entry.selected {
+            usage.add(
+                &entry.metric,
+                entry.day.as_deref(),
+                &entry.source,
+                delta,
+                &entry.provenance,
+                complete,
+            );
+        }
+    }
 }
