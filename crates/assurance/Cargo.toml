@@ -1,0 +1,15 @@
+[package]
+name = "adk-assurance"
+version = "3.0.0-alpha.3"
+edition = "2024"
+license = "MIT"
+description = "Pure domain core of the Agentic Discipline control plane (ADK3-210): task transitions, authority, claims, path policy, evidence freshness and completion proof"
+publish = false
+
+[dependencies]
+regex = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
