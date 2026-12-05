@@ -365,16 +365,68 @@
       "evidence_in": [
         "TECHNICAL_OPPORTUNITIES.md"
       ]
+    },
+    {
+      "url": "https://github.com/paladini/specgov",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "consulted_on": "2026-12-05",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md",
+        "COMPETITIVE_ANALYSIS.md",
+        "GAP_CLOSURE.md"
+      ]
+    },
+    {
+      "url": "https://github.com/ai-sdlc-framework/ai-sdlc",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "consulted_on": "2026-12-05",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md",
+        "COMPETITIVE_ANALYSIS.md",
+        "GAP_CLOSURE.md"
+      ]
+    },
+    {
+      "url": "https://www.npmjs.com/package/specgov",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "consulted_on": "2026-12-05",
+      "evidence_in": [
+        "GAP_CLOSURE.md"
+      ]
+    },
+    {
+      "url": "https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "consulted_on": "2026-12-05",
+      "evidence_in": [
+        "GAP_CLOSURE.md",
+        "data/competitors-github-2026-12-05.json"
+      ]
     }
   ],
   "unresolved": [
     {
       "name": "SpecGov",
-      "reason": "No unambiguous primary source found"
+      "status": "resolved_by_exact_name",
+      "resolution": "https://github.com/paladini/specgov",
+      "reason": "Only exact-name match on GitHub search and npm (package specgov, repository paladini/specgov). The originating request is not in the repository, so intent is inferred from name and domain."
     },
     {
       "name": "SDLC",
-      "reason": "Candidate identified but intended project identity unconfirmed"
+      "status": "unresolvable_without_owner",
+      "candidates": [
+        "https://github.com/mschwar/SDLC",
+        "https://github.com/ai-sdlc-framework/ai-sdlc"
+      ],
+      "reason": "The originating request that named SDLC is not recorded in the repository (MASTER_PROMPT.md does not mention it). 'SDLC' is a generic term; two candidates match by exact name and by domain. The owner must name the intended project."
     }
   ]
 }
