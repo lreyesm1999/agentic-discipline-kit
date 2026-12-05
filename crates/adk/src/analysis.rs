@@ -303,7 +303,7 @@ fn analyse(
     if let (Some(first), Some((_, last))) = (first_at, &previous) {
         time.span_milliseconds = Some(milliseconds(*last - first));
     }
-    gaps.sort_by(|left, right| right.milliseconds.cmp(&left.milliseconds));
+    gaps.sort_by_key(|gap| std::cmp::Reverse(gap.milliseconds));
     gaps.retain(|gap| gap.milliseconds > 0);
     gaps.truncate(MAX_GAPS);
     time.longest_gaps = gaps;
