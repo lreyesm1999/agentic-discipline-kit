@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const { spawn, execFileSync } = require("node:child_process");
 const { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
@@ -11,23 +12,58 @@ const { chromium } = require(process.env.ADK_PLAYWRIGHT_MODULE || "playwright");
 const binary = process.env.ADK_BROWSER_BINARY;
 const screenshots = process.env.ADK_BROWSER_SCREENSHOTS;
 const executablePath = process.env.ADK_CHROMIUM;
-const root = mkdtempSync(path.join(os.tmpdir(), "adk-browser-"));
+// On a Windows host whose build lives in WSL, ADK_BROWSER_WSL names the distribution: the Linux
+// binary runs through wsl.exe and the scratch files stay inside that distribution.
+const wsl = process.env.ADK_BROWSER_WSL;
+const share = wsl ? "\\\\wsl.localhost\\" + wsl : "";
+const root = mkdtempSync(path.join(wsl ? path.join(share, "tmp") : os.tmpdir(), "adk-browser-"));
 const optional = { timeout: 10000 };
 const children = [];
 
+function native(value) {
+  return wsl && value.startsWith(share) ? value.slice(share.length).replaceAll("\\", "/") : value;
+}
+
+function command(args) {
+  return wsl ? ["wsl.exe", ["-d", wsl, "--cd", "/", "--exec", binary, ...args.map(native)]] : [binary, args];
+}
+
 function run(directory, ...args) {
-  return execFileSync(binary, ["--data-dir", directory, ...args], { encoding: "utf8" });
+  const [program, list] = command(["--data-dir", directory, ...args]);
+  return execFileSync(program, list, { encoding: "utf8" });
 }
 
 async function start(directory, ...args) {
-  const child = spawn(binary, ["--data-dir", directory, "ui", "--no-open", ...args], {
+  const [program, list] = command(["--data-dir", directory, "ui", "--no-open", ...args]);
+  const child = spawn(program, list, {
     stdio: ["ignore", "pipe", "inherit"], windowsHide: true,
   });
   children.push(child);
   const lines = createInterface({ input: child.stdout });
   const [url] = await once(lines, "line", { signal: AbortSignal.timeout(10000) });
   assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/#[a-f0-9]{64}$/);
+  await listening(Number(new URL(url).port));
   return { child, url };
+}
+
+// Through wsl.exe the port reaches the host a moment after the address is printed.
+async function listening(port) {
+  const deadline = Date.now() + 10000;
+  for (;;) {
+    const open = await new Promise((resolve) => {
+      const socket = net.connect({ host: "127.0.0.1", port });
+      const finish = (value) => {
+        socket.destroy();
+        resolve(value);
+      };
+      socket.once("connect", () => finish(true));
+      socket.once("error", () => finish(false));
+      socket.setTimeout(1000, () => finish(false));
+    });
+    if (open) return;
+    assert.ok(Date.now() < deadline, "the dashboard port did not open");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 }
 
 async function capture(page, file, fullPage = true) {
@@ -64,6 +100,121 @@ async function checkOverviewLayout(page, width, mode) {
   const recent = await page.locator("#recent-sessions").boundingBox();
   assert.ok(recent && recent.y + recent.height <= 870);
   await capture(page, "resumen-" + mode + "-" + width + ".png");
+}
+
+// Screen-reader structure of what is on screen: one main region, named landmarks that do not
+// repeat a name, a name on every control and table, header cells with a scope, no control
+// hidden from assistive technology and no tab order forced with a positive tabindex.
+async function checkSemantics(page, label) {
+  const report = await page.evaluate(() => {
+    // checkVisibility also hides the contents of a closed <details>.
+    const shown = (node) => node.checkVisibility({ visibilityProperty: true });
+    const name = (node) => {
+      const by = node.getAttribute("aria-labelledby");
+      if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent || "").join(" ").trim();
+      if (node.getAttribute("aria-label")) return node.getAttribute("aria-label").trim();
+      if (node.labels?.length) return [...node.labels].map((item) => item.textContent).join(" ").trim();
+      return (node.textContent || "").trim() || node.title || "";
+    };
+    const describe = (node) => node.tagName.toLowerCase() + (node.id ? "#" + node.id : "")
+      + (typeof node.className === "string" && node.className ? "." + node.className.trim().split(/\s+/).join(".") : "");
+    const controls = [...document.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]")]
+      .filter((node) => !node.disabled && node.tabIndex >= 0 && shown(node));
+    const landmarks = [...document.querySelectorAll("nav, aside, [role='region'], [role='search'], form[aria-label]")]
+      .filter(shown).map((node) => (node.getAttribute("role") || node.tagName.toLowerCase()) + ":" + name(node));
+    return {
+      mains: [...document.querySelectorAll("main, [role='main']")].length,
+      unnamedLandmarks: landmarks.filter((item) => item.endsWith(":")),
+      repeatedLandmarks: landmarks.filter((item, index) => landmarks.indexOf(item) !== index),
+      unnamedControls: controls.filter((node) => !name(node)).map(describe),
+      hiddenControls: controls.filter((node) => node.closest("[aria-hidden='true']")).map(describe),
+      positiveTabindex: [...document.querySelectorAll("[tabindex]")].filter((node) => node.tabIndex > 0).map(describe),
+      tables: [...document.querySelectorAll("table")].filter(shown)
+        .filter((table) => !name(table) || !table.querySelector("th") || [...table.querySelectorAll("th")].some((cell) => !cell.scope))
+        .map(describe),
+      title: document.getElementById("title").textContent.trim(),
+      language: document.documentElement.lang,
+    };
+  });
+  const { title, language, ...problems } = report;
+  assert.ok(title, label + ": page heading");
+  assert.ok(language, label + ": document language");
+  assert.deepEqual(problems, {
+    mains: 1, unnamedLandmarks: [], repeatedLandmarks: [], unnamedControls: [], hiddenControls: [],
+    positiveTabindex: [], tables: [],
+  }, label);
+}
+
+// Tab reaches every visible control once, in document order, and each one shows a focus ring.
+async function checkKeyboard(page, label) {
+  const total = await page.evaluate(() => {
+    // checkVisibility also hides the contents of a closed <details>.
+    const shown = (node) => node.checkVisibility({ visibilityProperty: true });
+    for (const node of document.querySelectorAll("[data-tab-check]")) delete node.dataset.tabCheck;
+    const controls = [...document.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]")]
+      .filter((node) => !node.disabled && node.tabIndex >= 0 && shown(node) && !node.closest("[inert], dialog:not([open])"));
+    controls.forEach((node, index) => { node.dataset.tabCheck = String(index); });
+    controls[0]?.focus();
+    return controls.length;
+  });
+  assert.ok(total > 1, label + ": controls");
+  // Start from the first control, then come back to it with the keyboard so its ring shows.
+  await page.keyboard.press("Tab");
+  const reached = [];
+  const unmarked = [];
+  for (let press = 0; reached.length < total && press < total * 4; press += 1) {
+    await page.keyboard.press(press === 0 ? "Shift+Tab" : "Tab");
+    const focus = await page.evaluate(() => {
+      const node = document.activeElement;
+      const ringOf = (style) => (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0)
+        || (style.boxShadow && style.boxShadow !== "none");
+      // Search fields draw the ring on the field around the input.
+      const ring = ringOf(getComputedStyle(node)) || Boolean(node.closest(".search-field") && ringOf(getComputedStyle(node.closest(".search-field"))));
+      return { index: node.dataset.tabCheck, ring, name: node.id || node.className || node.tagName, segmented: node.type === "date" };
+    });
+    // Tab walks the day, month and year of a date field before leaving it.
+    if (focus.segmented && focus.index === reached.at(-1)) continue;
+    reached.push(focus.index);
+    if (!focus.ring) unmarked.push(focus.name);
+  }
+  const expected = Array.from({ length: total }, (_, index) => String(index));
+  assert.deepEqual(reached, expected, label + ": tab order");
+  assert.deepEqual(unmarked, [], label + ": focus ring");
+}
+
+// With a translated language, no visible text or label is still the Spanish source of a
+// translated message: everything built on screen went through the dictionary.
+async function checkTranslated(page, label) {
+  const leftovers = await page.evaluate(() => {
+    const column = translatedLanguages.indexOf(document.documentElement.lang);
+    const shown = (node) => node.checkVisibility();
+    const pending = (value) => {
+      const target = window.observerMessages[value.trim()];
+      return Boolean(target && target[column] !== value.trim());
+    };
+    const found = new Set();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest("[translate='no'], script, style") || !shown(parent)) continue;
+      if (pending(node.data)) found.add(node.data.trim());
+    }
+    for (const node of document.body.querySelectorAll("[aria-label], [title], [placeholder]")) {
+      if (node.closest("[translate='no']") || !shown(node)) continue;
+      for (const attribute of ["aria-label", "title", "placeholder"]) {
+        const value = node.getAttribute(attribute);
+        if (value && pending(value)) found.add(attribute + "=" + value.trim());
+      }
+    }
+    return [...found];
+  });
+  assert.deepEqual(leftovers, [], label);
+}
+
+async function showView(page, hash) {
+  await page.evaluate((target) => { location.hash = target; }, hash);
+  await page.waitForFunction((target) => location.hash === target, "#" + hash, optional);
+  await ready(page);
 }
 
 async function main() {
@@ -183,7 +334,27 @@ async function main() {
     await page.getByRole("button", { name: "observer-dashboard" }).click();
     await visible(page, "#session-actions");
     await page.locator("#session-state").getByText("Completada").waitFor(optional);
+    // The detail lists the latest events of the session and its facts, from the same local API.
+    const recentEvents = page.getByRole("table", { name: "Eventos recientes" });
+    await recentEvents.waitFor(optional);
+    assert.equal(await recentEvents.locator("tbody tr").count(), 6);
+    const sessionFacts = await page.locator("#session-info").innerText();
+    assert.match(sessionFacts, /agentic-discipline-kit/);
+    assert.match(sessionFacts, /Herramienta completada/);
+    assert.equal(await page.locator("#session-events-link").getAttribute("href"), "#sessions/demo/observer-dashboard/activity");
     await capture(page, "detalle-sesion-claro.png");
+    const firstEvent = recentEvents.locator(".event-button").first();
+    const firstEventId = await firstEvent.getAttribute("data-event-id");
+    await firstEvent.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => location.hash === "#sessions/demo/observer-dashboard/activity", null, optional);
+    await ready(page);
+    assert.equal(await page.locator("#query").inputValue(), firstEventId);
+    assert.equal(await page.locator("#events tr").count(), 1);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "title");
+    await page.goBack();
+    await recentEvents.waitFor(optional);
+    await ready(page);
     await page.getByRole("button", { name: "Abrir línea de tiempo" }).click();
     await visible(page, "#records");
     await ready(page);
@@ -254,6 +425,43 @@ async function main() {
     await openView(page, "Tareas");
     assert.equal(await page.locator("#navigation").isVisible(), false);
     assert.equal(await page.evaluate(() => document.activeElement.id), "title");
+
+    // Every view, in the dark theme: screen-reader structure and a complete keyboard path.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("button", { name: "Expandir navegación" }).click();
+    const sweep = ["overview", "planning", "tasks", "tasks/ADK3-110", "development", "quality", "improvements", "sessions",
+      "sessions/demo/observer-dashboard", "activity", "usage", "agents", "projects", "settings", "missing-page"];
+    for (const view of sweep) {
+      await showView(page, view);
+      await checkSemantics(page, view);
+      await checkKeyboard(page, view);
+    }
+    // A link chosen with the keyboard moves focus to the new page heading, and Tab continues in the page.
+    await page.getByRole("navigation", { name: "Páginas de Observer" }).getByRole("link", { name: "Sesiones", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { name: "Sesiones", level: 1 }).waitFor(optional);
+    await ready(page);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "title");
+    await page.keyboard.press("Tab");
+    assert.ok(await page.evaluate(() => document.querySelector("main").contains(document.activeElement)));
+
+    // The shipped languages reach every view: nothing visible keeps its Spanish source.
+    for (const code of ["en", "it", "pt", "de", "fr"]) {
+      await showView(page, "settings");
+      await page.locator("#language").selectOption(code);
+      await page.waitForFunction((value) => document.documentElement.lang === value, code, optional);
+      await ready(page);
+      for (const view of code === "en" ? sweep : ["overview", "sessions/demo/observer-dashboard", "activity", "usage", "settings"]) {
+        await showView(page, view);
+        await checkTranslated(page, code + " " + view);
+        if (code === "en") await checkSemantics(page, "en " + view);
+      }
+      await showView(page, "sessions/demo/observer-dashboard");
+      await capture(page, "detalle-sesion-" + code + ".png", false);
+    }
+    await showView(page, "settings");
+    await page.locator("#language").selectOption("es");
+    await page.getByRole("heading", { name: "Ajustes", level: 1 }).waitFor(optional);
     assert.deepEqual(faults, []);
     await page.close();
 
@@ -291,7 +499,8 @@ async function main() {
     })).join("\n") + "\n");
     run(directory, "observe", "--input", batch);
     await visible(live, "#newest");
-    await live.getByText("Hay eventos nuevos", { exact: true }).waitFor(optional);
+    await live.locator("#connection-label").getByText("Hay eventos nuevos", { exact: true }).waitFor(optional);
+    assert.equal(await live.locator("#announcer").evaluate((node) => node.textContent), "Hay eventos nuevos");
     assert.equal(await live.locator("#records").isVisible(), false);
     assert.equal(pausedDashboardReads, 0);
     live.off("request", countDashboardReads);
@@ -342,10 +551,16 @@ async function main() {
     await live.route("**/api/v1/status", (route) => route.abort());
     await live.waitForFunction(() => document.getElementById("connection").dataset.state === "offline", null, optional);
     assert.equal(await live.locator("#events tr").count(), 1);
+    // Screen readers hear the loss and the recovery through the polite status region.
+    const announced = () => live.locator("#announcer").evaluate((node) => node.textContent);
+    assert.equal(await live.locator("#announcer").getAttribute("role"), "status");
+    assert.match(await announced(), /^Se perdió la conexión con Observer\./);
     await live.unroute("**/api/v1/status");
     await live.getByRole("button", { name: "Reintentar" }).click();
     await ready(live);
     assert.equal(await live.locator("#events tr").count(), 1);
+    await live.waitForFunction(() => document.getElementById("announcer").textContent.startsWith("Conexión restablecida"), null, optional);
+    await checkSemantics(live, "actividad recuperada");
     console.log("Observer browser checks passed.");
   } finally {
     await browser.close();
@@ -363,5 +578,13 @@ main().catch((error) => {
       await closed;
     }
   }));
+  // Ending wsl.exe does not always end the Linux process it started.
+  if (wsl) {
+    try {
+      execFileSync("wsl.exe", ["-d", wsl, "--cd", "/", "--exec", "pkill", "-f", "--", "--data-dir " + native(root)], { timeout: 15000 });
+    } catch {
+      // Nothing left to stop.
+    }
+  }
   rmSync(root, { recursive: true, force: true });
 });
