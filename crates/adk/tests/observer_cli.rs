@@ -406,3 +406,71 @@ fn codex_sessions_directory_imports_every_supported_rollout_once() {
     let status = json_output(command(root.path()).arg("status").output().unwrap());
     assert_eq!(status["events"], 9);
 }
+
+#[test]
+fn codex_sessions_are_assigned_to_their_project_by_name_only() {
+    let root = TempDir::new().unwrap();
+    let sessions = root.path().join("sessions");
+    let write = |name: &str, id: &str, extra: Value| {
+        let mut payload = json!({"id": id, "cli_version": "0.171.0-alpha.13.2"});
+        for (key, value) in extra.as_object().unwrap() {
+            payload[key] = value.clone();
+        }
+        let meta = json!({"type": "session_meta", "timestamp": "2026-12-01T10:00:00Z", "payload": payload});
+        let usage = json!({
+            "type": "event_msg", "timestamp": "2026-12-01T10:00:01Z",
+            "payload": {"type": "token_count", "info": {"total_token_usage": {
+                "input_tokens": 10, "output_tokens": 2
+            }}},
+        });
+        fs::create_dir_all(&sessions).unwrap();
+        fs::write(sessions.join(name), format!("{meta}\n{usage}\n")).unwrap();
+    };
+    write(
+        "rollout-git.jsonl",
+        "12345678-1234-4321-9876-0123456789ab",
+        json!({"cwd": r"C:\Users\private-user\Work\checkout", "git": {
+            "repository_url": "https://github.com/someone/Agentic-Discipline-Kit.git"
+        }}),
+    );
+    write(
+        "rollout-folder.jsonl",
+        "22345678-1234-4321-9876-0123456789ab",
+        json!({"cwd": "/home/private-user/My Project (v2)/"}),
+    );
+    write(
+        "rollout-none.jsonl",
+        "32345678-1234-4321-9876-0123456789ab",
+        json!({}),
+    );
+
+    json_lines(
+        &command(root.path())
+            .args(["observe-codex", "--sessions-dir"])
+            .arg(&sessions)
+            .output()
+            .unwrap(),
+    );
+    let export = command(root.path())
+        .args(["export", "--all"])
+        .output()
+        .unwrap();
+    let exported = String::from_utf8(export.stdout).unwrap();
+    assert!(!exported.contains("private-user"), "{exported}");
+    let mut projects = std::collections::BTreeMap::<String, usize>::new();
+    for line in exported.lines() {
+        let event: Value = serde_json::from_str(line).unwrap();
+        let project = event["project_id"].as_str().unwrap_or("<none>").to_string();
+        *projects.entry(project).or_default() += 1;
+    }
+    assert_eq!(
+        projects,
+        [
+            ("<none>", 3),
+            ("agentic-discipline-kit", 3),
+            ("my-project-v2", 3)
+        ]
+        .map(|(name, count)| (name.to_string(), count))
+        .into()
+    );
+}

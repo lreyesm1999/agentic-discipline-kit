@@ -18,7 +18,7 @@ use crate::{
 /// adapter: 0.151.0 up to the 0.173 line, pre-releases included.
 const OLDEST_CLI: (u64, u64, u64) = (0, 151, 0);
 const NEWEST_CLI_MINOR: (u64, u64) = (0, 173);
-const ADAPTER_VERSION: &str = "1";
+const ADAPTER_VERSION: &str = "2";
 const MAX_LINES: usize = 128;
 const MAX_BATCH_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_LINE_BYTES: usize = 1024 * 1024;
@@ -37,6 +37,13 @@ struct Record<'a> {
 struct Metadata<'a> {
     id: &'a str,
     cli_version: &'a str,
+    cwd: Option<String>,
+    git: Option<Repository>,
+}
+
+#[derive(Deserialize)]
+struct Repository {
+    repository_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -219,6 +226,8 @@ fn process(store: &mut CodexStore, path: &Path, key: &str) -> Result<Progress> {
         return Err("unsupported Codex rollout version; expected 0.151.0 to 0.173.x".into());
     }
     let session = digest("codex-session", metadata.id.to_ascii_lowercase().as_bytes());
+    let project = project_name(&metadata);
+    let project = project.as_deref();
     let signature = digest("rollout-header", &line);
     let previous = store.cursor(key)?;
     let resume = match &previous {
@@ -236,7 +245,7 @@ fn process(store: &mut CodexStore, path: &Path, key: &str) -> Result<Progress> {
     let mut offset = if resume {
         previous.as_ref().ok_or("missing rollout cursor")?.offset
     } else {
-        events.push(normalize(&session, header.timestamp, &now, None)?);
+        events.push(normalize(&session, project, header.timestamp, &now, None)?);
         i64::try_from(line.len())?
     };
     source.seek(SeekFrom::Start(offset.try_into()?))?;
@@ -249,7 +258,7 @@ fn process(store: &mut CodexStore, path: &Path, key: &str) -> Result<Progress> {
                 length
             }
             Line::Complete(length) => {
-                match usage_events(&line, &session, &now) {
+                match usage_events(&line, &session, project, &now) {
                     Ok(batch) if batch.is_empty() => counts.skipped += 1,
                     Ok(batch) => events.extend(batch),
                     Err(_) => counts.invalid += 1,
@@ -341,7 +350,12 @@ fn parse_record(line: &[u8]) -> Option<Record<'_>> {
     serde_json::from_slice(line).ok()
 }
 
-fn usage_events(line: &[u8], session: &str, now: &str) -> Result<Vec<event::Event>> {
+fn usage_events(
+    line: &[u8],
+    session: &str,
+    project: Option<&str>,
+    now: &str,
+) -> Result<Vec<event::Event>> {
     let record = parse_record(line).ok_or("invalid Codex record")?;
     if record.kind != "event_msg" {
         return Ok(Vec::new());
@@ -362,12 +376,13 @@ fn usage_events(line: &[u8], session: &str, now: &str) -> Result<Vec<event::Even
     ]
     .into_iter()
     .filter_map(|(metric, value)| value.map(|value| (metric, value)))
-    .map(|counter| normalize(session, record.timestamp, now, Some(counter)))
+    .map(|counter| normalize(session, project, record.timestamp, now, Some(counter)))
     .collect()
 }
 
 fn normalize(
     session: &str,
+    project: Option<&str>,
     timestamp: &str,
     now: &str,
     counter: Option<(&str, u64)>,
@@ -390,12 +405,54 @@ fn normalize(
             "semantics": "CUMULATIVE_COUNTER", "counter_id": session,
         }),
     };
-    event::decode(&serde_json::to_vec(&json!({
+    let mut event = json!({
         "schema_version": 1, "event_id": digest("codex-event", key.as_bytes()),
         "event_type": kind, "timestamp": timestamp, "received_at": now, "session_id": session,
         "source": { "adapter": "codex", "adapter_version": ADAPTER_VERSION },
         "attributes": { "provider": "openai" }, "measurement": measurement,
-    }))?)
+    });
+    if let Some(project) = project {
+        event["project_id"] = json!(project);
+    }
+    event::decode(&serde_json::to_vec(&event)?)
+}
+
+/// The project a session belongs to: the repository name from its Git remote, otherwise the
+/// name of its working folder. Only that last name is kept, never the path or the remote URL.
+fn project_name(metadata: &Metadata) -> Option<String> {
+    let last = |value: &str| {
+        value
+            .trim_end_matches(['/', '\\'])
+            .rsplit(['/', '\\', ':'])
+            .next()
+            .map(str::to_owned)
+    };
+    let repository = metadata
+        .git
+        .as_ref()
+        .and_then(|git| git.repository_url.as_deref())
+        .and_then(last)
+        .map(|name| name.strip_suffix(".git").unwrap_or(&name).to_owned());
+    [repository, metadata.cwd.as_deref().and_then(last)]
+        .into_iter()
+        .flatten()
+        .find_map(|name| project_id(&name))
+}
+
+fn project_id(name: &str) -> Option<String> {
+    let mut id = String::with_capacity(name.len());
+    for character in name.chars().flat_map(char::to_lowercase) {
+        if character.is_ascii_alphanumeric() || matches!(character, '.' | '_') {
+            id.push(character);
+        } else if !id.is_empty() && !id.ends_with('-') {
+            id.push('-');
+        }
+    }
+    let id = id.trim_end_matches(['-', '.', '_']);
+    let id = &id[..id.len().min(128)];
+    let id = id.trim_end_matches(['-', '.', '_']);
+    (id.starts_with(|first: char| first.is_ascii_alphanumeric()) && event::valid_id(id))
+        .then(|| id.to_owned())
 }
 
 fn supported_cli(version: &str) -> bool {
