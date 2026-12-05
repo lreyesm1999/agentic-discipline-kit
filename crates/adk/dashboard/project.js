@@ -45,7 +45,7 @@ function projectMetric(label, value, note = "", { href, tone, symbol = "activity
 }
 
 function phaseLabel(phase) {
-  return "Fase " + phase + " · " + (phaseNames[phase] || "Proyecto");
+  return t("Fase {n}", { n: phase }) + " · " + tr(phaseNames[phase] || "Proyecto");
 }
 
 function taskLink(id, label = id, tab = "summary") {
@@ -176,7 +176,7 @@ function renderProjectSummary(catalog) {
   const columns = text("div", "", "project-columns");
   columns.append(
     projectPanel("Avance por fase", phases, "Tareas con pruebas o completadas", "target"),
-    projectPanel("Estado de tareas", status, number.format(catalog.tasks.length) + " en la hoja de ruta", "tasks"),
+    projectPanel("Estado de tareas", status, t("{count} en la hoja de ruta", { count: number.format(catalog.tasks.length) }), "tasks"),
   );
   el("project-summary").replaceChildren(columns);
 }
@@ -217,13 +217,13 @@ function stackedBar(tasks) {
   const counts = columnCounts(tasks);
   bar.setAttribute("role", "img");
   bar.setAttribute("aria-label", counts.filter(([, , count]) => count)
-    .map(([, name, count]) => number.format(count) + " " + name.toLowerCase()).join(", ") || "Sin tareas");
+    .map(([, name, count]) => number.format(count) + " " + tr(name).toLowerCase()).join(", ") || tr("Sin tareas"));
   for (const [key, name, count] of counts) {
     if (!count) continue;
     const segment = text("span", "", "stack-segment");
     segment.dataset.column = key;
     segment.style.flexGrow = String(count);
-    segment.title = name + ": " + number.format(count);
+    segment.title = tr(name) + ": " + number.format(count);
     bar.append(segment);
   }
   return bar;
@@ -246,9 +246,9 @@ function renderPlanningSummary(catalog) {
   const current = phases.find(([, items]) => phaseState(items) !== "done");
   el("planning-summary").replaceChildren(
     projectMetric("Fases", number.format(phases.length),
-      current ? "En curso: " + (phaseNames[current[0]] || "Fase " + current[0]) : "Todas entregadas", { symbol: "calendar" }),
+      current ? t("En curso: {phase}", { phase: tr(phaseNames[current[0]] || "") || t("Fase {n}", { n: current[0] }) }) : "Todas entregadas", { symbol: "calendar" }),
     projectMetric("Tareas", number.format(tasks.length), "", { href: "#tasks", symbol: "tasks" }),
-    projectMetric("Entregadas", share + " %", number.format(delivered) + " de " + number.format(tasks.length),
+    projectMetric("Entregadas", share + " %", t("{count} de {total}", { count: number.format(delivered), total: number.format(tasks.length) }),
       { tone: "positive", symbol: "check" }),
     projectMetric("Con impedimentos", number.format(blocked), "", {
       href: "#tasks", tone: blocked ? "warning" : undefined, symbol: "alert",
@@ -310,9 +310,10 @@ function renderRoadmap(catalog) {
     if (state === "done") marker.append(icon("check"));
     else marker.textContent = String(phase);
     const title = text("span", "", "roadmap-title");
-    const meta = [tasks.length + (tasks.length === 1 ? " tarea" : " tareas")];
-    if (blocked) meta.push(blocked + " con impedimentos");
-    title.append(text("strong", phaseNames[phase] || "Fase " + phase), text("span", "Fase " + phase + " · " + meta.join(" · "), "roadmap-meta"));
+    const meta = [tn(tasks.length, "{n} tarea", "{n} tareas")];
+    if (blocked) meta.push(t("{n} con impedimentos", { n: blocked }));
+    title.append(text("strong", tr(phaseNames[phase] || "") || t("Fase {n}", { n: phase })),
+      text("span", t("Fase {n}", { n: phase }) + " · " + meta.join(" · "), "roadmap-meta"));
     const progress = text("span", "", "roadmap-progress");
     progress.append(stackedBar(tasks), text("span", delivered + " / " + tasks.length, "numeric"));
     summary.append(marker, title, progress, icon("chevron", "roadmap-chevron"));
@@ -377,12 +378,12 @@ function renderGantt(catalog) {
     toggle.dataset.phase = String(phase);
     toggle.setAttribute("aria-expanded", String(expanded));
     toggle.append(icon("chevron", "gantt-chevron"), text("strong", phaseLabel(phase)));
-    label.append(toggle, text("span", tasks.length + (tasks.length === 1 ? " tarea" : " tareas"), "gantt-count"));
+    label.append(toggle, text("span", tn(tasks.length, "{n} tarea", "{n} tareas"), "gantt-count"));
     const bars = [];
     if (placed.length) {
       const first = Math.min(...placed);
       const last = Math.max(...placed);
-      const bar = ganttBar(first, last, null, "Pasos " + first + "–" + last);
+      const bar = ganttBar(first, last, null, t("Pasos {first}–{last}", { first, last }));
       bar.classList.add("step-range");
       const done = tasks.filter((task) => taskColumn(task) === "delivered").length;
       bar.style.setProperty("--done", String(Math.round((done / tasks.length) * 100)) + "%");
@@ -399,7 +400,7 @@ function renderGantt(catalog) {
       row.title = task.objective;
       const step = depths.get(task.id);
       const taskBars = step === null ? [] : [ganttBar(step, step, taskColumn(task),
-        task.id + " · " + (taskStates[task.status] || task.status) + " · paso " + step)];
+        task.id + " · " + tr(taskStates[task.status] || task.status) + " · " + t("paso {n}", { n: step }))];
       grid.append(row, ganttTrack(steps, ...taskBars));
     }
   }
@@ -423,7 +424,7 @@ function dependencyCard(task, byId) {
   const after = catalogDependents(byId, task.id).length;
   if (after) footer.append(text("span", "→ " + after, "dep-count"));
   card.append(top, text("strong", task.objective, "dep-objective"), footer);
-  if (task.dependencies.length) card.append(text("span", "Depende de " + task.dependencies.join(", "), "sr-only"));
+  if (task.dependencies.length) card.append(text("span", t("Depende de {ids}", { ids: task.dependencies.join(", ") }), "sr-only"));
   return card;
 }
 
@@ -514,7 +515,7 @@ function renderDependencies(catalog) {
   canvas.append(svg);
   for (const [depth, tasks] of dependencyLayers(catalog.tasks)) {
     const column = text("section", "", "dep-column");
-    const heading = text("h3", depth ? "Paso " + depth : "Sin paso", "dep-column-title");
+    const heading = text("h3", depth ? t("Paso {n}", { n: depth }) : "Sin paso", "dep-column-title");
     column.append(heading);
     for (const task of tasks) column.append(dependencyCard(task, byId));
     canvas.append(column);
@@ -568,7 +569,7 @@ function taskFact(symbol, value, label, tone) {
 }
 
 function phaseChip(phase) {
-  return text("span", "F" + phase + " · " + (phaseNames[phase] || "Proyecto"), "phase-chip");
+  return text("span", "F" + phase + " · " + tr(phaseNames[phase] || "Proyecto"), "phase-chip");
 }
 
 function kanbanCard(task) {
@@ -605,8 +606,8 @@ function renderTaskBoard(catalog) {
     && (!query || (item.id + " " + item.objective).toLowerCase().includes(query)));
   el("task-clear").hidden = !phase && !query;
   el("task-results").textContent = tasks.length === catalog.tasks.length
-    ? number.format(tasks.length) + " tareas"
-    : number.format(tasks.length) + " de " + number.format(catalog.tasks.length) + " tareas";
+    ? t("{count} tareas", { count: number.format(tasks.length) })
+    : t("{count} de {total} tareas", { count: number.format(tasks.length), total: number.format(catalog.tasks.length) });
   if (!tasks.length && (phase || query)) {
     const empty = text("div", "", "panel empty-state");
     empty.append(text("p", "Sin tareas que coincidan con los filtros."));
@@ -638,7 +639,7 @@ function renderTaskBoard(catalog) {
     for (const task of expanded ? items : items.slice(0, visibleCount)) column.append(kanbanCard(task));
     if (!items.length) column.append(text("p", "Sin tareas", "plain-empty"));
     if (items.length > visibleCount) {
-      const more = button(expanded ? "Mostrar menos" : "Ver más (" + (items.length - visibleCount) + ")", () => {
+      const more = button(expanded ? "Mostrar menos" : t("Ver más ({n})", { n: items.length - visibleCount }), () => {
         if (!expandedColumns.delete(key)) expandedColumns.add(key);
         renderTaskBoard(catalog);
         el("task-list").querySelector('[data-column="' + key + '"] .kanban-more')?.focus();
@@ -686,7 +687,7 @@ function taskHero(catalog, task) {
   const hero = text("section", "", "task-identity panel");
   const top = text("div", "", "task-hero-top");
   const flags = text("div", "", "task-flags");
-  const risk = text("span", "Riesgo " + riskLabel(task.risk).toLowerCase(), "risk-label");
+  const risk = text("span", t("Riesgo {level}", { level: tr(riskLabel(task.risk)).toLowerCase() }), "risk-label");
   risk.dataset.risk = task.risk;
   flags.append(taskBadge(task), risk);
   top.append(text("span", task.id, "id-pill mono"), phaseChip(task.phase), flags);
@@ -748,7 +749,7 @@ function renderWorkItem(catalog, selection, data) {
     back.append(icon("back"), document.createTextNode("Volver a Tareas"));
     const missing = text("section", "", "panel");
     missing.append(blankState("search", "Tarea no encontrada",
-      "«" + selection.id + "» no figura en la hoja de ruta incluida. Comprueba el identificador o vuelve al listado.", back));
+      t("«{id}» no figura en la hoja de ruta incluida. Comprueba el identificador o vuelve al listado.", { id: selection.id }), back));
     el("task-content").replaceChildren(missing);
     return;
   }
@@ -778,7 +779,7 @@ function renderWorkItem(catalog, selection, data) {
     panels.push(
       projectPanel("Datos de la tarea", details, "", "tasks"),
       projectPanel("Criterios de aceptación", criteria, task.acceptance.length
-        ? number.format(task.acceptance.length) + (task.acceptance.length === 1 ? " criterio" : " criterios") : "", "check"),
+        ? tn(task.acceptance.length, "{n} criterio", "{n} criterios", { n: number.format(task.acceptance.length) }) : "", "check"),
     );
   }
   if (selection.tab === "execution") {
@@ -813,7 +814,7 @@ function renderWorkItem(catalog, selection, data) {
     activity.append(icon("activity"), document.createTextNode("Ver actividad de la tarea"));
     if (!events && !["input_tokens", "output_tokens"].some((key) => usage[key]?.value)) {
       panels.push(projectPanel("Consumo vinculado", blankState("usage", "Sin telemetría vinculada",
-        "Ningún evento observado menciona " + task.id + ". El consumo aparece cuando una sesión registra el identificador de la tarea.",
+        t("Ningún evento observado menciona {id}. El consumo aparece cuando una sesión registra el identificador de la tarea.", { id: task.id }),
         activity), "", "usage"));
     } else {
       const grid = text("div", "", "metrics task-metrics");
@@ -861,7 +862,7 @@ function renderWorkEvents(target, events) {
   }), "Sin eventos vinculados en el almacén.");
 }
 
-const dayFormat = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
 const sessionKinds = {
   "agent.session.started": "start", "agent.session.observed": "start", "agent.session.completed": "done",
   "agent.session.failed": "error", "agent.session.interrupted": "warning",
@@ -912,7 +913,7 @@ function renderRhythm(activity) {
   const stats = text("div", "", "rhythm-stats");
   for (const [label, value] of [
     ["Total", number.format(total)],
-    ["Promedio diario", new Intl.NumberFormat("es", { maximumFractionDigits: 1 }).format(total / days.length)],
+    ["Promedio diario", new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 }).format(total / days.length)],
     ["Día más activo", dayFormat.format(new Date(busiest.date + "T00:00:00Z"))],
   ]) {
     const stat = text("div", "", "rhythm-stat");
@@ -925,8 +926,9 @@ function renderRhythm(activity) {
   days.forEach((day, index) => {
     const label = dayFormat.format(new Date(day.date + "T00:00:00Z"));
     const column = button("", () => jumpToActivity({ day: day.date }), "rhythm-day");
-    column.setAttribute("aria-label", label + ": " + number.format(day.events) + " eventos");
-    column.title = label + " · " + number.format(day.events) + " eventos";
+    const amount = tn(day.events, "{n} evento", "{n} eventos", { n: number.format(day.events) });
+    column.setAttribute("aria-label", label + ": " + amount);
+    column.title = label + " · " + amount;
     column.disabled = !day.events;
     const bar = text("span", "", "rhythm-bar");
     bar.style.setProperty("--h", Math.max(day.events ? 6 : 2, (day.events / peak) * 100) + "%");
@@ -942,7 +944,7 @@ function renderEventKinds(events) {
   for (const record of events) counts.set(record.event.event_type, (counts.get(record.event.event_type) || 0) + 1);
   const rows = [...counts.entries()].sort(([, a], [, b]) => b - a);
   const peak = Math.max(1, ...rows.map(([, count]) => count));
-  el("development-kinds-note").textContent = events.length ? "En los últimos " + number.format(events.length) + " eventos" : "";
+  el("development-kinds-note").textContent = events.length ? t("En los últimos {n} eventos", { n: number.format(events.length) }) : "";
   if (!rows.length) {
     el("development-kinds").replaceChildren(text("p", "Sin eventos observados.", "plain-empty"));
     return;
@@ -986,7 +988,7 @@ function renderSessionCards(sessions) {
     const meta = text("span", "", "session-card-meta");
     meta.append(
       text("span", item.adapter, "phase-chip"),
-      text("span", number.format(item.events) + (item.events === 1 ? " evento" : " eventos")),
+      text("span", tn(item.events, "{n} evento", "{n} eventos", { n: number.format(item.events) })),
       text("span", durationLabel(item.first_signal, item.last_signal)),
       text("span", timeLabel(item.last_signal), "mono session-card-time"),
     );
@@ -1038,7 +1040,7 @@ function renderDevelopment(data, latest) {
   el("development-metrics").replaceChildren(
     eventsTile,
     projectMetric("Sesiones", number.format(sessions.length),
-      number.format(completed) + (completed === 1 ? " completada" : " completadas"), { href: "#sessions", symbol: "sessions" }),
+      tn(completed, "{n} completada", "{n} completadas", { n: number.format(completed) }), { href: "#sessions", symbol: "sessions" }),
     tokensTile,
     projectMetric("Eventos con error", number.format(totals.errors), "", {
       tone: totals.errors ? "error" : undefined, symbol: "alert",
@@ -1084,7 +1086,7 @@ function qualityRing(passed, total) {
     svg.append(circle);
   }
   const caption = text("figcaption", "", "quality-ring-center");
-  caption.append(text("strong", total ? Math.round(share) + " %" : "—"), text("span", number.format(passed) + " de " + number.format(total)));
+  caption.append(text("strong", total ? Math.round(share) + " %" : "—"), text("span", t("{count} de {total}", { count: number.format(passed), total: number.format(total) })));
   figure.append(svg, caption);
   return figure;
 }
@@ -1159,7 +1161,7 @@ function renderQualityTools(runs) {
       segment.style.flexGrow = String(value);
       bar.append(segment);
     }
-    item.title = row.name + ": " + row.passed + " correctas, " + row.failed + " fallidas";
+    item.title = t("{name}: {passed} correctas, {failed} fallidas", { name: tr(row.name), passed: row.passed, failed: row.failed });
     item.append(name, count, bar);
     list.append(item);
   }
@@ -1187,11 +1189,11 @@ function renderQuality(catalog) {
   el("quality-metrics").replaceChildren(
     runsTile,
     projectMetric("Tasa de éxito", runs.length ? Math.round((successful / runs.length) * 100) + " %" : "—",
-      number.format(successful) + " con código 0", { tone: "positive", symbol: "check" }),
+      t("{n} con código 0", { n: number.format(successful) }), { tone: "positive", symbol: "check" }),
     projectMetric("Fallidas", number.format(failed), failed ? "Código distinto de 0" : "", {
       tone: failed ? "error" : undefined, symbol: "alert",
     }),
-    projectMetric("Criterios declarados", number.format(criteria), "En " + number.format(withCriteria) + " tareas", { symbol: "tasks" }),
+    projectMetric("Criterios declarados", number.format(criteria), t("En {n} tareas", { n: number.format(withCriteria) }), { symbol: "tasks" }),
   );
   drawSpark();
   renderQualityHealth(runs);
@@ -1211,7 +1213,7 @@ function renderQuality(catalog) {
     const run = text("div", "", "run-cell");
     run.append(text("span", item.id, "mono run-id"), text("span", item.tool, "run-tool"));
     return [
-      statusTag(item.exit_code === 0 ? "Correcta" : "Código " + item.exit_code, item.exit_code === 0 ? "positive" : "error"),
+      statusTag(item.exit_code === 0 ? "Correcta" : t("Código {code}", { code: item.exit_code }), item.exit_code === 0 ? "positive" : "error"),
       run, text("span", item.observed, "run-observed"),
       text("span", item.timestamp ? timeLabel(item.timestamp) : "—", "mono nowrap"),
     ];
@@ -1235,12 +1237,12 @@ function qualityRows(section, items) {
   const expanded = qualityExpanded.has(section);
   control.hidden = items.length <= visibleCount;
   control.setAttribute("aria-expanded", String(expanded));
-  control.textContent = expanded ? "Mostrar menos" : "Ver todas (" + items.length + ")";
+  control.textContent = expanded ? "Mostrar menos" : t("Ver todas ({n})", { n: items.length });
   return expanded ? items : items.slice(0, visibleCount);
 }
 
 function countLabel(count, one, many) {
-  return number.format(count) + " " + (count === 1 ? one : many);
+  return number.format(count) + " " + tr(count === 1 ? one : many);
 }
 
 function evidenceList(paths) {
@@ -1260,7 +1262,7 @@ function evidenceList(paths) {
   return list;
 }
 
-const checkpointDate = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const checkpointDate = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function checkpointDay(value) {
   const date = value ? new Date(value + "T00:00:00Z") : null;

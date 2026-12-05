@@ -1203,3 +1203,9 @@ tr.row-new, .row-new > td { animation: row-new 2.4s ease-out; }
 .standalone-main { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
 .standalone-main .error-state { width: min(620px, 100%); min-height: 0; padding-top: 40px; }
 .standalone-logo { width: 64px; height: 34px; margin-bottom: 22px; animation: rise-in .5s var(--ease-out) both; }
+
+/* ---------- Language ---------- */
+.language-control { position: relative; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); }
+.language-control svg { width: 14px; height: 14px; }
+.language-control select { min-height: 0; padding: 2px 16px 2px 0; border: 0; background-color: transparent; background-position: calc(100% - 7px) 55%, calc(100% - 2px) 55%; background-size: 4px 4px; box-shadow: none; color: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.language-control:hover { color: var(--ink); }

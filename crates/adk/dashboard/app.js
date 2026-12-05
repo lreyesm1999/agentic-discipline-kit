@@ -1,10 +1,10 @@
 const el = (id) => document.getElementById(id);
-const number = new Intl.NumberFormat("es-PA");
-const timestamp = new Intl.DateTimeFormat("es-PA", {
+const number = new Intl.NumberFormat(intlLocale);
+const timestamp = new Intl.DateTimeFormat(intlLocale, {
   day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
   timeZone: "UTC", hourCycle: "h23",
 });
-const dayLabel = new Intl.DateTimeFormat("es-PA", { day: "numeric", month: "short", timeZone: "UTC" });
+const dayLabel = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
 const kinds = {
   "agent.session.started": "Inicio de sesión",
   "agent.session.observed": "Sesión observada",
@@ -52,7 +52,7 @@ const legacyTabs = {
 const errorPages = {
   "not-found": {
     code: "404", eyebrow: "Ruta desconocida", symbol: "search", title: "Página no encontrada",
-    description: (path) => "La dirección «#" + path + "» no corresponde a ninguna vista de Observer. Puede que el enlace esté incompleto o que la página haya cambiado de nombre.",
+    description: (path) => t("La dirección «#{path}» no corresponde a ninguna vista de Observer. Puede que el enlace esté incompleto o que la página haya cambiado de nombre.", { path }),
   },
   session: {
     code: "401", eyebrow: "Acceso", symbol: "shield", title: "Sesión no válida", hint: true,
@@ -221,7 +221,7 @@ function timeLabel(value) {
 }
 
 function size(value) {
-  return value === undefined ? "—" : new Intl.NumberFormat("es-PA", {
+  return value === undefined ? "—" : new Intl.NumberFormat(intlLocale, {
     style: "unit", unit: "megabyte", maximumFractionDigits: 2,
   }).format(value / 1_048_576);
 }
@@ -232,7 +232,7 @@ function measure(record) {
   if (value === null) return "—";
   if (metric === "duration") return stableAmount(value) + " ms";
   if (metric === "cost") return stableAmount(value) + " USD";
-  return stableAmount(value) + " " + (metrics[metric] || record.event.measurement.unit).toLowerCase();
+  return stableAmount(value) + " " + tr(metrics[metric] || record.event.measurement.unit).toLowerCase();
 }
 
 function notice(message = "", error = false, retry = error, { loading = false } = {}) {
@@ -329,7 +329,7 @@ function renderSessionSummary(sessions) {
   el("sessions-summary").replaceChildren(
     projectMetric("Sesiones", number.format(totalSessions || sessions.length), "En el almacén", { symbol: "sessions" }),
     projectMetric("Completadas", sessions.length ? Math.round((completed / sessions.length) * 100) + " %" : "—",
-      number.format(completed) + " de " + number.format(sessions.length) + " en esta página", { tone: "positive", symbol: "check" }),
+      t("{count} de {total} en esta página", { count: number.format(completed), total: number.format(sessions.length) }), { tone: "positive", symbol: "check" }),
     projectMetric("Eventos", number.format(totalEvents), "De todas las sesiones", { href: "#activity", symbol: "activity" }),
     projectMetric("Duración media", average === null ? "—" : durationLabel(0, average), "Primera a última señal", { symbol: "calendar" }),
   );
@@ -340,7 +340,7 @@ function renderSessions(page) {
   sessionTable("session-list", page.sessions, { duration: true });
   renderSessionSummary(page.sessions);
   el("session-clear").hidden = !el("session-search").value.trim();
-  el("session-page-number").textContent = "Página " + (sessionCursors.length + 1);
+  el("session-page-number").textContent = t("Página {n}", { n: sessionCursors.length + 1 });
   el("session-pager").hidden = !sessionsNext && !sessionCursors.length;
   el("previous-sessions").disabled = !sessionCursors.length;
   el("more-sessions").disabled = !sessionsNext;
@@ -408,7 +408,7 @@ function renderChart(points, id, open, unit) {
   }
   for (const day of points) {
     const label = dayLabel.format(new Date(day.date + "T00:00:00Z"));
-    const description = label + ", " + stableAmount(day.value) + " " + unit + (day.partial ? ", cobertura parcial" : "");
+    const description = label + ", " + stableAmount(day.value) + " " + tr(unit) + (day.partial ? ", " + tr("cobertura parcial") : "");
     const control = button("", () => open(day.date), "chart-day");
     control.dataset.date = day.date;
     control.dataset.partial = String(Boolean(day.partial));
@@ -446,7 +446,7 @@ function renderOverview(page, latest) {
     el(direction + "-note").dataset.coverage = usage?.partial ? "partial" : "";
   }
   el("storage-total").textContent = size(context?.bytes_used);
-  el("storage-limit").textContent = context?.byte_limit ? "SQLite · límite " + size(context.byte_limit) : "SQLite local";
+  el("storage-limit").textContent = context?.byte_limit ? t("SQLite · límite {size}", { size: size(context.byte_limit) }) : "SQLite local";
   overviewActivity = { events: page.activity, usage: page.usage_activity };
   sparkline("events-spark", page.activity.map((day) => day.events));
   sparkline("input-spark", dailyUsagePoints(page.usage_activity, "input_tokens").map((day) => day.value));
@@ -520,7 +520,7 @@ function renderUsage(page) {
     const provenance = [
       ["Medido", usage.measured], ["Reportado", usage.reported],
       ["Estimado", usage.estimated], ["Inferido", usage.inferred],
-    ].filter(([, count]) => count).map(([label, count]) => label + " (" + number.format(count) + ")").join(" · ");
+    ].filter(([, count]) => count).map(([label, count]) => tr(label) + " (" + number.format(count) + ")").join(" · ");
     return [
       open, text("span", stableAmount(usage.value), "mono nowrap"), provenance || "Desconocida",
       statusTag(usage.partial ? "Parcial" : "Completa en las observaciones", usage.partial ? "warning" : "positive"),
@@ -553,7 +553,7 @@ function renderSourceUsage(sources) {
       const meter = document.createElement("meter");
       meter.max = Number(maximum) || 1;
       meter.value = Number(item.value);
-      meter.setAttribute("aria-label", "Tokens observados por " + item.adapter);
+      meter.setAttribute("aria-label", t("Tokens observados por {adapter}", { adapter: item.adapter }));
       row.append(meter);
       const split = text("div", "", "usage-split");
       for (const [key, label] of [["input_tokens", "Entrada"], ["output_tokens", "Salida"]]) {
@@ -600,7 +600,7 @@ function renderAgents() {
       badge.dataset.tone = "accent";
       badge.append(icon("agents"));
       const name = text("div", "", "agent-card-name");
-      name.append(text("h3", item.id), text("span", "Última señal " + timeLabel(item.last_signal), "mono"));
+      name.append(text("h3", item.id), text("span", t("Última señal {time}", { time: timeLabel(item.last_signal) }), "mono"));
       top.append(badge, name, statusTag("Histórica"));
       const stats = text("dl", "", "agent-stats");
       for (const [label, value] of [["Versiones", item.observed_versions], ["Sesiones", item.sessions], ["Eventos", item.events]]) {
@@ -717,7 +717,7 @@ function showDetails(sequence, focus = true) {
   el("detail-fields").replaceChildren(sections);
   el("detail-prev").disabled = index === 0;
   el("detail-next").disabled = index === records.length - 1;
-  el("detail-position").textContent = (index + 1) + " de " + records.length;
+  el("detail-position").textContent = t("{count} de {total}", { count: index + 1, total: records.length });
   el("open-trace").hidden = !event.trace_id;
   el("details").hidden = false;
   el("record-layout").classList.add("has-detail");
@@ -755,8 +755,8 @@ function renderRows(page) {
     row.insertCell().append(text("span", timeLabel(event.timestamp), "mono nowrap"));
     if (focused === row.dataset.sequence) label.focus({ preventScroll: true });
   }
-  el("result-count").textContent = number.format(page.totals.events)
-    + (page.totals.events === 1 ? " evento" : " eventos") + " · Página " + (eventCursors.length + 1);
+  el("result-count").textContent = tn(page.totals.events, "{n} evento", "{n} eventos", { n: number.format(page.totals.events) })
+    + " · " + t("Página {n}", { n: eventCursors.length + 1 });
   el("records").hidden = !records.length;
   el("records").parentElement.hidden = !records.length;
   el("empty").hidden = records.length > 0;
@@ -764,7 +764,7 @@ function renderRows(page) {
   el("empty-title").textContent = filtered ? "Sin coincidencias" : "Sin eventos en esta selección";
   el("empty-description").textContent = filtered || period || project
     ? "Ajusta el periodo o los filtros para ampliar la selección."
-    : "Importa un archivo con adk observe --input archivo.jsonl y pulsa Actualizar.";
+    : "Importa un archivo con adk observe --input archivo.jsonl y aparecerá aquí automáticamente.";
   el("empty-reset").hidden = !(filtered || period || project);
   el("previous-events").disabled = !eventCursors.length;
   el("load-more").disabled = !eventsNext;
@@ -798,7 +798,7 @@ function updateHeading() {
   const scopedSession = sessionDetail;
   el("title").textContent = title;
   el("page-icon").firstElementChild.setAttribute("href", "#i-" + (pageIcons[currentView] || "overview"));
-  el("subtitle").textContent = scopedSession ? "Sesión " + scopedSession.id + " · " + scopedSession.adapter : subtitle;
+  el("subtitle").textContent = scopedSession ? t("Sesión {id}", { id: scopedSession.id }) + " · " + scopedSession.adapter : subtitle;
   el("all-sessions").hidden = !selection;
   el("session-actions").hidden = !scopedSession;
   for (const [view, id] of [
@@ -884,8 +884,8 @@ function updateActivityFilters() {
     }, "filter-chip");
     const dismiss = text("span", "×");
     dismiss.setAttribute("aria-hidden", "true");
-    chip.setAttribute("aria-label", "Quitar filtro " + titles[id] + ": " + label);
-    chip.append(text("span", titles[id] + " · " + label), dismiss);
+    chip.setAttribute("aria-label", t("Quitar filtro {name}: {value}", { name: tr(titles[id]), value: tr(label) }));
+    chip.append(text("span", tr(titles[id]) + " · " + tr(label)), dismiss);
     chips.append(chip);
   }
 }
@@ -1001,7 +1001,7 @@ function navigate() {
   updateHeading();
   el("period-control").hidden = !["overview", "activity", "usage", "development"].includes(currentView);
   el("project-control").hidden = !context?.projects.length || !telemetryViews.includes(currentView);
-  document.title = pages[next][1] + " · Agentic Discipline";
+  document.title = tr(pages[next][1]) + " · Agentic Discipline";
   setMobileMenu(false);
   if (!initial) {
     window.scrollTo(0, 0);
@@ -1166,14 +1166,14 @@ async function refreshView({ quiet = false, loadRuntime = false } = {}) {
     lastFilterFocus = undefined;
     stale = requestedRevision !== revision;
     failed = false;
-    el("freshness").textContent = "Actualizado " + new Intl.DateTimeFormat("es-PA", {
+    el("freshness").textContent = t("Actualizado {time}", { time: new Intl.DateTimeFormat(intlLocale, {
       hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC", hourCycle: "h23",
-    }).format(new Date());
+    }).format(new Date()) });
   } catch (error) {
     if (!signal.aborted) {
       failed = true;
       if (!panel.dataset.loaded && error.kind !== "filters") showFailure(error.kind);
-      else notice(error.message + (panel.dataset.loaded ? " Los datos visibles corresponden a la última lectura." : ""), true, error.retry !== false);
+      else notice(tr(error.message) + (panel.dataset.loaded ? " " + tr("Los datos visibles corresponden a la última lectura.") : ""), true, error.retry !== false);
     }
   } finally {
     if (request === controller || view !== currentView) panel.setAttribute("aria-busy", "false");
@@ -1234,7 +1234,7 @@ function applyTheme(value) {
   const actual = chosen === "system" ? (theme.matches ? "dark" : "light") : chosen;
   document.documentElement.dataset.theme = actual;
   el("theme").value = chosen;
-  el("theme-toggle").setAttribute("aria-label", "Activar tema " + (actual === "dark" ? "claro" : "oscuro"));
+  el("theme-toggle").setAttribute("aria-label", actual === "dark" ? "Activar tema claro" : "Activar tema oscuro");
 }
 
 function savePreference(name, value) {
@@ -1294,7 +1294,7 @@ function renderCommands() {
   }
   const message = commandError && query ? "Las tareas no están disponibles. Puedes buscar páginas."
     : commandRequest && query ? "Cargando tareas…"
-    : matches.length ? matches.length + (matches.length === 1 ? " resultado" : " resultados")
+    : matches.length ? tn(matches.length, "{n} resultado", "{n} resultados")
     : "Sin resultados. Prueba con otro nombre o ID.";
   if (!matches.length || commandError && query) target.append(text("p", message, "plain-empty"));
   el("command-status").textContent = message;

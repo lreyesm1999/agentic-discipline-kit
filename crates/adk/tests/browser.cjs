@@ -63,7 +63,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
     const demo = await start(path.join(root, "must-not-exist"), "--demo");
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "light", locale: "es-ES" });
     const faults = [];
     page.on("pageerror", (error) => faults.push(error.message));
     page.on("request", (request) => assert.ok(request.url().startsWith(demo.url.split("/#")[0])));
@@ -237,7 +237,7 @@ async function main() {
 
     const directory = path.join(root, "local");
     const local = await start(directory);
-    const live = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const live = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: "es-ES" });
     await live.goto(local.url);
     await ready(live);
     assert.equal(await live.locator("#event-total").innerText(), "0");

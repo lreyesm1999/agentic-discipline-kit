@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Observer · Agentic Discipline</title>
   <link rel="stylesheet" href="/app.css">
+  <script src="/messages.js" defer></script>
+  <script src="/i18n.js" defer></script>
   <script src="/project.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -29,6 +31,7 @@
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6 6-6-6 6-6"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13.5m-5.5-5.5 5.5 5.5-5.5 5.5"/></symbol>
     <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.5 3.6 5.3 3.6 8.5s-1.2 6-3.6 8.5c-2.4-2.5-3.6-5.3-3.6-8.5S9.6 6 12 3.5z"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.2"/></symbol>
@@ -297,6 +300,7 @@
         <div class="settings-grid">
           <section class="panel"><header class="section-head"><div class="section-heading"><svg class="section-icon" aria-hidden="true"><use href="#i-settings"/></svg><div><h2>Interfaz</h2></div></div></header>
             <div class="settings-row"><label for="theme">Tema</label><select id="theme"><option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></div>
+            <div class="settings-row"><label for="language">Idioma</label><select id="language" data-language-picker translate="no"></select></div>
             <div class="settings-row"><label for="density">Densidad de tablas</label><select id="density"><option value="comfortable">Normal</option><option value="compact">Compacta</option></select></div>
             <div class="settings-row"><span>Zona de los eventos</span><span>UTC</span></div>
           </section>
@@ -341,6 +345,7 @@
     <footer class="statusbar">
       <a href="#settings" id="connection" data-state="pending"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Conectando al runtime</span></a>
       <span id="freshness">Sin actualización</span>
+      <label class="language-control"><span class="sr-only">Idioma</span><svg aria-hidden="true"><use href="#i-globe"/></svg><select id="language-footer" data-language-picker translate="no"></select></label>
     </footer>
   </div>
   <dialog id="command-dialog" class="command-dialog" aria-labelledby="command-title">

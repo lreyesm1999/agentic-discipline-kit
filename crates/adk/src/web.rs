@@ -95,6 +95,8 @@ pub fn serve(database: PathBuf, port: u16, demo: bool, no_open: bool) -> Result<
             .route("/app.css", get(stylesheet))
             .route("/app.js", get(script))
             .route("/project.js", get(project_script))
+            .route("/i18n.js", get(i18n_script))
+            .route("/messages.js", get(messages_script))
             .route("/api/dashboard", get(data))
             .route("/api/sessions", get(session_list))
             .route("/api/v1/dashboard", get(data))
@@ -210,6 +212,20 @@ async fn project_script() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         include_str!("../dashboard/project.js"),
+    )
+}
+
+async fn i18n_script() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../dashboard/i18n.js"),
+    )
+}
+
+async fn messages_script() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        include_str!("../dashboard/messages.js"),
     )
 }
 
