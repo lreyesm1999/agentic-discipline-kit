@@ -80,7 +80,23 @@ Datos: [latticelog-crates-licenses.json](provenance/latticelog-crates-licenses.j
 
 ## Pendiente
 
-- Escaneo de secretos del historial completo de Intelligence, SkillMesh y LatticeLog. Gitleaks no está instalado en este host y su descarga requiere autorización. Solo ADK tiene escaneo (ver validación).
+- Escaneo de secretos con Gitleaks del historial completo de Intelligence, SkillMesh y LatticeLog. Gitleaks no está instalado en este host y su descarga requiere autorización. Mientras tanto hay un **escaneo parcial con expresiones regulares** (abajo).
 - Verificación criptográfica de las firmas de commits.
 - Confirmación del titular sobre el contenido de los 25 paquetes de SkillMesh con fuentes privadas y sobre la licencia de Intelligence.
 - Revisión de componentes C embebidos (`ring`, `zlib-rs`) y SBOM firmada al distribuir.
+
+## Escaneo parcial de secretos (2026-12-05)
+
+**Parcial, no es Gitleaks.** Un script propio recorre `git log -p --all -U0 --no-textconv` y examina solo las líneas añadidas de cada diff, en todas las refs locales. Busca claves de acceso de AWS y asignaciones de su secreto, tokens de GitHub, claves de Anthropic, OpenAI, Google, Slack y Stripe live, bloques `PRIVATE KEY`, y asignaciones entre comillas a nombres como key, secret, token, password, auth o credential cuyo valor tenga al menos 20 caracteres y entropía de Shannon de al menos 4,0. Nunca imprime valores: de cada coincidencia registraría repositorio, commit, ruta, regla, longitud y un prefijo del SHA-256 del valor. Resultado: [secret-scan-2026-12-05.json](provenance/secret-scan-2026-12-05.json).
+
+| Repositorio | Refs escaneadas | Commits | Líneas añadidas | Coincidencias |
+| --- | --- | --- | --- | --- |
+| ADK (checkout principal, HEAD `8f67b84`) | `--all` locales | 356 | 108.425 | 0 |
+| LatticeLog (checkout local) | `--all` locales | 103 | 131.157 | 0 |
+| SkillMesh (clon completo) | `--all`, incluye remotas | 39 | 167.496 | 0 |
+| Intelligence (clon completo) | `--all`, incluye remotas | 52 | 18.746 | 0 |
+
+**Control positivo.** En un repositorio sintético con siete credenciales falsas sembradas y una contraseña de baja entropía, el script detectó las siete y descartó la contraseña.
+
+**Qué no cubre.** Asignaciones sin comillas, valores de menos de 20 caracteres o de entropía menor que 4,0 (los digests hexadecimales tienen como máximo 4,0, de modo que los tres falsos positivos de Gitleaks en ADK quedan fuera por diseño), archivos binarios, contenido codificado o partido entre líneas, objetos no alcanzables desde una ref, y formatos de proveedores fuera de la lista. Cero coincidencias no prueba la ausencia de secretos. El escaneo con Gitleaks sigue pendiente de autorización.
+
