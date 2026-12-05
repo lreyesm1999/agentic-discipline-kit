@@ -371,6 +371,7 @@ pub struct DashboardPage {
 struct Session {
     id: String,
     adapter: String,
+    project: Option<String>,
     events: i64,
     last_sequence: i64,
     last_signal: String,
@@ -525,11 +526,13 @@ fn read_sessions(
             SELECT sequence, payload ->> '$.session_id' AS session,
                    payload ->> '$.source.adapter' AS adapter,
                    payload ->> '$.event_type' AS kind, payload ->> '$.timestamp' AS stamp,
-                   payload ->> '$.attributes.status' AS outcome FROM events
+                   payload ->> '$.attributes.status' AS outcome,
+                   payload ->> '$.project_id' AS project FROM events
             WHERE (?4 IS NULL OR payload ->> '$.project_id' = ?4)
                AND (?5 IS NULL OR (payload ->> '$.source.adapter' = ?5 AND payload ->> '$.session_id' = ?6))
          ), grouped AS (
             SELECT session, adapter, count(*) AS event_count, max(sequence) AS last_id,
+                   max(project) AS project,
                    coalesce(min(strftime('%Y-%m-%dT%H:%M:%fZ', stamp)), min(stamp)) AS first_signal,
                    coalesce(max(strftime('%Y-%m-%dT%H:%M:%fZ', stamp)), max(stamp)) AS last_signal
             FROM scoped
@@ -561,7 +564,7 @@ fn read_sessions(
             LIMIT ?3
          )
          SELECT page.session, page.adapter, event_count, last_id, last_signal,
-                lifecycle_event.kind, lifecycle_event.outcome, first_signal
+                lifecycle_event.kind, lifecycle_event.outcome, first_signal, page.project
          FROM page
          LEFT JOIN scoped AS lifecycle_event ON lifecycle_event.sequence = (
             SELECT candidate.sequence FROM scoped AS candidate
@@ -591,6 +594,7 @@ fn read_sessions(
                 Ok(Session {
                     id: row.get(0)?,
                     adapter: row.get(1)?,
+                    project: row.get(8)?,
                     events: row.get(2)?,
                     last_sequence: row.get(3)?,
                     last_signal: row.get(4)?,

@@ -900,43 +900,118 @@ function metricWithSpark(tile, id, values, tone = "accent") {
   return () => sparkline(id, values);
 }
 
+const dayMs = 86400000;
+const isoDay = (date) => date.toISOString().slice(0, 10);
+
+// Current streak: consecutive active days that end today, or yesterday when
+// today has no events yet.
+function activeStreak(counts, end) {
+  let day = new Date(end);
+  if (!counts.get(isoDay(day))) day = new Date(day.getTime() - dayMs);
+  let streak = 0;
+  while (counts.get(isoDay(day))) {
+    streak += 1;
+    day = new Date(day.getTime() - dayMs);
+  }
+  return streak;
+}
+
+// A contribution calendar: one column per week (Monday first), one row per
+// weekday, coloured in five levels relative to the busiest day.
 function renderRhythm(activity) {
-  const days = continuousDays(activity);
   const target = el("development-rhythm");
-  if (!days.length) {
+  const counts = new Map(activity.filter((day) => day.events).map((day) => [day.date, day.events]));
+  if (!counts.size) {
     target.replaceChildren(text("p", "Sin eventos en el periodo.", "plain-empty"));
     return;
   }
-  const peak = Math.max(1, ...days.map((day) => day.events));
-  const total = days.reduce((sum, day) => sum + day.events, 0);
-  const busiest = days.reduce((best, day) => (day.events > best.events ? day : best), days[0]);
+  const dates = [...counts.keys()].sort();
+  const today = new Date(isoDay(new Date()) + "T00:00:00Z");
+  const lastActive = new Date(dates.at(-1) + "T00:00:00Z");
+  const end = lastActive > today ? lastActive : today;
+  const firstActive = new Date(dates[0] + "T00:00:00Z");
+  const weekStart = (date) => new Date(date.getTime() - ((date.getUTCDay() + 6) % 7) * dayMs);
+  const lastWeek = weekStart(end);
+  const spanWeeks = Math.round((lastWeek - weekStart(firstActive)) / (7 * dayMs)) + 1;
+  const weeks = Math.min(53, Math.max(26, spanWeeks));
+  const firstDay = new Date(lastWeek.getTime() - (weeks - 1) * 7 * dayMs);
+
+  const total = [...counts.values()].reduce((sum, value) => sum + value, 0);
+  const peak = Math.max(...counts.values());
+  const busiest = dates.reduce((best, date) => (counts.get(date) > counts.get(best) ? date : best), dates[0]);
+  const spanDays = Math.round((lastActive - firstActive) / dayMs) + 1;
+  const streak = activeStreak(counts, end);
   const stats = text("div", "", "rhythm-stats");
   for (const [label, value] of [
     ["Total", number.format(total)],
-    ["Promedio diario", new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 }).format(total / days.length)],
-    ["Día más activo", dayFormat.format(new Date(busiest.date + "T00:00:00Z"))],
+    ["Promedio diario", new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 }).format(total / spanDays)],
+    ["Día más activo", dayFormat.format(new Date(busiest + "T00:00:00Z"))],
+    ["Racha actual", tn(streak, "{n} día", "{n} días", { n: number.format(streak) })],
   ]) {
     const stat = text("div", "", "rhythm-stat");
     stat.append(text("span", label), text("strong", value, "numeric"));
     stats.append(stat);
   }
-  const chart = text("div", "", "rhythm");
-  chart.style.setProperty("--days", String(days.length));
-  const step = Math.ceil(days.length / 7);
-  days.forEach((day, index) => {
-    const label = dayFormat.format(new Date(day.date + "T00:00:00Z"));
-    const column = button("", () => jumpToActivity({ day: day.date }), "rhythm-day");
-    const amount = tn(day.events, "{n} evento", "{n} eventos", { n: number.format(day.events) });
-    column.setAttribute("aria-label", label + ": " + amount);
-    column.title = label + " · " + amount;
-    column.disabled = !day.events;
-    const bar = text("span", "", "rhythm-bar");
-    bar.style.setProperty("--h", Math.max(day.events ? 6 : 2, (day.events / peak) * 100) + "%");
-    if (day.date === busiest.date && day.events) bar.dataset.peak = "true";
-    column.append(bar, text("span", index % step === 0 || index === days.length - 1 ? label : "", "rhythm-label"));
-    chart.append(column);
+
+  const grid = text("div", "", "heatmap");
+  grid.style.setProperty("--weeks", String(weeks));
+  grid.setAttribute("role", "group");
+  grid.setAttribute("aria-label", "Ritmo de actividad");
+  const monthFormat = new Intl.DateTimeFormat(intlLocale, { month: "short", timeZone: "UTC" });
+  const weekdayFormat = new Intl.DateTimeFormat(intlLocale, { weekday: "short", timeZone: "UTC" });
+  // A month is named above the first week that starts in it; the partial
+  // month at the left edge is named only when it has room for its label.
+  const mondays = Array.from({ length: weeks }, (_, week) => new Date(firstDay.getTime() + week * 7 * dayMs));
+  const changes = mondays.map((monday, week) => week).filter((week) => week === 0
+    || mondays[week].getUTCMonth() !== mondays[week - 1].getUTCMonth());
+  changes.forEach((week, index) => {
+    const next = changes[index + 1] ?? weeks;
+    if (next - week < (week === 0 ? 3 : 2)) return;
+    const label = text("span", monthFormat.format(mondays[week]), "heatmap-month");
+    label.style.gridColumn = String(week + 2) + " / span " + String(Math.min(3, next - week));
+    grid.append(label);
   });
-  target.replaceChildren(stats, chart);
+  for (const row of [0, 2, 4]) {
+    const label = text("span", weekdayFormat.format(new Date(firstDay.getTime() + row * dayMs)), "heatmap-weekday");
+    label.style.gridRow = String(row + 2);
+    grid.append(label);
+  }
+  for (let week = 0; week < weeks; week += 1) {
+    for (let row = 0; row < 7; row += 1) {
+      const day = new Date(firstDay.getTime() + (week * 7 + row) * dayMs);
+      if (day > end) continue;
+      const date = isoDay(day);
+      const events = counts.get(date) || 0;
+      const level = events ? Math.min(4, Math.ceil((events / peak) * 4)) : 0;
+      const label = dayFormat.format(day);
+      const amount = tn(events, "{n} evento", "{n} eventos", { n: number.format(events) });
+      const cell = events ? button("", () => jumpToActivity({ day: date }), "heatmap-day") : text("span", "", "heatmap-day");
+      cell.dataset.level = String(level);
+      if (date === isoDay(today)) cell.dataset.today = "true";
+      cell.style.gridColumn = String(week + 2);
+      cell.style.gridRow = String(row + 2);
+      cell.style.setProperty("--week", String(week));
+      cell.title = label + " · " + amount;
+      cell.setAttribute(events ? "aria-label" : "aria-hidden", events ? label + ": " + amount : "true");
+      grid.append(cell);
+    }
+  }
+  const scroller = text("div", "", "heatmap-scroll");
+  scroller.append(grid);
+
+  const legend = text("div", "", "heatmap-legend");
+  const scale = text("span", "", "heatmap-scale");
+  scale.setAttribute("aria-hidden", "true");
+  for (let level = 0; level <= 4; level += 1) {
+    const swatch = text("span", "", "heatmap-day");
+    swatch.dataset.level = String(level);
+    scale.append(swatch);
+  }
+  legend.append(
+    text("span", tn(counts.size, "{n} día activo", "{n} días activos", { n: number.format(counts.size) }), "heatmap-summary"),
+    text("span", "Menos"), scale, text("span", "Más"),
+  );
+  target.replaceChildren(stats, scroller, legend);
 }
 
 function renderEventKinds(events) {
@@ -986,6 +1061,7 @@ function renderSessionCards(sessions) {
     fill.style.setProperty("--w", (item.events / peak) * 100 + "%");
     load.append(fill);
     const meta = text("span", "", "session-card-meta");
+    if (showsProjectTags() && item.project) meta.append(projectTag(item.project));
     meta.append(
       text("span", item.adapter, "phase-chip"),
       text("span", tn(item.events, "{n} evento", "{n} eventos", { n: number.format(item.events) })),
@@ -1398,3 +1474,443 @@ window.addEventListener("observer-language", () => {
   dayFormat = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
   checkpointDate = new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 });
+
+// ---------- Projects ----------
+// Telemetry can come from many projects; the roadmap belongs to one of them.
+const projectHues = [221, 262, 158, 24, 336, 192, 290];
+const planViews = ["planning", "tasks", "task", "quality", "improvements"];
+
+function hashHue(id) {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  return hash % projectHues.length;
+}
+
+// Pinned, hidden and colour choices live in this browser only; the store is read-only.
+function projectPreferences() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("observer-projects") || "{}");
+    return {
+      pinned: Array.isArray(saved.pinned) ? saved.pinned.filter((id) => typeof id === "string") : [],
+      hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((id) => typeof id === "string") : [],
+      colors: saved.colors && typeof saved.colors === "object" ? saved.colors : {},
+    };
+  } catch {
+    return { pinned: [], hidden: [], colors: {} };
+  }
+}
+
+function updateProjectPreferences(change) {
+  const preferences = projectPreferences();
+  change(preferences);
+  localStorage.setItem("observer-projects", JSON.stringify(preferences));
+  renderProjectSwitcher();
+  if (currentView === "projects") renderProjectsPage(projectStats);
+}
+
+function toggleProjectPreference(list, id) {
+  updateProjectPreferences((preferences) => {
+    preferences[list] = preferences[list].includes(id)
+      ? preferences[list].filter((known) => known !== id) : [...preferences[list], id];
+  });
+}
+
+function chosenColor(id) {
+  const slot = projectPreferences().colors[id];
+  return Number.isInteger(slot) && slot >= 0 && slot < projectHues.length ? slot : undefined;
+}
+
+// A chosen colour wins. Otherwise each known project takes its hashed colour,
+// or the next one still free, so two projects never share a colour while
+// there are colours left. Chosen colours stay out of this sharing, so picking
+// one never moves the colour of another project.
+function projectHue(id) {
+  if (chosenColor(id) !== undefined) return projectHues[chosenColor(id)];
+  const taken = new Map();
+  for (const known of knownProjects()) {
+    let slot = hashHue(known);
+    for (let step = 0; step < projectHues.length && [...taken.values()].includes(slot); step += 1) {
+      slot = (slot + 1) % projectHues.length;
+    }
+    taken.set(known, slot);
+  }
+  return projectHues[taken.get(id) ?? hashHue(id)];
+}
+
+function projectInitials(id) {
+  const words = id.split(/[-_.:\s]+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : id.slice(0, 2)).toUpperCase();
+}
+
+function fillAvatar(avatar, id) {
+  if (id) {
+    avatar.textContent = projectInitials(id);
+    avatar.style.setProperty("--project-hue", String(projectHue(id)));
+    delete avatar.dataset.all;
+  } else {
+    avatar.replaceChildren(icon("overview"));
+    avatar.style.removeProperty("--project-hue");
+    avatar.dataset.all = "true";
+  }
+}
+
+function projectAvatar(id) {
+  const avatar = text("span", "", "project-avatar");
+  avatar.setAttribute("aria-hidden", "true");
+  avatar.setAttribute("translate", "no");
+  fillAvatar(avatar, id);
+  return avatar;
+}
+
+function projectTag(id) {
+  if (!id) return text("span", "—", "event-meta");
+  const tag = text("span", id, "project-tag");
+  tag.setAttribute("translate", "no");
+  tag.style.setProperty("--project-hue", String(projectHue(id)));
+  return tag;
+}
+
+function knownProjects() {
+  const ids = new Set(context?.projects || []);
+  if (projectCatalog?.id) ids.add(projectCatalog.id);
+  return [...ids].sort((a, b) => a.localeCompare(b));
+}
+
+// The projects offered in the switcher: pinned first, hidden ones left out
+// unless one of them is the project in use.
+function switcherProjects() {
+  const { pinned, hidden } = projectPreferences();
+  return knownProjects().filter((id) => id === project || !hidden.includes(id))
+    .sort((a, b) => Number(pinned.includes(b)) - Number(pinned.includes(a)));
+}
+
+// The roadmap shows for its own project, and with "all projects" only while it
+// is the one project there is.
+function planInScope() {
+  return !projectCatalog || project === projectCatalog.id || (!project && knownProjects().length <= 1);
+}
+
+function showsProjectTags() {
+  return !project && knownProjects().length > 1;
+}
+
+function chooseProject(value) {
+  if (el("project-menu").matches(":popover-open")) el("project-menu").hidePopover();
+  if (value === project) return;
+  fieldValue("project", value);
+  el("project").dispatchEvent(new Event("change"));
+}
+
+function projectNote(id) {
+  return id === projectCatalog?.id ? "Con hoja de ruta" : "Solo telemetría";
+}
+
+function projectChoice(value, className) {
+  const choice = button("", () => chooseProject(value), className);
+  const identity = text("span", "", "project-choice-text");
+  const name = text("strong", value || "Todos los proyectos");
+  if (value) name.setAttribute("translate", "no");
+  const count = knownProjects().length;
+  identity.append(name, text("small", value ? projectNote(value)
+    : tn(count, "{n} proyecto", "{n} proyectos", { n: number.format(count) })));
+  choice.append(projectAvatar(value), identity);
+  return choice;
+}
+
+function renderProjectSwitcher() {
+  const projects = switcherProjects();
+  fillAvatar(el("project-avatar"), project);
+  el("project-name").textContent = project || "Todos";
+  el("project-name").setAttribute("translate", project ? "no" : "yes");
+  el("project-control").dataset.single = String(projects.length <= 1 && !project);
+  el("project-options").replaceChildren(...["", ...projects].map((value) => {
+    const option = projectChoice(value, "project-option");
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", String(value === project));
+    if (value === project) option.append(icon("check", "project-check"));
+    return option;
+  }));
+}
+
+function placeProjectMenu() {
+  const box = el("project-button").getBoundingClientRect();
+  const menu = el("project-menu");
+  const width = Math.max(box.width, 248);
+  menu.style.left = Math.min(box.left, innerWidth - width - 8) + "px";
+  menu.style.top = box.bottom + 6 + "px";
+  menu.style.width = width + "px";
+}
+
+function wireProjectSwitcher() {
+  const menu = el("project-menu");
+  menu.addEventListener("toggle", (event) => {
+    const open = event.newState === "open";
+    el("project-button").setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    placeProjectMenu();
+    (menu.querySelector("[aria-selected='true']") || menu.querySelector(".project-option"))?.focus();
+  });
+  menu.addEventListener("keydown", (event) => {
+    const options = [...menu.querySelectorAll(".project-option")];
+    const index = options.indexOf(document.activeElement);
+    const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: options.length - 1 }[event.key];
+    if (next === undefined || !options.length) return;
+    event.preventDefault();
+    options[(next + options.length) % options.length].focus();
+  });
+  window.addEventListener("resize", () => {
+    if (menu.matches(":popover-open")) placeProjectMenu();
+  });
+  el("manage-projects").addEventListener("click", () => menu.hidePopover());
+  el("projects-search").addEventListener("input", renderProjectsList);
+  el("projects-order").addEventListener("change", renderProjectsList);
+  for (const choice of el("projects-filter").querySelectorAll("button")) {
+    choice.addEventListener("click", () => {
+      projectsFilter = choice.value;
+      for (const other of el("projects-filter").querySelectorAll("button")) {
+        other.setAttribute("aria-pressed", String(other === choice));
+      }
+      renderProjectsList();
+    });
+  }
+}
+
+async function readPortfolio(signal) {
+  const ids = switcherProjects().slice(0, 12);
+  if (knownProjects().length <= 1) return null;
+  return readProjectStats(ids, signal);
+}
+
+function readProjectStats(ids, signal) {
+  const from = dayFromPeriod();
+  return Promise.all(ids.map(async (id) => ({
+    id, page: await get("dashboard", { include_sessions: false, project: id, from }, signal),
+  })));
+}
+
+function renderPortfolio(entries) {
+  const target = el("project-summary");
+  if (!entries) {
+    target.replaceChildren();
+    return;
+  }
+  const grid = text("div", "", "portfolio");
+  const draws = [];
+  entries.forEach(({ id, page }, index) => {
+    const card = button("", () => chooseProject(id), "portfolio-card");
+    card.style.setProperty("--project-hue", String(projectHue(id)));
+    card.setAttribute("aria-label", id);
+    const head = text("span", "", "portfolio-head");
+    const name = text("span", "", "portfolio-name");
+    const last = page.activity.at(-1)?.date;
+    const title = text("strong", id);
+    title.setAttribute("translate", "no");
+    name.append(title, text("small", last
+      ? t("Última actividad {date}", { date: dayFormat.format(new Date(last + "T00:00:00Z")) }) : "Sin actividad"));
+    head.append(projectAvatar(id), name);
+    if (id === projectCatalog?.id) head.append(text("span", "Hoja de ruta", "portfolio-badge"));
+    const spark = text("span", "", "metric-spark portfolio-spark");
+    spark.id = "portfolio-spark-" + index;
+    spark.setAttribute("aria-hidden", "true");
+    draws.push(() => sparkline(spark.id, continuousDays(page.activity, 14).map((day) => day.events)));
+    const usage = page.totals.usage || {};
+    const tokens = Number(usage.input_tokens?.value || 0) + Number(usage.output_tokens?.value || 0);
+    const stats = text("span", "", "portfolio-stats");
+    for (const [label, value, tone] of [
+      ["Eventos", number.format(page.totals.events)],
+      ["Tokens", stableAmount(String(tokens))],
+      ["Errores", number.format(page.totals.errors), page.totals.errors ? "error" : ""],
+    ]) {
+      const stat = text("span", "", "portfolio-stat");
+      const amount = text("strong", value, "numeric");
+      if (tone) amount.dataset.tone = tone;
+      stat.append(text("small", label), amount);
+      stats.append(stat);
+    }
+    card.append(head, spark, stats);
+    if (id === projectCatalog?.id) {
+      const plan = text("span", "", "portfolio-plan");
+      plan.append(text("small", "Tareas con pruebas o completadas"), phaseProgress(projectCatalog.tasks));
+      card.append(plan);
+    }
+    grid.append(card);
+  });
+  target.replaceChildren(projectPanel("Proyectos", grid,
+    tn(entries.length, "{n} proyecto con telemetría", "{n} proyectos con telemetría", { n: number.format(entries.length) }), "cube"));
+  for (const draw of draws) draw();
+}
+
+function renderProjectGate() {
+  const all = !project;
+  const list = text("div", "", "gate-projects");
+  for (const id of switcherProjects().filter((known) => known !== project)) {
+    const choice = projectChoice(id, "gate-project");
+    if (id === projectCatalog?.id) choice.dataset.plan = "true";
+    choice.append(icon("arrow", "gate-arrow"));
+    list.append(choice);
+  }
+  const state = blankState(all ? "cube" : "document",
+    all ? "Elige un proyecto" : "Este proyecto no tiene hoja de ruta",
+    all ? "La planificación, las tareas y la calidad pertenecen a un proyecto concreto. Elige cuál quieres ver."
+      : t("«{id}» solo envía telemetría. Su actividad está en Desarrollo, Consumo y Sesiones; la hoja de ruta pertenece a otro proyecto.", { id: project }));
+  state.classList.add("project-gate-state");
+  state.append(list);
+  el("project-gate-content").replaceChildren(state);
+}
+
+function setProjectGate(panel, gated) {
+  panel.classList.toggle("is-gated", gated);
+  el("project-gate").hidden = !gated;
+  if (gated) renderProjectGate();
+}
+
+// ---------- Project management ----------
+let projectStats = [];
+let projectsFilter = "all";
+let colorTarget;
+
+function projectSummary(page) {
+  const usage = page.totals.usage || {};
+  return {
+    events: page.totals.events,
+    errors: page.totals.errors,
+    tokens: Number(usage.input_tokens?.value || 0) + Number(usage.output_tokens?.value || 0),
+    last: page.activity.at(-1)?.date || "",
+  };
+}
+
+function renderProjectsPage(stats) {
+  projectStats = stats;
+  const { hidden } = projectPreferences();
+  const weekAgo = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const active = stats.filter(({ page }) => projectSummary(page).last >= weekAgo).length;
+  el("projects-metrics").replaceChildren(
+    projectMetric("Proyectos", number.format(knownProjects().length), "Con telemetría o con hoja de ruta", { symbol: "folder" }),
+    projectMetric("Con hoja de ruta", number.format(projectCatalog?.id ? 1 : 0), projectCatalog?.id || "", { symbol: "target", tone: "positive" }),
+    projectMetric("Activos esta semana", number.format(active), "Últimos 7 días", { symbol: "activity" }),
+    projectMetric("Ocultos", number.format(knownProjects().filter((id) => hidden.includes(id)).length), "Fuera del selector", { symbol: "eye-off" }),
+  );
+  renderProjectsList();
+}
+
+function iconToggle(symbol, label, pressed, action) {
+  const control = button("", action, "icon-button project-action");
+  control.append(icon(symbol));
+  control.setAttribute("aria-label", label);
+  control.title = label;
+  control.setAttribute("aria-pressed", String(pressed));
+  return control;
+}
+
+function renderProjectsList() {
+  const target = el("projects-list");
+  const { pinned, hidden } = projectPreferences();
+  const query = el("projects-search").value.trim().toLowerCase();
+  const order = el("projects-order").value;
+  const rows = projectStats.map(({ id, page }) => ({ id, page, ...projectSummary(page) }))
+    .filter(({ id }) => (!query || id.toLowerCase().includes(query)) && {
+      all: true, pinned: pinned.includes(id), plan: id === projectCatalog?.id, hidden: hidden.includes(id),
+    }[projectsFilter])
+    .sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id))
+      || (order === "events" ? b.events - a.events : order === "name" ? a.id.localeCompare(b.id)
+        : b.last.localeCompare(a.last) || a.id.localeCompare(b.id)));
+  if (!rows.length) {
+    target.replaceChildren(blankState("folder", projectStats.length ? "Ningún proyecto coincide" : "Todavía no hay proyectos",
+      projectStats.length ? "Prueba con otro nombre o cambia el filtro." : "Aparecerán aquí cuando lleguen eventos con project_id."));
+    return;
+  }
+  const list = text("div", "", "project-rows");
+  const draws = [];
+  rows.forEach(({ id, page, events, errors, tokens, last }, index) => {
+    const row = text("div", "", "project-row");
+    row.style.setProperty("--project-hue", String(projectHue(id)));
+    if (hidden.includes(id)) row.dataset.hidden = "true";
+    const identity = text("div", "", "project-row-identity");
+    const names = text("div", "", "project-row-names");
+    const title = text("div", "", "project-row-title");
+    const name = text("strong", id);
+    name.setAttribute("translate", "no");
+    title.append(name);
+    if (id === projectCatalog?.id) title.append(text("span", "Hoja de ruta", "portfolio-badge"));
+    if (id === project) title.append(text("span", "En uso", "project-badge"));
+    if (hidden.includes(id)) title.append(text("span", "Oculto", "project-badge"));
+    names.append(title, text("small", (last ? t("Última actividad {date}", { date: dayFormat.format(new Date(last + "T00:00:00Z")) }) : tr("Sin actividad"))
+      + " · " + tr(projectNote(id))));
+    identity.append(projectAvatar(id), names);
+    const spark = text("span", "", "metric-spark portfolio-spark project-row-spark");
+    spark.id = "project-row-spark-" + index;
+    spark.setAttribute("aria-hidden", "true");
+    draws.push(() => sparkline(spark.id, continuousDays(page.activity, 14).map((day) => day.events)));
+    const stats = text("div", "", "portfolio-stats project-row-stats");
+    for (const [label, value, tone] of [
+      ["Eventos", number.format(events)], ["Tokens", stableAmount(String(tokens))],
+      ["Errores", number.format(errors), errors ? "error" : ""],
+    ]) {
+      const stat = text("span", "", "portfolio-stat");
+      const amount = text("strong", value, "numeric");
+      if (tone) amount.dataset.tone = tone;
+      stat.append(text("small", label), amount);
+      stats.append(stat);
+    }
+    const actions = text("div", "", "project-row-actions");
+    const open = button("Abrir", () => {
+      chooseProject(id);
+      location.hash = "#overview";
+    }, "button project-open");
+    const color = button("", () => openColorPicker(id, color), "icon-button project-action project-swatch");
+    color.setAttribute("aria-label", t("Color de {id}", { id }));
+    color.title = tr("Cambiar color");
+    color.append(text("span", "", "project-swatch-dot"));
+    actions.append(
+      iconToggle("pin", pinned.includes(id) ? "Dejar de fijar" : "Fijar arriba", pinned.includes(id), () => toggleProjectPreference("pinned", id)),
+      iconToggle(hidden.includes(id) ? "eye-off" : "eye", hidden.includes(id) ? "Mostrar en el selector" : "Ocultar del selector",
+        hidden.includes(id), () => toggleProjectPreference("hidden", id)),
+      color, open,
+    );
+    row.append(identity, spark, stats, actions);
+    list.append(row);
+  });
+  target.replaceChildren(list);
+  for (const draw of draws) draw();
+}
+
+function colorPicker() {
+  let picker = el("project-colors");
+  if (picker) return picker;
+  picker = text("div", "", "project-colors");
+  picker.id = "project-colors";
+  picker.popover = "auto";
+  picker.setAttribute("role", "dialog");
+  picker.setAttribute("aria-label", "Color del proyecto");
+  document.body.append(picker);
+  return picker;
+}
+
+function openColorPicker(id, opener) {
+  const picker = colorPicker();
+  colorTarget = id;
+  const current = chosenColor(id);
+  const choices = projectHues.map((hue, slot) => {
+    const choice = button("", () => {
+      updateProjectPreferences((preferences) => { preferences.colors[colorTarget] = slot; });
+      picker.hidePopover();
+    }, "project-color");
+    choice.style.setProperty("--project-hue", String(hue));
+    choice.setAttribute("aria-label", t("Color {n}", { n: slot + 1 }));
+    choice.setAttribute("aria-pressed", String(projectHue(id) === hue));
+    return choice;
+  });
+  const automatic = button("Automático", () => {
+    updateProjectPreferences((preferences) => { delete preferences.colors[colorTarget]; });
+    picker.hidePopover();
+  }, "ghost project-color-auto");
+  automatic.setAttribute("aria-pressed", String(current === undefined));
+  const swatches = text("div", "", "project-color-grid");
+  swatches.append(...choices);
+  picker.replaceChildren(text("strong", "Color del proyecto", "project-colors-title"), swatches, automatic);
+  picker.showPopover();
+  const box = opener.getBoundingClientRect();
+  picker.style.top = box.bottom + 6 + "px";
+  picker.style.left = Math.max(8, Math.min(box.right - picker.offsetWidth, innerWidth - picker.offsetWidth - 8)) + "px";
+  picker.querySelector("[aria-pressed='true']")?.focus();
+}

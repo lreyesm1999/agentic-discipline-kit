@@ -41,18 +41,19 @@ const pages = {
   activity: ["register", "Actividad", ""],
   usage: ["usage-page", "Consumo", ""],
   agents: ["agents-page", "Agentes", ""],
+  projects: ["projects-page", "Proyectos", ""],
   settings: ["settings-page", "Ajustes", ""],
   "not-found": ["error-page", "Página no encontrada", ""],
 };
 const pageIcons = {
   overview: "overview", planning: "calendar", tasks: "tasks", task: "tasks", development: "code",
   quality: "shield", improvements: "improve", sessions: "sessions", session: "sessions", activity: "activity",
-  usage: "usage", agents: "agents", settings: "settings", "not-found": "alert",
+  usage: "usage", agents: "agents", projects: "folder", settings: "settings", "not-found": "alert",
 };
 // Spanish addresses from earlier versions keep working: they are rewritten in place.
 const legacyViews = {
   resumen: "overview", planificacion: "planning", tareas: "tasks", desarrollo: "development", calidad: "quality",
-  mejoras: "improvements", sesiones: "sessions", actividad: "activity", consumo: "usage", agentes: "agents", ajustes: "settings",
+  mejoras: "improvements", sesiones: "sessions", actividad: "activity", consumo: "usage", agentes: "agents", ajustes: "settings", proyectos: "projects",
 };
 const legacyTabs = {
   resumen: "summary", ejecucion: "execution", evidencias: "evidence", consumo: "usage", historial: "history", actividad: "activity",
@@ -83,7 +84,7 @@ const savedViewFields = ["project", "period", "session-search", "session-order",
 let token = location.hash.slice(1);
 if (/^[a-f0-9]{64}$/.test(token)) {
   sessionStorage.setItem("observer-key", token);
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", location.pathname + location.search);
 } else {
   token = sessionStorage.getItem("observer-key") || "";
 }
@@ -315,16 +316,18 @@ function table(target, columns, rows, emptyMessage, { numeric = [] } = {}) {
 }
 
 function sessionTable(target, rows, { duration = false } = {}) {
-  const columns = ["Identificador", "Adaptador", "Eventos", "Estado", ...(duration ? ["Duración"] : []), "Última señal UTC"];
+  const tagged = showsProjectTags();
+  const columns = ["Identificador", ...(tagged ? ["Proyecto"] : []), "Adaptador", "Eventos", "Estado",
+    ...(duration ? ["Duración"] : []), "Última señal UTC"];
   table(target, columns,
     rows.map((item) => {
       const open = button(item.id, () => openSession(item), "session-button session-id mono");
       open.dataset.sessionId = item.id;
       open.dataset.adapter = item.adapter;
-      return [open, item.adapter, number.format(item.events), sessionStatus(item.status),
+      return [open, ...(tagged ? [projectTag(item.project)] : []), item.adapter, number.format(item.events), sessionStatus(item.status),
         ...(duration ? [text("span", durationLabel(item.first_signal, item.last_signal), "nowrap")] : []),
         text("span", timeLabel(item.last_signal), "mono nowrap")];
-    }), "Sin sesiones observadas para esta selección.", { numeric: [2], icon: "sessions" });
+    }), "Sin sesiones observadas para esta selección.", { numeric: [tagged ? 3 : 2], icon: "sessions" });
 }
 
 function renderSessionSummary(sessions) {
@@ -633,16 +636,54 @@ function renderAgents() {
 }
 
 function renderSettings() {
-  const properties = [
-    ["Versión", runtime?.version], ["Plataforma", [runtime?.platform, runtime?.architecture].filter(Boolean).join(" · ")],
-    ["Modo activo", "Observer"], ["Fuente de datos", runtime?.demo === true ? "Demostración aislada" : runtime ? "Almacén local" : null],
+  const about = [
+    ["Versión", runtime?.version],
+    ["Plataforma", [runtime?.platform, runtime?.architecture].filter(Boolean).join(" · ")],
+    ["Fuente de datos", runtime?.demo === true ? "Demostración aislada" : runtime ? "Almacén local" : null],
+    ["Base de datos", "SQLite"],
+    ["Espacio usado", size(context?.bytes_used)],
+    ["Límite del almacén", size(context?.byte_limit)],
+    ["Zona horaria de los datos", "UTC"],
   ];
-  const storage = [
-    ["Base de datos", "SQLite"], ["Espacio asignado", size(context?.bytes_used)], ["Límite del almacén", size(context?.byte_limit)],
-  ];
-  for (const [id, entries] of [["runtime-info", properties], ["storage-info", storage]]) {
-    el(id).replaceChildren(...entries.flatMap(([key, value]) => [text("dt", key), text("dd", value || "—")]));
-  }
+  el("runtime-info").replaceChildren(...about.flatMap(([key, value]) => [text("dt", key), text("dd", value || "—")]));
+  const start = el("start-project");
+  const chosen = localStorage.getItem("observer-start-project") || "@last";
+  start.replaceChildren(new Option("Último usado", "@last"), new Option("Todos los proyectos", "@all"),
+    ...knownProjects().map((id) => new Option(id, id)));
+  if (![...start.options].some((option) => option.value === chosen)) start.add(new Option(chosen, chosen));
+  start.value = chosen;
+  const { pinned, hidden } = projectPreferences();
+  const count = knownProjects().length;
+  el("settings-projects-note").textContent = tn(count, "{n} proyecto", "{n} proyectos", { n: number.format(count) })
+    + " · " + t("{pinned} fijados, {hidden} ocultos", { pinned: number.format(pinned.length), hidden: number.format(hidden.length) });
+}
+
+function applyMotion(value) {
+  const chosen = ["full", "reduced"].includes(value) ? value : "system";
+  el("motion").value = chosen;
+  if (chosen === "system") delete document.documentElement.dataset.motion;
+  else document.documentElement.dataset.motion = chosen;
+}
+
+// A new browser session starts from the project and period chosen in Settings.
+function applyStartDefaults() {
+  const startProject = localStorage.getItem("observer-start-project") || "@last";
+  const linked = startProject === "@last" ? localStorage.getItem("observer-last-project") || ""
+    : startProject === "@all" ? "" : startProject;
+  if (linked === "" || /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(linked)) fieldValue("project", linked);
+  const startPeriod = localStorage.getItem("observer-start-period") ?? "@last";
+  const range = startPeriod === "@last" ? localStorage.getItem("observer-last-period") || "" : startPeriod;
+  if (["", "7", "30"].includes(range)) fieldValue("period", range);
+}
+
+function confirmReset(control) {
+  const label = control.textContent;
+  control.textContent = "Restablecido";
+  control.disabled = true;
+  setTimeout(() => {
+    control.textContent = label;
+    control.disabled = false;
+  }, 1600);
 }
 
 function populateSelect(select, items) {
@@ -659,7 +700,8 @@ function renderContext(data) {
   context = data;
   populateSelect(el("project"), data.projects.map((id) => [id, id]));
   populateSelect(el("source"), data.sources.map((source) => [source.id, source.id]));
-  el("project-control").hidden = !data.projects.length || !telemetryViews.includes(currentView);
+  renderProjectSwitcher();
+  if (!projectCatalog) readProject().then(renderProjectSwitcher, () => {});
   el("project").title = data.projects_truncated ? "Se muestran hasta 100 proyectos con telemetría" : "Proyecto";
 }
 
@@ -757,6 +799,7 @@ function renderRows(page) {
     name.append(identity);
     const source = row.insertCell();
     source.append(event.session_id || "Sin sesión", text("span", event.source.adapter, "event-meta"));
+    if (showsProjectTags() && event.project_id) source.append(projectTag(event.project_id));
     const measurement = row.insertCell();
     measurement.append(text("span", measure(record), "measure"));
     if (record.measurement_value !== null) measurement.append(text("span", event.measurement.provenance, "event-meta"));
@@ -829,6 +872,7 @@ function fieldValue(id, value = "") {
 
 function restoreViewFields() {
   let fields;
+  const fresh = sessionStorage.getItem("observer-view") === null;
   try {
     fields = JSON.parse(sessionStorage.getItem("observer-view") || "{}");
   } catch {
@@ -837,6 +881,7 @@ function restoreViewFields() {
   for (const id of savedViewFields) {
     if (typeof fields?.[id] === "string") fieldValue(id, fields[id]);
   }
+  if (fresh) applyStartDefaults();
   project = el("project").value;
   period = el("period").value;
 }
@@ -1008,7 +1053,8 @@ function navigate() {
   closeDetail(false);
   updateHeading();
   el("period-control").hidden = !["overview", "activity", "usage", "development"].includes(currentView);
-  el("project-control").hidden = !context?.projects.length || !telemetryViews.includes(currentView);
+  el("project-gate").hidden = true;
+  for (const node of document.querySelectorAll(".is-gated")) node.classList.remove("is-gated");
   document.title = tr(pages[next][1]) + " · Agentic Discipline";
   setMobileMenu(false);
   if (!initial) {
@@ -1083,7 +1129,7 @@ function switchTheme(next, origin) {
     savePreference("theme", next);
     applyTheme(next);
   };
-  if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (!document.startViewTransition || reducedMotion()) {
     apply();
     return;
   }
@@ -1138,7 +1184,7 @@ async function refreshView({ quiet = false, loadRuntime = false, relabel = false
         before: view === "sessions" ? sessionCursors.at(-1) : undefined,
         order: view === "sessions" ? el("session-order").value : undefined,
       }, signal) : Promise.resolve(null);
-    const portfolio = ["overview", "planning", "tasks", "task", "quality", "improvements"].includes(view)
+    const portfolio = ["overview", "planning", "tasks", "task", "quality", "improvements", "projects"].includes(view)
       ? readProject() : Promise.resolve(null);
     const [nextContext, page, latest, catalog] = await Promise.all([contextPromise, timeline, sessions, portfolio]);
     if (signal.aborted) return;
@@ -1146,16 +1192,29 @@ async function refreshView({ quiet = false, loadRuntime = false, relabel = false
 
     notice();
     const previous = quiet && !relabel ? liveSnapshot(panel) : null;
+    const gated = planViews.includes(view) && !planInScope();
+    setProjectGate(panel, gated);
     if (view === "overview") {
+      const projects = !project && !planInScope() ? await readPortfolio(signal) : null;
+      if (signal.aborted) return;
       renderOverview(page, latest);
-      renderProjectSummary(catalog);
+      if (planInScope()) renderProjectSummary(catalog);
+      else renderPortfolio(projects);
     }
-    if (view === "planning") renderPlanning(catalog);
-    if (view === "tasks") renderTaskBoard(catalog);
-    if (view === "task") renderWorkItem(catalog, taskDetail, page);
+    // A plan view outside its project shows the project picker instead.
+    if (!gated) {
+      if (view === "planning") renderPlanning(catalog);
+      if (view === "tasks") renderTaskBoard(catalog);
+      if (view === "task") renderWorkItem(catalog, taskDetail, page);
+      if (view === "quality") renderQuality(catalog);
+      if (view === "improvements") renderImprovements(catalog);
+    }
+    if (view === "projects") {
+      const stats = await readProjectStats(knownProjects().slice(0, 50), signal);
+      if (signal.aborted) return;
+      renderProjectsPage(stats);
+    }
     if (view === "development") renderDevelopment(page, latest);
-    if (view === "quality") renderQuality(catalog);
-    if (view === "improvements") renderImprovements(catalog);
     if (view === "sessions") renderSessions(latest);
     if (view === "session") renderSession(page);
     if (view === "activity") {
@@ -1256,6 +1315,7 @@ function setCollapsed(collapsed) {
   control.setAttribute("aria-expanded", String(!collapsed));
   control.setAttribute("aria-label", label);
   control.title = label;
+  el("navigation-mode").value = collapsed ? "collapsed" : "expanded";
 }
 
 function setMobileMenu(open) {
@@ -1369,6 +1429,18 @@ el("mobile-menu").addEventListener("click", () => {
 
 el("command-hint").textContent = /^Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
 restoreViewFields();
+{
+  const linked = new URLSearchParams(location.search).get("project");
+  if (linked !== null && (linked === "" || /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(linked))) {
+    fieldValue("project", linked);
+    project = linked;
+    saveViewFields();
+  } else {
+    history.replaceState(history.state, "", projectAddress(project));
+  }
+}
+renderProjectSwitcher();
+wireProjectSwitcher();
 for (const id of savedViewFields) {
   el(id).addEventListener(el(id).tagName === "SELECT" ? "change" : "input", saveViewFields);
 }
@@ -1389,14 +1461,81 @@ el("density").addEventListener("change", () => {
   savePreference("density", el("density").value);
   document.documentElement.dataset.density = el("density").value;
 });
+// The Settings index scrolls to a section and marks the one being read.
+function wireSettingsNav() {
+  const buttons = [...el("settings-nav").querySelectorAll("button")];
+  const mark = (id) => {
+    const nav = el("settings-nav");
+    for (const control of buttons) {
+      const active = control.dataset.section === id;
+      control.setAttribute("aria-current", String(active));
+      // On narrow screens the index is a scrolling row: keep the active tab in it.
+      if (active && nav.scrollWidth > nav.clientWidth) {
+        nav.scrollLeft = control.offsetLeft - (nav.clientWidth - control.offsetWidth) / 2;
+      }
+    }
+  };
+  for (const control of buttons) {
+    control.addEventListener("click", () => {
+      el(control.dataset.section).scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+      mark(control.dataset.section);
+    });
+  }
+  const spy = new IntersectionObserver((entries) => {
+    const visible = entries.filter((entry) => entry.isIntersecting)
+      .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+    if (visible) mark(visible.target.id);
+  }, { rootMargin: "-110px 0px -55% 0px" });
+  for (const control of buttons) spy.observe(el(control.dataset.section));
+}
+
+wireSettingsNav();
+applyMotion(localStorage.getItem("observer-motion"));
+el("motion").addEventListener("change", () => {
+  savePreference("motion", el("motion").value);
+  applyMotion(el("motion").value);
+});
+el("navigation-mode").addEventListener("change", () => {
+  setCollapsed(el("navigation-mode").value === "collapsed");
+  savePreference("navigation", el("navigation-mode").value);
+});
+el("start-project").addEventListener("change", () => savePreference("start-project", el("start-project").value));
+el("start-period").value = localStorage.getItem("observer-start-period") ?? "@last";
+el("start-period").addEventListener("change", () => savePreference("start-period", el("start-period").value));
+el("reset-projects").addEventListener("click", () => {
+  localStorage.removeItem("observer-projects");
+  renderProjectSwitcher();
+  renderSettings();
+  confirmReset(el("reset-projects"));
+});
+el("reset-preferences").addEventListener("click", () => {
+  if (!confirm(tr("¿Restablecer todas las preferencias de este navegador? El tema, el idioma, los proyectos y las vistas guardadas vuelven a su valor inicial."))) return;
+  for (const key of Object.keys(localStorage)) if (key.startsWith("observer-")) localStorage.removeItem(key);
+  sessionStorage.removeItem("observer-view");
+  location.replace(location.pathname + location.hash);
+});
 el("collapse").addEventListener("click", () => {
   const collapse = el("collapse").getAttribute("aria-expanded") === "true";
   setCollapsed(collapse);
   savePreference("navigation", collapse ? "collapsed" : "expanded");
 });
 
+// The project is part of the address, so a shared link opens the same project.
+function projectAddress(value) {
+  const url = new URL(location.href);
+  url.searchParams.delete("r");
+  if (value) url.searchParams.set("project", value);
+  else url.searchParams.delete("project");
+  return url.pathname + url.search + url.hash;
+}
+
 el("project").addEventListener("change", () => {
   project = el("project").value;
+  localStorage.setItem("observer-last-project", project);
+  renderProjectSwitcher();
+  if ((new URLSearchParams(location.search).get("project") || "") !== project) {
+    history.pushState(history.state, "", projectAddress(project));
+  }
   el("source").value = "";
   updateHeading();
   sessionCursors = [];
@@ -1410,6 +1549,7 @@ el("project").addEventListener("change", () => {
 });
 el("period").addEventListener("change", () => {
   period = el("period").value;
+  localStorage.setItem("observer-last-period", period);
   eventCursors = [];
   closeDetail(false);
   if (currentView === "activity") saveActivity();
@@ -1620,6 +1760,10 @@ window.addEventListener("observer-language", ({ detail }) => {
   detail.wait(refreshView({ quiet: true, relabel: true }));
 });
 window.addEventListener("hashchange", navigate);
+window.addEventListener("popstate", () => {
+  const linked = new URLSearchParams(location.search).get("project") || "";
+  if (linked !== project) chooseProject(linked);
+});
 window.addEventListener("popstate", navigate);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {

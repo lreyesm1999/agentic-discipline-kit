@@ -52,6 +52,7 @@ struct Checkpoint {
 
 #[derive(Serialize)]
 pub struct Overview {
+    id: &'static str,
     name: &'static str,
     tasks: Vec<Task>,
     runs: Vec<Run>,
@@ -67,6 +68,7 @@ pub fn overview() -> Result<Overview> {
         .map(serde_json::from_str)
         .collect::<serde_json::Result<Vec<_>>>()?;
     Ok(Overview {
+        id: "agentic-discipline",
         name: "Agentic Discipline 3.0",
         tasks: catalog.tasks,
         runs: ledger.runs,

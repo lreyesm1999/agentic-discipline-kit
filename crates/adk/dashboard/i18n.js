@@ -4,6 +4,12 @@
 // markup and the scripts, and each other language maps that text to its own.
 // Static text is translated as it reaches the page; text built from values goes
 // through t() with a template such as "{count} tareas".
+// The animation choice in Settings wins over the system setting.
+function reducedMotion() {
+  const chosen = document.documentElement.dataset.motion;
+  return chosen === "reduced" || (chosen !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
 const languages = [
   ["es", "Español", "es-PA"],
   ["en", "English", "en-US"],
@@ -178,7 +184,7 @@ function setLanguage(code) {
     window.dispatchEvent(new CustomEvent("observer-language", { detail: { language: code, wait: (work) => pending.push(work) } }));
     return Promise.allSettled(pending);
   };
-  if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (!document.startViewTransition || reducedMotion()) {
     change();
     return;
   }
