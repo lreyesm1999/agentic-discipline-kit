@@ -21,19 +21,24 @@ const metrics = {
   duration: "Duración", cost: "Coste", requests: "Solicitudes", retry_count: "Reintentos",
 };
 const pages = {
-  resumen: ["overview-page", "Resumen", "Actividad y consumo registrados"],
-  planificacion: ["planning-page", "Planificación", "Hoja de ruta, fases y dependencias"],
-  tareas: ["tasks-page", "Tareas", "Estado de las tareas del proyecto"],
-  task: ["task-page", "Detalle de tarea", "Alcance, ejecución y evidencias"],
-  desarrollo: ["development-page", "Desarrollo", "Sesiones y actividad observadas por el runtime"],
-  calidad: ["quality-page", "Calidad", "Verificaciones registradas y criterios declarados"],
-  mejoras: ["improvements-page", "Mejoras", "Próximos pasos, impedimentos e historial"],
-  sesiones: ["sessions-page", "Sesiones", "Explora las sesiones del almacén local"],
-  session: ["session-page", "Sesión", "Registro y consumo de una sesión"],
-  actividad: ["register", "Actividad", "Eventos normalizados y su procedencia"],
-  consumo: ["usage-page", "Consumo", "Uso registrado durante el periodo seleccionado"],
-  agentes: ["agents-page", "Agentes", "Fuentes de telemetría en el almacén local"],
-  ajustes: ["settings-page", "Ajustes", "Preferencias de la consola y estado del runtime local"],
+  resumen: ["overview-page", "Resumen", ""],
+  planificacion: ["planning-page", "Planificación", ""],
+  tareas: ["tasks-page", "Tareas", ""],
+  task: ["task-page", "Detalle de tarea", ""],
+  desarrollo: ["development-page", "Desarrollo", ""],
+  calidad: ["quality-page", "Calidad", ""],
+  mejoras: ["improvements-page", "Mejoras", ""],
+  sesiones: ["sessions-page", "Sesiones", ""],
+  session: ["session-page", "Sesión", ""],
+  actividad: ["register", "Actividad", ""],
+  consumo: ["usage-page", "Consumo", ""],
+  agentes: ["agents-page", "Agentes", ""],
+  ajustes: ["settings-page", "Ajustes", ""],
+};
+const pageIcons = {
+  resumen: "overview", planificacion: "calendar", tareas: "tasks", task: "tasks", desarrollo: "code",
+  calidad: "shield", mejoras: "improve", sesiones: "sessions", session: "sessions", actividad: "activity",
+  consumo: "usage", agentes: "agents", ajustes: "settings",
 };
 const labels = { UNKNOWN: "Desconocido", COMPLETED: "Completada", FAILED: "Fallida", INTERRUPTED: "Interrumpida" };
 const activityFilters = ["query", "kind", "day", "source", "outcome", "trace", "event-task"];
@@ -86,28 +91,82 @@ function text(tag, value, className) {
   return node;
 }
 
+const svgNamespace = "http://www.w3.org/2000/svg";
+
+function icon(name, className) {
+  const svg = document.createElementNS(svgNamespace, "svg");
+  const use = document.createElementNS(svgNamespace, "use");
+  use.setAttribute("href", "#i-" + name);
+  svg.setAttribute("aria-hidden", "true");
+  if (className) svg.setAttribute("class", className);
+  svg.append(use);
+  return svg;
+}
+
+function sectionHeading(title, symbol, description = "") {
+  const heading = text("div", "", "section-heading");
+  const labels = text("div", "");
+  labels.append(text("h2", title));
+  if (description) labels.append(text("p", description));
+  if (symbol) heading.append(icon(symbol, "section-icon"));
+  heading.append(labels);
+  return heading;
+}
+
+function metricParts(label, value, note = "", symbol, tone = "accent") {
+  const parts = [];
+  if (symbol) {
+    const badge = text("span", "", "metric-icon");
+    badge.dataset.tone = tone;
+    badge.setAttribute("aria-hidden", "true");
+    badge.append(icon(symbol));
+    parts.push(badge);
+  }
+  const body = text("span", "", "metric-body");
+  const small = text("small", note);
+  body.append(text("span", label, "metric-label"), text("strong", value), small);
+  parts.push(body);
+  return { parts, note: small };
+}
+
+// A smoothed line and a faint area for a short daily series. Fewer than two points draw nothing,
+// because a single value has no trend to show.
+function sparkline(target, values) {
+  const host = el(target);
+  host.replaceChildren();
+  const series = values.map(Number).filter(Number.isFinite);
+  if (series.length < 2) return;
+  const low = Math.min(...series);
+  const range = Math.max(...series) - low;
+  const points = series.map((value, index) => [
+    (index / (series.length - 1)) * 100,
+    range ? 29 - ((value - low) / range) * 25 : 24,
+  ]);
+  let line = "M" + points[0].join(" ");
+  for (let index = 1; index < points.length; index += 1) {
+    const [x0, y0] = points[index - 1];
+    const [x1, y1] = points[index];
+    const middle = (x0 + x1) / 2;
+    line += ` C${middle} ${y0} ${middle} ${y1} ${x1} ${y1}`;
+  }
+  const svg = document.createElementNS(svgNamespace, "svg");
+  svg.setAttribute("viewBox", "0 0 100 32");
+  svg.setAttribute("preserveAspectRatio", "none");
+  for (const [className, shape] of [["spark-area", line + " L100 32 L0 32 Z"], ["spark-line", line]]) {
+    const path = document.createElementNS(svgNamespace, "path");
+    path.setAttribute("d", shape);
+    path.setAttribute("class", className);
+    path.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.append(path);
+  }
+  host.append(svg);
+}
+
 function button(label, action, className = "button") {
   const control = text("button", label, className);
   control.type = "button";
   control.addEventListener("click", action);
   return control;
-}
-
-function icon(name) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  const use = document.createElementNS(ns, "use");
-  use.setAttribute("href", "#i-" + name);
-  svg.setAttribute("aria-hidden", "true");
-  svg.append(use);
-  return svg;
-}
-
-function glyph(name) {
-  const tile = text("span", "", "glyph");
-  tile.setAttribute("aria-hidden", "true");
-  tile.append(icon(name));
-  return tile;
 }
 
 function statusTag(label, tone = "neutral") {
@@ -186,11 +245,11 @@ async function get(endpoint, options, signal) {
   return (await response(endpoint, options, signal)).json();
 }
 
-function table(target, columns, rows, emptyMessage, { numeric = [], icon = "activity" } = {}) {
+function table(target, columns, rows, emptyMessage, { numeric = [] } = {}) {
   const container = el(target);
   if (!rows.length) {
     const empty = text("div", "", "empty-state");
-    empty.append(glyph(icon), text("p", emptyMessage));
+    empty.append(text("p", emptyMessage));
     container.replaceChildren(empty);
     return;
   }
@@ -217,20 +276,39 @@ function table(target, columns, rows, emptyMessage, { numeric = [], icon = "acti
   container.replaceChildren(wrapper);
 }
 
-function sessionTable(target, rows) {
-  table(target, ["Identificador", "Adaptador", "Eventos", "Estado", "Última señal UTC"],
+function sessionTable(target, rows, { duration = false } = {}) {
+  const columns = ["Identificador", "Adaptador", "Eventos", "Estado", ...(duration ? ["Duración"] : []), "Última señal UTC"];
+  table(target, columns,
     rows.map((item) => {
       const open = button(item.id, () => openSession(item), "session-button session-id mono");
       open.dataset.sessionId = item.id;
       open.dataset.adapter = item.adapter;
       return [open, item.adapter, number.format(item.events), sessionStatus(item.status),
+        ...(duration ? [text("span", durationLabel(item.first_signal, item.last_signal), "nowrap")] : []),
         text("span", timeLabel(item.last_signal), "mono nowrap")];
     }), "Sin sesiones observadas para esta selección.", { numeric: [2], icon: "sessions" });
 }
 
+function renderSessionSummary(sessions) {
+  const sources = context?.sources || [];
+  const totalSessions = sources.reduce((sum, item) => sum + item.sessions, 0);
+  const totalEvents = sources.reduce((sum, item) => sum + item.events, 0);
+  const completed = sessions.filter((item) => item.status === "COMPLETED").length;
+  const spans = sessions.map((item) => new Date(item.last_signal) - new Date(item.first_signal)).filter(Number.isFinite);
+  const average = spans.length ? spans.reduce((sum, value) => sum + value, 0) / spans.length : null;
+  el("sessions-summary").replaceChildren(
+    projectMetric("Sesiones", number.format(totalSessions || sessions.length), "En el almacén", { symbol: "sessions" }),
+    projectMetric("Completadas", sessions.length ? Math.round((completed / sessions.length) * 100) + " %" : "—",
+      number.format(completed) + " de " + number.format(sessions.length) + " en esta página", { tone: "positive", symbol: "check" }),
+    projectMetric("Eventos", number.format(totalEvents), "De todas las sesiones", { href: "#actividad", symbol: "activity" }),
+    projectMetric("Duración media", average === null ? "—" : durationLabel(0, average), "Primera a última señal", { symbol: "calendar" }),
+  );
+}
+
 function renderSessions(page) {
   sessionsNext = page.next_before;
-  sessionTable("session-list", page.sessions);
+  sessionTable("session-list", page.sessions, { duration: true });
+  renderSessionSummary(page.sessions);
   el("session-clear").hidden = !el("session-search").value.trim();
   el("session-page-number").textContent = "Página " + (sessionCursors.length + 1);
   el("session-pager").hidden = !sessionsNext && !sessionCursors.length;
@@ -241,13 +319,35 @@ function renderSessions(page) {
 function renderSession(page) {
   const session = page.session;
   el("session-state").replaceChildren(...(session ? [sessionStatus(session.status)] : []));
+  el("session-hero").replaceChildren();
+  if (session) {
+    const identity = text("div", "", "session-hero-identity");
+    identity.append(text("span", session.adapter, "phase-chip"), text("h2", session.id, "mono"));
+    const span = text("div", "", "session-span");
+    span.append(
+      text("span", timeLabel(session.first_signal), "mono"),
+      text("span", "", "session-span-line"),
+      text("span", timeLabel(session.last_signal), "mono"),
+      text("strong", durationLabel(session.first_signal, session.last_signal), "session-span-total"),
+    );
+    const stats = text("div", "", "session-stats");
+    for (const [label, value, tone] of [
+      ["Eventos", number.format(session.events)],
+      ["Eventos con error", number.format(page.totals.errors), page.totals.errors ? "error" : ""],
+      ["Tokens de entrada", stableAmount(page.totals.input_tokens)],
+      ["Tokens de salida", stableAmount(page.totals.output_tokens)],
+    ]) {
+      const stat = text("div", "", "session-stat");
+      if (tone) stat.dataset.tone = tone;
+      stat.append(text("span", label), text("strong", value, "numeric"));
+      stats.append(stat);
+    }
+    el("session-hero").append(identity, span, stats);
+  }
   const properties = session ? [
     ["Identificador", session.id], ["Adaptador", session.adapter],
     ["Estado", labels[session.status] || labels.UNKNOWN],
     ["Primera señal UTC", timeLabel(session.first_signal)], ["Última señal UTC", timeLabel(session.last_signal)],
-    ["Eventos", number.format(session.events)], ["Eventos con error", number.format(page.totals.errors)],
-    ["Tokens de entrada", stableAmount(page.totals.input_tokens)],
-    ["Tokens de salida", stableAmount(page.totals.output_tokens)],
   ] : [["Estado", "Esta sesión no está en el almacén del proyecto seleccionado."]];
   el("session-info").replaceChildren(...properties.flatMap(([key, value]) => [
     text("dt", key), text("dd", value, value === session?.id ? "mono" : ""),
@@ -301,7 +401,7 @@ function renderChart(points, id, open, unit) {
 function metricNote(usage) {
   if (!usage) return "Sin mediciones";
   if (usage.value === null) return "Sin total verificable";
-  return usage.partial ? "Cobertura parcial" : "Medido o reportado";
+  return usage.partial ? "Cobertura parcial" : "";
 }
 
 function renderOverview(page, latest) {
@@ -318,6 +418,12 @@ function renderOverview(page, latest) {
   el("storage-total").textContent = size(context?.bytes_used);
   el("storage-limit").textContent = context?.byte_limit ? "SQLite · límite " + size(context.byte_limit) : "SQLite local";
   overviewActivity = { events: page.activity, usage: page.usage_activity };
+  sparkline("events-spark", page.activity.map((day) => day.events));
+  sparkline("input-spark", dailyUsagePoints(page.usage_activity, "input_tokens").map((day) => day.value));
+  sparkline("output-spark", dailyUsagePoints(page.usage_activity, "output_tokens").map((day) => day.value));
+  // The API has no daily error series. A zero total is zero on every day; any other total has no trend to draw.
+  sparkline("errors-spark", totals.errors === 0 ? page.activity.map(() => 0) : []);
+  el("errors-spark").dataset.tone = totals.errors ? "error" : "neutral";
   renderOverviewChart();
   sessionTable("recent-sessions", latest.sessions.slice(0, 6));
   const sources = (context?.sources || []).slice(0, 5);
@@ -333,9 +439,7 @@ function renderOverview(page, latest) {
     });
     const identity = document.createElement("span");
     identity.append(text("strong", item.id), text("small", timeLabel(item.last_signal) + " UTC"));
-    const initial = text("span", item.id.slice(0, 1).toUpperCase(), "source-initial");
-    initial.setAttribute("aria-hidden", "true");
-    link.append(initial, identity, text("span", number.format(item.events), "numeric"));
+    link.append(identity, text("span", number.format(item.events), "numeric"));
     entry.append(link);
     list.append(entry);
   }
@@ -364,16 +468,17 @@ function renderUsage(page) {
   usageActivity = page.usage_activity;
   renderUsageChart();
   renderSourceUsage(page.usage_by_source);
-  const visuals = { input_tokens: "in", output_tokens: "out", cached_tokens: "storage", reasoning_tokens: "usage" };
-  const summary = Object.keys(visuals).map((metric) => {
+  const summary = ["input_tokens", "output_tokens", "cached_tokens", "reasoning_tokens"].map((metric) => {
     const measurement = page.totals.usage[metric];
     const card = measurement
       ? button("", () => jumpToActivity({ session: usageSelection, query: metric }), "metric")
       : text("div", "", "metric");
-    if (metric === "input_tokens") card.classList.add("metric-primary");
-    const note = text("small", metricNote(measurement));
+    const symbols = { input_tokens: "input", output_tokens: "output", cached_tokens: "cache", reasoning_tokens: "reasoning" };
+    const tones = { input_tokens: "positive", output_tokens: "accent", cached_tokens: "neutral", reasoning_tokens: "neutral" };
+    const { parts, note } = metricParts(metrics[metric], stableAmount(measurement?.value), metricNote(measurement),
+      symbols[metric], tones[metric]);
     if (measurement?.partial) note.dataset.coverage = "partial";
-    card.append(text("span", metrics[metric]), text("strong", stableAmount(measurement?.value)), note, icon(visuals[metric]));
+    card.append(...parts);
     return card;
   });
   el("usage-metrics").replaceChildren(...summary);
@@ -404,11 +509,15 @@ function renderSourceUsage(sources) {
     : (a.value ?? -1n) > (b.value ?? -1n) ? -1 : 1);
   const list = text("ul", "", "source-usage-list");
   const maximum = entries[0]?.value;
+  const grand = entries.reduce((sum, item) => sum + (item.value ?? 0n), 0n);
   for (const item of entries.slice(0, 12)) {
     const row = document.createElement("li");
     const top = text("div", "", "source-usage-label");
     const link = button(item.adapter, () => jumpToActivity({ session: usageSelection, source: item.adapter }), "event-button");
-    top.append(link, text("strong", stableAmount(item.value), "numeric"));
+    const amount = text("span", "", "source-usage-amount");
+    amount.append(text("strong", stableAmount(item.value), "numeric"));
+    if (item.value !== null && grand > 0n) amount.append(text("span", Math.round(Number(item.value * 1000n / grand) / 10) + " %", "source-usage-share"));
+    top.append(link, amount);
     row.append(top);
     if (item.value !== null) {
       const meter = document.createElement("meter");
@@ -416,6 +525,16 @@ function renderSourceUsage(sources) {
       meter.value = Number(item.value);
       meter.setAttribute("aria-label", "Tokens observados por " + item.adapter);
       row.append(meter);
+      const split = text("div", "", "usage-split");
+      for (const [key, label] of [["input_tokens", "Entrada"], ["output_tokens", "Salida"]]) {
+        const part = text("span", "", "usage-split-item");
+        part.dataset.series = key;
+        const dot = text("i", "", "usage-split-dot");
+        dot.setAttribute("aria-hidden", "true");
+        part.append(dot, label + " ", text("strong", stableAmount(item[key]), "numeric"));
+        split.append(part);
+      }
+      row.append(split);
     }
     if (item.partial || item.input_tokens === null || item.output_tokens === null) {
       row.append(text("small", "Cobertura parcial"));
@@ -437,13 +556,41 @@ function renderUsageChart() {
 function renderAgents() {
   const sources = context?.sources || [];
   el("agent-count").textContent = number.format(sources.length) + (context?.sources_truncated ? "+" : "");
-  table("agents-table", ["Adaptador", "Observación", "Versiones", "Sesiones", "Eventos", "Última señal UTC", "Actividad"],
-    sources.map((item) => [
-      text("strong", item.id, "session-id"),
-      statusTag("Histórica"), number.format(item.observed_versions), number.format(item.sessions), number.format(item.events),
-      text("span", timeLabel(item.last_signal), "mono nowrap"),
-      button("Ver eventos", () => jumpToActivity({ source: item.id }), "event-button"),
-    ]), "Todavía no hay telemetría de adaptadores en este almacén.", { numeric: [2, 3, 4], icon: "agents" });
+  if (!sources.length) {
+    const empty = text("div", "", "empty-state");
+    empty.append(text("p", "Todavía no hay telemetría de adaptadores en este almacén."));
+    el("agents-table").replaceChildren(empty);
+  } else {
+    const peak = Math.max(1, ...sources.map((item) => item.events));
+    const grid = text("div", "", "agent-cards");
+    for (const item of sources) {
+      const card = text("article", "", "agent-card");
+      const top = text("div", "", "agent-card-top");
+      const badge = text("span", "", "metric-icon");
+      badge.dataset.tone = "accent";
+      badge.append(icon("agents"));
+      const name = text("div", "", "agent-card-name");
+      name.append(text("h3", item.id), text("span", "Última señal " + timeLabel(item.last_signal), "mono"));
+      top.append(badge, name, statusTag("Histórica"));
+      const stats = text("dl", "", "agent-stats");
+      for (const [label, value] of [["Versiones", item.observed_versions], ["Sesiones", item.sessions], ["Eventos", item.events]]) {
+        const stat = text("div", "");
+        stat.append(text("dt", label), text("dd", number.format(value), "numeric"));
+        stats.append(stat);
+      }
+      const share = text("span", "", "session-load");
+      const fill = text("span", "", "session-load-fill");
+      fill.style.setProperty("--w", (item.events / peak) * 100 + "%");
+      share.append(fill);
+      const actions = text("div", "", "agent-card-actions");
+      actions.append(
+        button("Ver eventos", () => jumpToActivity({ source: item.id }), "button"),
+      );
+      card.append(top, stats, share, actions);
+      grid.append(card);
+    }
+    el("agents-table").replaceChildren(grid);
+  }
   if (context?.sources_truncated) notice("Se muestran los 100 adaptadores incorporados más recientemente.");
 }
 
@@ -568,13 +715,8 @@ function renderRows(page) {
     label.setAttribute("aria-pressed", "false");
     const identity = text("span", "", "record-identity");
     identity.append(label, text("span", "#" + record.sequence + " · " + event.event_id, "event-meta"));
-    const kind = event.event_type.includes(".session.") ? "sessions"
-      : event.event_type.includes(".usage.") ? "usage" : "activity";
-    const leading = glyph(event.attributes.status === "error" ? "alert" : kind);
-    if (event.attributes.status === "error") leading.dataset.tone = "error";
-    const content = text("div", "", "record-leading");
-    content.append(leading, identity);
-    name.append(content);
+    if (event.attributes.status === "error") row.dataset.error = "true";
+    name.append(identity);
     const source = row.insertCell();
     source.append(event.session_id || "Sin sesión", text("span", event.source.adapter, "event-meta"));
     const measurement = row.insertCell();
@@ -625,6 +767,7 @@ function updateHeading() {
   const [, title, subtitle] = pages[currentView];
   const scopedSession = sessionDetail;
   el("title").textContent = title;
+  el("page-icon").firstElementChild.setAttribute("href", "#i-" + (pageIcons[currentView] || "overview"));
   el("subtitle").textContent = scopedSession ? "Sesión " + scopedSession.id + " · " + scopedSession.adapter : subtitle;
   el("all-sessions").hidden = !selection;
   el("session-actions").hidden = !scopedSession;
@@ -1006,8 +1149,7 @@ function renderCommands() {
     }, "command-result");
     control.dataset.destination = item.destination;
     control.append(
-      glyph(item.keywords ? "tasks" : "overview"), text("span", item.label, "command-label"),
-      text("span", item.type, "command-type"), icon("arrow"),
+      text("span", item.label, "command-label"), text("span", item.type, "command-type"),
     );
     target.append(control);
     if (active === item.destination) control.focus();
