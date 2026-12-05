@@ -1,0 +1,117 @@
+{
+  "format": "adk-vectors/1",
+  "suite": "authority.claim_disposition",
+  "kind": "claim_sequence",
+  "source": "src/agentic_discipline/control/knowledge.py Knowledge.claim; control/contracts.py AUTHORITIES",
+  "description": "Claims about one subject and predicate are submitted in order. Each step gives the disposition the claim receives (or the refusal code); 'final' gives every claim's disposition after the last step. Authority ranks: inference 0 < historical 1 < documentation 2 < code 3 < verified 4 < contract 5 < human 6. Only human or contract authority, or a VERIFIED observation, can become CANONICAL, and only when no conflicting claim has equal or higher authority. 'readiness', when present, is the readiness status of a task that requires the subject, read after the last step.",
+  "authority_ranks": {
+    "inference": 0,
+    "historical": 1,
+    "documentation": 2,
+    "code": 3,
+    "verified": 4,
+    "contract": 5,
+    "human": 6
+  },
+  "cases": [
+    {
+      "id": "code-claim-alone-is-a-candidate",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [{"authority": "code", "observation": "DECLARED", "value": 30}]},
+      "expected": {"steps": [{"disposition": "CANDIDATE"}], "final": ["CANDIDATE"], "readiness": "READY"}
+    },
+    {
+      "id": "human-claim-alone-is-canonical",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [{"authority": "human", "observation": "DECLARED", "value": 30}]},
+      "expected": {"steps": [{"disposition": "CANONICAL"}], "final": ["CANONICAL"], "readiness": "READY"}
+    },
+    {
+      "id": "contract-claim-alone-is-canonical",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [{"authority": "contract", "observation": "DECLARED", "value": 30}]},
+      "expected": {"steps": [{"disposition": "CANONICAL"}], "final": ["CANONICAL"]}
+    },
+    {
+      "id": "verified-observation-without-evidence-is-refused",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [{"authority": "code", "observation": "VERIFIED", "value": 30}]},
+      "expected": {"steps": [{"error": "UNPROVEN_CLAIM"}], "final": []}
+    },
+    {
+      "id": "unknown-authority-is-refused",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [{"authority": "admin", "observation": "DECLARED", "value": 30}]},
+      "expected": {"steps": [{"error": "INVALID_AUTHORITY"}], "final": []}
+    },
+    {
+      "id": "claim-without-provenance-is-refused",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [{"authority": "human", "observation": "DECLARED", "value": 30, "omit": ["source_ref"]}]},
+      "expected": {"steps": [{"error": "INVALID_CLAIM"}], "final": []}
+    },
+    {
+      "id": "human-supersedes-canonical-contract",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [
+        {"authority": "contract", "observation": "DECLARED", "value": 30},
+        {"authority": "human", "observation": "DECLARED", "value": 45}
+      ]},
+      "expected": {"steps": [{"disposition": "CANONICAL"}, {"disposition": "CANONICAL"}], "final": ["SUPERSEDED", "CANONICAL"], "readiness": "READY"}
+    },
+    {
+      "id": "contract-cannot-override-canonical-human",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [
+        {"authority": "human", "observation": "DECLARED", "value": 30},
+        {"authority": "contract", "observation": "DECLARED", "value": 45}
+      ]},
+      "expected": {"steps": [{"disposition": "CANONICAL"}, {"disposition": "REJECTED"}], "final": ["CANONICAL", "REJECTED"], "readiness": "READY"}
+    },
+    {
+      "id": "inference-cannot-override-canonical-human",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [
+        {"authority": "human", "observation": "DECLARED", "value": 30},
+        {"authority": "inference", "observation": "INFERRED", "value": 45}
+      ]},
+      "expected": {"steps": [{"disposition": "CANONICAL"}, {"disposition": "REJECTED"}], "final": ["CANONICAL", "REJECTED"], "readiness": "READY"}
+    },
+    {
+      "id": "equal-human-claims-conflict-and-block-readiness",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [
+        {"authority": "human", "observation": "DECLARED", "value": 30},
+        {"authority": "human", "observation": "DECLARED", "value": 45}
+      ]},
+      "expected": {"steps": [{"disposition": "CANONICAL"}, {"disposition": "CONFLICTING"}], "final": ["CONFLICTING", "CONFLICTING"], "readiness": "BLOCKED"}
+    },
+    {
+      "id": "agreeing-human-claims-are-both-canonical",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [
+        {"authority": "human", "observation": "DECLARED", "value": 30},
+        {"authority": "human", "observation": "DECLARED", "value": 30}
+      ]},
+      "expected": {"steps": [{"disposition": "CANONICAL"}, {"disposition": "CANONICAL"}], "final": ["CANONICAL", "CANONICAL"], "readiness": "READY"}
+    },
+    {
+      "id": "lower-candidate-conflicts-without-demoting-higher",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [
+        {"authority": "code", "observation": "DECLARED", "value": 30},
+        {"authority": "documentation", "observation": "DECLARED", "value": 45}
+      ]},
+      "expected": {"steps": [{"disposition": "CANDIDATE"}, {"disposition": "CONFLICTING"}], "final": ["CANDIDATE", "CONFLICTING"], "readiness": "BLOCKED"}
+    },
+    {
+      "id": "higher-candidate-turns-lower-candidate-conflicting",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [
+        {"authority": "documentation", "observation": "DECLARED", "value": 30},
+        {"authority": "code", "observation": "DECLARED", "value": 45}
+      ]},
+      "expected": {"steps": [{"disposition": "CANDIDATE"}, {"disposition": "CONFLICTING"}], "final": ["CONFLICTING", "CONFLICTING"], "readiness": "BLOCKED"}
+    },
+    {
+      "id": "human-supersedes-inferred-candidate",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [
+        {"authority": "inference", "observation": "INFERRED", "value": 30},
+        {"authority": "human", "observation": "DECLARED", "value": 45}
+      ]},
+      "expected": {"steps": [{"disposition": "CANDIDATE"}, {"disposition": "CANONICAL"}], "final": ["SUPERSEDED", "CANONICAL"], "readiness": "READY"}
+    },
+    {
+      "id": "retired-subject-cannot-gain-canonical-intent",
+      "input": {"subject_lifecycle": "RETIRED", "claims": [{"authority": "human", "observation": "DECLARED", "value": 30}]},
+      "expected": {"steps": [{"disposition": "CANDIDATE"}], "final": ["CANDIDATE"]}
+    }
+  ]
+}
