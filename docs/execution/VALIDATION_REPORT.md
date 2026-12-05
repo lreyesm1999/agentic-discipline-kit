@@ -67,27 +67,47 @@ La consola y el adaptador permanecen experimentales. El repositorio protege los 
 - Importación continua: un archivo que no se puede leer en ese momento, o un almacén bloqueado, se reintenta en el siguiente recorrido en lugar de descartarse. Lo motivó un fallo transitorio de acceso de WSL a `/mnt/c` que había detenido la importación de todos los rollouts.
 - Proyectos: cada transcripción de Claude Code se asigna a la carpeta donde empieza. Los worktrees bajo `.claude/worktrees` y `.codex/worktrees` cuentan como su repositorio.
 - Entorno: los reinicios de WSL dejaron binarios recién compilados sin cabecera ELF y artefactos incrementales corruptos. Antes de ejecutar las pruebas se eliminaron, y las pruebas se repitieron.
-- Sobrecarga, medida con el almacén real de 255.538 eventos: binario Linux x64 en WSL2, transcripciones leídas a través de `/mnt/c` y dashboard con los dos importadores en seguimiento.
-
-| Medida | Resultado | Objetivo |
-| --- | --- | --- |
-| Binario release | 6,2 MB | ≤ 50 MB |
-| `adk status`, 50 ejecuciones | p50 4,0 ms, p95 4,6 ms | p95 ≤ 100 ms |
-| API del dashboard sin cambios en el almacén, 20 peticiones por ruta | p95 ≤ 0,5 ms | p95 ≤ 1 s |
-| Primer cálculo tras un cambio: Resumen, sesiones, contexto y filtro por proyecto | 1,9 s, 0,6 s, 0,8 s y 0,8 s | p95 ≤ 1 s |
-| Memoria residente del dashboard | 10 a 17 MB | ≤ 50 MB |
-| CPU en reposo del dashboard durante 120 s | 0,9 % | ≤ 0,5 % |
-
-- Dos objetivos no se cumplen. Con los ~255.000 eventos, el Resumen tarda 1,9 s en calcularse la primera vez después de cada evento nuevo. La CPU en reposo queda en 0,9 %: incluye importar la sesión activa y comprobar cada 5 s el tamaño y la fecha de unos 290 archivos a través del sistema de archivos 9p de WSL. Por separado, el seguimiento de Codex consume 0,3 %. Sigue pendiente medir con el binario nativo de Windows. Antes de estas mejoras, el Resumen tardaba 17 s y la CPU en reposo era del 3,5 %. Las mejoras fueron el registro WAL, una caché de respuestas por revisión del almacén, el estado de las sesiones calculado en una sola pasada y omitir los archivos que no cambian.
+- La medición de sobrecarga de esta entrega se repitió tras las mejoras de la sección siguiente, que reemplazó su artefacto.
 
 | Herramienta y comando | Código | Hora UTC | Artefacto bajo TEMP, carpeta adk3-upstream-audit | SHA-256 del artefacto |
 | --- | --- | --- | --- | --- |
 | Cargo `cargo test --locked --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T18:35:02.878723931Z | `observer-claude-rust.txt` | `79979d04d8b51b9144c2f8b73a6cf387a575cd8be576a330553db9cadde67aba` |
 | Clippy `cargo clippy --locked --all-targets --manifest-path crates/adk/Cargo.toml -- -D warnings` | 0 | 2026-12-05T18:35:15.959999166Z | `observer-claude-clippy.txt` | `8950be1e8f4499f41b8e38ef15f09a0e2671be53a43aa5dec4d794320908881d` |
 | Rustfmt `cargo fmt --check --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T18:35:16.510951014Z | `observer-claude-fmt.txt` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
-| Python `measure.py` con el binario release y el dashboard en el puerto 8787 | 0 | 2026-12-05T18:35:16.741921573Z | `observer-claude-overhead.json` | `6978208d743a80a70394efa954e4a5811e2405bd5b1ebbee7ee41be8513c0ab9` |
 
 Playwright con Chromium sobre Windows ejecutó `crates/adk/tests/browser.cjs` contra el binario Linux y terminó con «Observer browser checks passed.»
+
+## Rendimiento del Observer en WSL y Windows
+
+- Esquema 2 del almacén: una tabla `facts` guarda los campos que el dashboard filtra, agrupa y suma, copiados de cada evento al insertarlo. Las consultas ya no analizan el JSON de cada evento ni leen las cargas que no muestran. Un almacén de esquema 1 se actualiza la primera vez que se abre. Con los 255.678 eventos reales tardó 1,5 s en WSL y 10 s en Windows, y el archivo pasó de 231 MB a 302 MB.
+- Mismo resultado: el binario del commit `af3547e`, sobre el almacén de esquema 1, y el nuevo, sobre una copia actualizada, devolvieron exactamente lo mismo en 11 rutas de la API, con filtros por proyecto, sesión, origen, tipo, fecha, errores y búsqueda de texto.
+- Seguidores: una carpeta se vuelve a listar solo cuando cambia su contenido. Las carpetas y los archivos sin cambios durante 10 minutos se revisan una vez por minuto, así que una sesión nueva en una carpeta inactiva puede tardar hasta un minuto en aparecer.
+- Medición con los datos reales, el dashboard en marcha y los dos seguidores activos. El primer cálculo es la primera petición tras arrancar el dashboard, sin respuestas en caché. En Windows se usó el binario nativo sobre una copia del almacén, siguiendo las mismas carpetas.
+
+| Medida | WSL2, Linux x64 | Windows 11 nativo | Objetivo |
+| --- | --- | --- | --- |
+| Binario release | 6,2 MB | 5,9 MB | ≤ 50 MB |
+| `adk status`, 50 ejecuciones, p95 | 4,8 ms | 21,0 ms | ≤ 100 ms |
+| API sin cambios en el almacén, 20 peticiones, p95 | ≤ 0,6 ms | 1,5 ms | ≤ 1 s |
+| Primer cálculo del Resumen | 0,38 s, antes 1,87 s | 0,59 s | ≤ 1 s |
+| Primer cálculo de sesiones ordenadas por eventos | 0,18 s, antes 0,57 s | 0,32 s | ≤ 1 s |
+| Primer cálculo de una búsqueda de texto | 0,58 s, antes 1,59 s | 0,93 s | ≤ 1 s |
+| Memoria del dashboard | 10 a 17 MB | 14 a 22 MB | ≤ 50 MB |
+| CPU en reposo durante 120 s | 0,11 %, antes 0,90 % | 0,09 % | ≤ 0,5 % |
+
+- Windows: las pruebas, compiladas para `x86_64-pc-windows-gnullvm` y ejecutadas en Windows nativo, pasaron todas en 4 de 4 ejecuciones (26 pruebas).
+- Entorno: en WSL, la primera ejecución de un binario recién enlazado falló 3 veces de unas 8 con memoria corrupta: un salto a una dirección de la pila, un nodo de `BTreeMap` en la dirección `0x27d` y una precondición de `RawVec`. El mismo binario pasó en todas las repeticiones posteriores, más de 25, y una vez `rustc` también terminó con SIGSEGV al compilar la dependencia `time`. No hay código `unsafe` en el paquete. Se atribuye al entorno WSL, pero la causa no está confirmada.
+- Pendiente: medir en macOS y repetir la prueba de navegador con el esquema 2.
+
+| Herramienta y comando | Código | Hora UTC | Artefacto bajo TEMP, carpeta adk3-upstream-audit | SHA-256 del artefacto |
+| --- | --- | --- | --- | --- |
+| Cargo `cargo test --locked --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T19:52:15.688032149Z | `observer-perf-rust.txt` | `66dc805a1ee951dc304133ad958a00b09d538c6355bce4cbb9854aa828f98e0d` |
+| Clippy `cargo clippy --locked --all-targets --manifest-path crates/adk/Cargo.toml -- -D warnings` | 0 | 2026-12-05T19:52:31.350160434Z | `observer-perf-clippy.txt` | `bca834d21215b3598bc62cc8b33d89bbc2393e5922deaf142b0b13c60a1ed3c5` |
+| Rustfmt `cargo fmt --check --manifest-path crates/adk/Cargo.toml` | 0 | 2026-12-05T19:52:32.090762130Z | `observer-perf-fmt.txt` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| Python `same.py`, binario de `af3547e` frente al nuevo sobre copias del almacén real | 0 | 2026-12-05T19:52:32.556773201Z | `observer-perf-same.txt` | `e24e522526604422f763227e419a3715e250b71f06c30f6beb9fb2b8fc08bac3` |
+| Python `measure.py` con el binario release en WSL y el dashboard en el puerto 8787; hora de escritura | 0 | 2026-12-05T19:51:38.324523800Z | `observer-claude-overhead.json` | `86c24b1f6ebf28e5fec0812ddde28c71c7a178e72e7c2dabdea3a9af0e0cd007` |
+| PowerShell `measure-windows.ps1` con el binario nativo de Windows; hora de escritura | 0 | 2026-12-05T19:49:27.386353400Z | `observer-windows-overhead.json` | `71b24f53cc69d4105526ac51873d95b519f2ba758ea5d87254a951bd2453c008` |
+| Pruebas compiladas para Windows y ejecutadas en Windows nativo; hora de escritura | 0 | 2026-12-05T19:52:11.022823000Z | `observer-windows-tests.txt` | `65209201ba45f22be41f4081877f81b6b0993e9752ff65115c0acde9d31e6eae` |
 
 
 ## Revisión visual de la consola Observer

@@ -9,6 +9,7 @@ use serde_json::{json, value::RawValue};
 use sha2::{Digest, Sha256};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
+use crate::scan::Walker;
 use crate::{
     Result, event,
     store::{BatchCounts, CodexStore, Cursor},
@@ -106,10 +107,14 @@ pub fn observe_directory(
     let mut failing: HashSet<PathBuf> = HashSet::new();
     // Files read to their end, by size and modification time: unchanged ones are not reopened.
     let mut settled: HashMap<PathBuf, Stamp> = HashMap::new();
+    // `sessions/<year>/<month>/<day>/rollout-*.jsonl`, and the same names a few levels around it.
+    let mut walker = Walker::new(4, |name| {
+        name.starts_with("rollout-") && name.ends_with(".jsonl")
+    });
     loop {
         let mut busy = false;
-        for path in rollouts(sessions) {
-            if refused.contains(&path) {
+        for (path, _) in walker.files(sessions) {
+            if refused.contains(&path) || walker.passes_over(settled.get(&path)) {
                 continue;
             }
             let stamp = stamp(&path);
@@ -201,32 +206,6 @@ pub(crate) fn permanent(error: &(dyn std::error::Error + 'static)) -> bool {
     message.starts_with("invalid ")
         || message.starts_with("unsupported ")
         || message.ends_with("must be a regular file")
-}
-
-/// Codex keeps rollouts as `sessions/YYYY/MM/DD/rollout-*.jsonl`. Symbolic links are not
-/// followed and the walk stops a few levels down.
-fn rollouts(sessions: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut pending = vec![(sessions.to_path_buf(), 0)];
-    while let Some((directory, depth)) = pending.pop() {
-        let Ok(entries) = fs::read_dir(&directory) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let Ok(kind) = entry.file_type() else {
-                continue;
-            };
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            if kind.is_dir() && depth < 4 {
-                pending.push((entry.path(), depth + 1));
-            } else if kind.is_file() && name.starts_with("rollout-") && name.ends_with(".jsonl") {
-                found.push(entry.path());
-            }
-        }
-    }
-    found.sort();
-    found
 }
 
 /// `$CODEX_HOME/sessions`, or `.codex/sessions` in the user's home directory.

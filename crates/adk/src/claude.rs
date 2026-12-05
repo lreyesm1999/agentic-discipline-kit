@@ -19,6 +19,7 @@ use serde_json::json;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 use crate::codex::{self, Line, MAX_BATCH_BYTES, MAX_LINES, Progress, anchor, digest, read_line};
+use crate::scan::Walker;
 use crate::{
     Result, event,
     store::{BatchCounts, CodexStore, Cursor},
@@ -90,12 +91,16 @@ pub fn observe_directory(
     let mut failing: HashSet<PathBuf> = HashSet::new();
     // Files read to their end, by size and modification time: unchanged ones are not reopened.
     let mut settled: HashMap<PathBuf, codex::Stamp> = HashMap::new();
+    // `projects/<folder>/<session>.jsonl` and `projects/<folder>/<session>/subagents/*.jsonl`.
+    let mut walker = Walker::new(3, |name| name.ends_with(".jsonl"));
     loop {
         let mut busy = false;
-        for (path, subagent) in transcripts(projects) {
-            if refused.contains(&path) {
+        for (path, depth) in walker.files(projects) {
+            if depth == 0 || refused.contains(&path) || walker.passes_over(settled.get(&path)) {
                 continue;
             }
+            // A transcript below a session's own folder is a subagent's.
+            let subagent = depth > 1;
             let stamp = codex::stamp(&path);
             if stamp.is_some() && settled.get(&path) == stamp.as_ref() {
                 continue;
@@ -158,33 +163,6 @@ pub fn observe_directory(
             (false, true) => std::thread::sleep(codex::IDLE_SCAN),
         }
     }
-}
-
-/// `projects/<folder>/<session>.jsonl` and `projects/<folder>/<session>/subagents/*.jsonl`.
-/// Symbolic links are not followed and the walk stops a few levels down. The flag marks a
-/// subagent transcript.
-fn transcripts(projects: &Path) -> Vec<(PathBuf, bool)> {
-    let mut found = Vec::new();
-    let mut pending = vec![(projects.to_path_buf(), 0)];
-    while let Some((directory, depth)) = pending.pop() {
-        let Ok(entries) = fs::read_dir(&directory) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let Ok(kind) = entry.file_type() else {
-                continue;
-            };
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            if kind.is_dir() && depth < 3 {
-                pending.push((entry.path(), depth + 1));
-            } else if kind.is_file() && name.ends_with(".jsonl") && depth >= 1 {
-                found.push((entry.path(), depth > 1));
-            }
-        }
-    }
-    found.sort();
-    found
 }
 
 /// `$CLAUDE_CONFIG_DIR/projects`, or `.claude/projects` in the user's home directory.

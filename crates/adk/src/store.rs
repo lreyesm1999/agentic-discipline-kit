@@ -10,7 +10,34 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use crate::{Result, event};
 
 const APPLICATION_ID: i32 = i32::from_be_bytes(*b"ADK1");
-const SCHEMA_VERSION: i32 = 1;
+const SCHEMA_VERSION: i32 = 2;
+/// Fields that reads filter, group or sum by, copied out of each payload into the narrow `facts`
+/// table when it is stored, so a read neither parses the JSON of every event again nor reads
+/// the payloads it does not show. `{p}` stands for the payload.
+const FACTS: [(&str, &str); 18] = [
+    ("kind", "{p} ->> '$.event_type'"),
+    ("stamp", "{p} ->> '$.timestamp'"),
+    // The timestamp in UTC with a fixed width, so text order is time order.
+    (
+        "instant",
+        "coalesce(strftime('%Y-%m-%dT%H:%M:%fZ', {p} ->> '$.timestamp'), {p} ->> '$.timestamp')",
+    ),
+    ("day", "date({p} ->> '$.timestamp')"),
+    ("session", "{p} ->> '$.session_id'"),
+    ("adapter", "{p} ->> '$.source.adapter'"),
+    ("adapter_version", "{p} ->> '$.source.adapter_version'"),
+    ("project", "{p} ->> '$.project_id'"),
+    ("status", "{p} ->> '$.attributes.status'"),
+    ("metric", "{p} ->> '$.measurement.metric'"),
+    ("value", "{p} -> '$.measurement.value'"),
+    ("provenance", "{p} ->> '$.measurement.provenance'"),
+    ("coverage", "{p} ->> '$.measurement.coverage'"),
+    ("semantics", "{p} ->> '$.measurement.semantics'"),
+    ("counter", "{p} ->> '$.measurement.counter_id'"),
+    ("trace", "{p} ->> '$.trace_id'"),
+    ("task", "{p} ->> '$.task_id'"),
+    ("model", "{p} ->> '$.attributes.model'"),
+];
 const PAGE_SIZE: u32 = 4096;
 const MAX_PAGES: u32 = 131_072;
 const MAX_LINE_BYTES: usize = 16 * 1024;
@@ -43,8 +70,9 @@ pub fn setup(path: &Path) -> Result<()> {
             ) STRICT;",
         )?;
         transaction.pragma_update(None, "application_id", APPLICATION_ID)?;
-        transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        transaction.pragma_update(None, "user_version", 1)?;
         transaction.commit()?;
+        upgrade(&mut database)?;
     }
     match fresh.persist_noclobber(path) {
         Ok(_) => Ok(()),
@@ -114,17 +142,16 @@ pub fn context(path: &Path, project: Option<&str>) -> Result<Context> {
     let size: u32 = snapshot.pragma_query_value(None, "page_size", |row| row.get(0))?;
     let mut projects = snapshot
         .prepare(
-            "SELECT DISTINCT payload ->> '$.project_id' AS id FROM events
-         WHERE id IS NOT NULL ORDER BY id LIMIT 101",
+            "SELECT DISTINCT project FROM facts
+         WHERE project IS NOT NULL ORDER BY project LIMIT 101",
         )?
         .query_map([], |row| row.get(0))?
         .collect::<rusqlite::Result<Vec<String>>>()?;
     let mut sources = snapshot
         .prepare(
-            "SELECT payload ->> '$.source.adapter' AS adapter,
-                count(DISTINCT payload ->> '$.source.adapter_version'), count(*),
-                count(DISTINCT payload ->> '$.session_id'), max(sequence) AS last
-         FROM events WHERE (?1 IS NULL OR payload ->> '$.project_id' = ?1)
+            "SELECT adapter, count(DISTINCT adapter_version), count(*),
+                count(DISTINCT session), max(sequence) AS last
+         FROM facts WHERE (?1 IS NULL OR project = ?1)
          GROUP BY adapter ORDER BY last DESC LIMIT 101",
         )?
         .query_map([project], |row| {
@@ -141,8 +168,7 @@ pub fn context(path: &Path, project: Option<&str>) -> Result<Context> {
     let sources_truncated = sources.len() > 100;
     projects.truncate(100);
     sources.truncate(100);
-    let mut stamp =
-        snapshot.prepare("SELECT payload ->> '$.timestamp' FROM events WHERE sequence = ?1")?;
+    let mut stamp = snapshot.prepare("SELECT stamp FROM facts WHERE sequence = ?1")?;
     let sources = sources
         .into_iter()
         .map(|(sessions, last, id, observed_versions, events)| {
@@ -352,6 +378,38 @@ impl CodexStore {
     }
 }
 
+fn fact_values(payload: &str) -> String {
+    FACTS
+        .iter()
+        .map(|(_, expression)| expression.replace("{p}", payload))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Brings a version 1 store to version 2: it adds the `facts` table, fills it for the events
+/// already stored and keeps it filled for every event inserted later, by any writer.
+fn upgrade(database: &mut Connection) -> Result<()> {
+    let transaction = database.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let version: i32 = transaction.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if version != 1 {
+        return Ok(());
+    }
+    let names = FACTS.map(|(column, _)| column).join(", ");
+    let declarations = FACTS.map(|(column, _)| format!("{column} ANY")).join(", ");
+    transaction.execute_batch(&format!(
+        "CREATE TABLE facts (sequence INTEGER PRIMARY KEY, {declarations}) STRICT;
+         INSERT INTO facts (sequence, {names}) SELECT sequence, {} FROM events;
+         CREATE TRIGGER events_facts AFTER INSERT ON events BEGIN
+             INSERT INTO facts (sequence, {names}) VALUES (NEW.sequence, {});
+         END;",
+        fact_values("payload"),
+        fact_values("NEW.payload")
+    ))?;
+    transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    transaction.commit()?;
+    Ok(())
+}
+
 fn open(path: &Path, flags: OpenFlags) -> Result<Connection> {
     if !path.symlink_metadata()?.file_type().is_file() {
         return Err("Observer database must be a regular file".into());
@@ -380,7 +438,13 @@ fn open(path: &Path, flags: OpenFlags) -> Result<Connection> {
         }
         result => result?,
     };
-    let version: i32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let mut version: i32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if header == APPLICATION_ID && version == 1 {
+        drop(connection);
+        upgrade(&mut connect(OpenFlags::SQLITE_OPEN_READ_WRITE)?)?;
+        connection = connect(flags)?;
+        version = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    }
     if header != APPLICATION_ID || version != SCHEMA_VERSION {
         return Err("database is not a supported Observer store".into());
     }
@@ -556,18 +620,13 @@ fn read_sessions(
 ) -> Result<SessionPage> {
     let mut statement = database.prepare(
         "WITH scoped AS MATERIALIZED (
-            SELECT sequence, payload ->> '$.session_id' AS session,
-                   payload ->> '$.source.adapter' AS adapter,
-                   payload ->> '$.event_type' AS kind, payload ->> '$.timestamp' AS stamp,
-                   payload ->> '$.attributes.status' AS outcome,
-                   payload ->> '$.project_id' AS project FROM events
-            WHERE (?4 IS NULL OR payload ->> '$.project_id' = ?4)
-               AND (?5 IS NULL OR (payload ->> '$.source.adapter' = ?5 AND payload ->> '$.session_id' = ?6))
+            SELECT sequence, session, adapter, kind, instant, status AS outcome, project FROM facts
+            WHERE (?4 IS NULL OR project = ?4)
+               AND (?5 IS NULL OR (adapter = ?5 AND session = ?6))
          ), grouped AS (
             SELECT session, adapter, count(*) AS event_count, max(sequence) AS last_id,
                    max(project) AS project,
-                   coalesce(min(strftime('%Y-%m-%dT%H:%M:%fZ', stamp)), min(stamp)) AS first_signal,
-                   coalesce(max(strftime('%Y-%m-%dT%H:%M:%fZ', stamp)), max(stamp)) AS last_signal
+                   min(instant) AS first_signal, max(instant) AS last_signal
             FROM scoped
             WHERE session IS NOT NULL AND (
                 ?1 IS NULL OR instr(lower(session), lower(?1)) > 0
@@ -600,7 +659,7 @@ fn read_sessions(
             SELECT session, adapter, kind, outcome,
                    row_number() OVER (
                      PARTITION BY session, adapter
-                     ORDER BY julianday(stamp) DESC, sequence DESC
+                     ORDER BY instant DESC, sequence DESC
                    ) AS position
             FROM scoped
             WHERE kind IN ('agent.session.completed', 'agent.session.failed',
@@ -668,23 +727,19 @@ fn read_sessions(
 pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPage> {
     const PAGE_LENGTH: u16 = 20;
     const SCOPE: &str = "WITH scoped AS (
-        SELECT sequence, payload, payload ->> '$.event_type' AS kind,
-               date(payload ->> '$.timestamp') AS day,
-               (payload ->> '$.attributes.status' IS 'error'
-                OR payload ->> '$.event_type' = 'agent.session.failed') AS has_error,
-               (?1 IS NULL OR (payload ->> '$.source.adapter' IS ?1 AND payload ->> '$.session_id' IS ?2))
+        SELECT sequence, kind, day, metric, value, provenance, coverage, semantics,
+               counter, adapter, stamp, status,
+               (status IS 'error' OR kind = 'agent.session.failed') AS has_error,
+               (?1 IS NULL OR (adapter IS ?1 AND session IS ?2))
                AND (?3 IS NULL OR instr(lower(concat_ws(' ',
-                 event_id, payload ->> '$.event_type', payload ->> '$.session_id',
-                 payload ->> '$.project_id', payload ->> '$.source.adapter',
-                 payload ->> '$.attributes.status', payload ->> '$.attributes.model',
-                 payload ->> '$.measurement.metric', payload ->> '$.trace_id',
-                 payload ->> '$.measurement.provenance'
+                 (SELECT event_id FROM events WHERE events.sequence = facts.sequence),
+                 kind, session, project, adapter, status, model, metric, trace, provenance
                )), lower(?3)) > 0)
-               AND (?4 IS NULL OR payload ->> '$.project_id' IS ?4)
-               AND (?5 IS NULL OR payload ->> '$.source.adapter' IS ?5)
-               AND (?6 IS NULL OR payload ->> '$.trace_id' IS ?6)
-               AND (?7 IS NULL OR payload ->> '$.task_id' IS ?7) AS matches_scope
-        FROM events
+               AND (?4 IS NULL OR project IS ?4)
+               AND (?5 IS NULL OR adapter IS ?5)
+               AND (?6 IS NULL OR trace IS ?6)
+               AND (?7 IS NULL OR task IS ?7) AS matches_scope
+        FROM facts
     )";
 
     let mut database = open(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -705,13 +760,10 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
     };
 
     let mut totals_query = snapshot.prepare(&format!(
-        "{SCOPE} SELECT kind, day, payload ->> '$.measurement.metric',
-                payload -> '$.measurement.value', payload ->> '$.measurement.provenance',
-                payload ->> '$.measurement.coverage', payload ->> '$.measurement.semantics',
-                payload ->> '$.measurement.counter_id', payload ->> '$.source.adapter',
-                payload ->> '$.timestamp', matches_scope, payload ->> '$.attributes.status'
+        "{SCOPE} SELECT kind, day, metric, value, provenance, coverage, semantics, counter,
+                adapter, stamp, matches_scope, status
           FROM scoped WHERE (matches_scope AND (NOT ?8 OR has_error))
-              OR payload ->> '$.measurement.semantics' = 'CUMULATIVE_COUNTER'"
+              OR semantics = 'CUMULATIVE_COUNTER'"
     ))?;
     let mut rows = totals_query.query(params![
         filter.adapter,
@@ -729,26 +781,26 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
     let mut kinds = std::collections::BTreeSet::new();
     let mut days = BTreeMap::new();
     while let Some(row) = rows.next()? {
-        let kind: String = row.get(0)?;
-        let day: Option<String> = row.get(1)?;
+        // Borrow each column from the row: this loop sees every stored event.
+        let kind = text(row, 0)?.unwrap_or_default();
+        let day = text(row, 1)?;
         let matches_scope: bool = row.get(10)?;
-        let status: Option<String> = row.get(11)?;
-        let has_error = status.as_deref() == Some("error") || kind == "agent.session.failed";
+        let has_error = text(row, 11)? == Some("error") || kind == "agent.session.failed";
         let mut selected = false;
         if matches_scope
             && (!filter.errors_only || has_error)
             && filter
                 .from
-                .is_none_or(|from| day.as_deref().is_some_and(|d| d >= from))
+                .is_none_or(|from| day.is_some_and(|d| d >= from))
         {
-            kinds.insert(kind.clone());
+            if !kinds.contains(kind) {
+                kinds.insert(kind.to_owned());
+            }
             if filter.kind.is_none_or(|selected| selected == kind) {
-                if let Some(date) = &day {
-                    *days.entry(date.clone()).or_default() += 1;
+                if let Some(date) = day {
+                    *entry(&mut days, date) += 1;
                 }
-                selected = filter
-                    .day
-                    .is_none_or(|selected| day.as_deref() == Some(selected));
+                selected = filter.day.is_none_or(|selected| day == Some(selected));
             }
         }
         if selected {
@@ -757,14 +809,13 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
                 totals.errors += 1;
             }
         }
-        let metric: Option<String> = row.get(2)?;
-        let value: Option<String> = row.get(3)?;
-        let Some((metric, value)) = metric.zip(value.and_then(|text| text.parse::<u64>().ok()))
+        let Some((metric, value)) =
+            text(row, 2)?.zip(text(row, 3)?.and_then(|text| text.parse::<u64>().ok()))
         else {
             continue;
         };
         if !matches!(
-            metric.as_str(),
+            metric,
             "input_tokens"
                 | "output_tokens"
                 | "cached_tokens"
@@ -775,38 +826,29 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
         ) {
             continue;
         }
-        let semantics: Option<String> = row.get(6)?;
-        if !selected && semantics.as_deref() != Some("CUMULATIVE_COUNTER") {
+        let semantics = text(row, 6)?;
+        if !selected && semantics != Some("CUMULATIVE_COUNTER") {
             continue;
         }
-        let provenance: String = row.get(4)?;
-        let coverage: Option<String> = row.get(5)?;
-        let complete = coverage.as_deref() == Some("complete");
-        if semantics.as_deref() == Some("CUMULATIVE_COUNTER") {
+        let provenance = text(row, 4)?.ok_or("stored measurement has no provenance")?;
+        let complete = text(row, 5)? == Some("complete");
+        if semantics == Some("CUMULATIVE_COUNTER") {
             let stamp: String = row.get(9)?;
             snapshots.push(CounterSnapshot {
                 time: OffsetDateTime::parse(&stamp, &Rfc3339)?,
                 source: row.get(8)?,
                 id: row.get(7)?,
-                metric,
+                metric: metric.to_owned(),
                 value,
-                provenance,
+                provenance: provenance.to_owned(),
                 complete,
                 selected,
-                day,
+                day: day.map(str::to_owned),
             });
         } else {
-            let delta =
-                matches!(semantics.as_deref(), None | Some("DELTA_COUNTER")).then_some(value);
-            let source: String = row.get(8)?;
-            usage.add(
-                &metric,
-                day.as_deref(),
-                &source,
-                delta,
-                &provenance,
-                complete,
-            );
+            let delta = matches!(semantics, None | Some("DELTA_COUNTER")).then_some(value);
+            let source = text(row, 8)?.unwrap_or_default();
+            usage.add(metric, day, source, delta, provenance, complete);
         }
     }
     apply_snapshots(&mut usage, snapshots);
@@ -825,10 +867,12 @@ pub fn dashboard(path: &Path, filter: TimelineFilter<'_>) -> Result<DashboardPag
         .and_then(|usage| usage.value.clone());
 
     let mut timeline_query = snapshot.prepare(&format!(
-        "{SCOPE} SELECT sequence, payload, payload -> '$.measurement.value' FROM scoped
+        "{SCOPE} SELECT scoped.sequence, events.payload, value
+         FROM scoped JOIN events ON events.sequence = scoped.sequence
          WHERE matches_scope AND (?8 IS NULL OR kind = ?8) AND (?9 IS NULL OR day = ?9)
-           AND (?10 IS NULL OR day >= ?10) AND (?11 IS NULL OR sequence < ?11) AND (NOT ?13 OR has_error)
-         ORDER BY sequence DESC LIMIT ?12"
+           AND (?10 IS NULL OR day >= ?10) AND (?11 IS NULL OR scoped.sequence < ?11)
+           AND (NOT ?13 OR has_error)
+         ORDER BY scoped.sequence DESC LIMIT ?12"
     ))?;
     let mut rows = timeline_query.query(params![
         filter.adapter,
@@ -991,10 +1035,7 @@ impl UsageStats {
         provenance: &str,
         complete: bool,
     ) {
-        self.totals
-            .entry(metric.to_owned())
-            .or_default()
-            .add(delta, provenance, complete);
+        entry(&mut self.totals, metric).add(delta, provenance, complete);
         let input = match metric {
             "input_tokens" => true,
             "output_tokens" => false,
@@ -1005,10 +1046,22 @@ impl UsageStats {
             sum.add(delta, provenance, complete);
         };
         if let Some(day) = day {
-            add(self.days.entry(day.to_owned()).or_default());
+            add(entry(&mut self.days, day));
         }
-        add(self.sources.entry(source.to_owned()).or_default());
+        add(entry(&mut self.sources, source));
     }
+}
+
+/// The value under `key`, inserted first if absent, without allocating a key that exists.
+fn entry<'m, V: Default>(map: &'m mut BTreeMap<String, V>, key: &str) -> &'m mut V {
+    if !map.contains_key(key) {
+        map.insert(key.to_owned(), V::default());
+    }
+    map.get_mut(key).expect("the key was just inserted")
+}
+
+fn text<'r>(row: &'r rusqlite::Row<'_>, index: usize) -> Result<Option<&'r str>> {
+    Ok(row.get_ref(index)?.as_str_or_null()?)
 }
 
 fn apply_snapshots(usage: &mut UsageStats, mut snapshots: Vec<CounterSnapshot>) {

@@ -737,3 +737,94 @@ fn codex_session_totals_match_the_final_reported_usage() {
     let page = dashboard.get_data("/api/v1/dashboard");
     assert_eq!(page["totals"]["input_tokens"], "55", "{page}");
 }
+
+#[test]
+fn a_version_one_store_is_upgraded_and_reads_the_same_as_a_fresh_one() {
+    let bin = env!("CARGO_BIN_EXE_adk");
+    let temp = TempDir::new().unwrap();
+    let demo = include_str!("../dashboard/demo.jsonl");
+
+    let old = temp.path().join("old");
+    fs::create_dir_all(&old).unwrap();
+    {
+        let database = rusqlite::Connection::open(old.join("observer.sqlite3")).unwrap();
+        database
+            .execute_batch(
+                "PRAGMA page_size = 4096;
+                 CREATE TABLE events (
+                     sequence INTEGER PRIMARY KEY,
+                     event_id TEXT NOT NULL UNIQUE,
+                     payload TEXT NOT NULL
+                 ) STRICT;
+                 PRAGMA application_id = 1094994737;
+                 PRAGMA user_version = 1;",
+            )
+            .unwrap();
+        for line in demo.lines() {
+            let event: Value = serde_json::from_str(line).unwrap();
+            database
+                .execute(
+                    "INSERT INTO events (event_id, payload) VALUES (?1, ?2)",
+                    rusqlite::params![event["event_id"].as_str().unwrap(), line],
+                )
+                .unwrap();
+        }
+    }
+    // A read-only command upgrades the store before it reads.
+    let status = Command::new(bin)
+        .arg("--data-dir")
+        .arg(&old)
+        .arg("status")
+        .output()
+        .unwrap();
+    success(status.clone());
+    let status: Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(status["events"], demo.lines().count());
+    let version: i32 = rusqlite::Connection::open(old.join("observer.sqlite3"))
+        .unwrap()
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 2);
+
+    let fresh = temp.path().join("fresh");
+    let input = temp.path().join("events.jsonl");
+    fs::write(&input, demo).unwrap();
+    success(
+        Command::new(bin)
+            .arg("--data-dir")
+            .arg(&fresh)
+            .arg("setup")
+            .output()
+            .unwrap(),
+    );
+    success(
+        Command::new(bin)
+            .arg("--data-dir")
+            .arg(&fresh)
+            .args(["observe", "--input"])
+            .arg(&input)
+            .output()
+            .unwrap(),
+    );
+
+    let upgraded = Dashboard::start(&old, false);
+    let created = Dashboard::start(&fresh, false);
+    for path in [
+        "/api/v1/dashboard",
+        "/api/v1/dashboard?errors_only=true&include_sessions=true",
+        "/api/v1/dashboard?q=demo",
+        "/api/v1/sessions?order=events",
+    ] {
+        assert_eq!(upgraded.get_data(path), created.get_data(path), "{path}");
+    }
+    let mut context = [
+        upgraded.get_data("/api/v1/context"),
+        created.get_data("/api/v1/context"),
+    ];
+    for page in &mut context {
+        page.as_object_mut().unwrap().remove("bytes_used");
+        page.as_object_mut().unwrap().remove("revision");
+    }
+    assert_eq!(context[0], context[1]);
+    assert!(!context[0]["sources"].as_array().unwrap().is_empty());
+}

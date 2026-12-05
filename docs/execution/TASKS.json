@@ -381,9 +381,9 @@
       ],
       "status": "EXPERIMENTAL",
       "blockers": [
-        "Idle CPU of 0.9% and a first dashboard computation of 1.9 s exceed their targets on WSL2; native Windows measurement and a macOS runner are pending"
+        "A native macOS runner is pending"
       ],
-      "next_action": "Measure the native Windows build, then reduce the cost of a full dashboard computation"
+      "next_action": "Measure the release build on native macOS"
     },
     {
       "id": "ADK3-141",

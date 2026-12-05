@@ -3,6 +3,7 @@ mod codex;
 mod event;
 mod install;
 mod project;
+mod scan;
 mod store;
 mod web;
 
