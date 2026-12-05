@@ -68,7 +68,7 @@ pub fn overview() -> Result<Overview> {
         .map(serde_json::from_str)
         .collect::<serde_json::Result<Vec<_>>>()?;
     Ok(Overview {
-        id: "agentic-discipline",
+        id: "agentic-discipline-kit",
         name: "Agentic Discipline 3.0",
         tasks: catalog.tasks,
         runs: ledger.runs,

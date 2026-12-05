@@ -98,7 +98,7 @@ async function main() {
     assert.equal(await page.locator("#event-total").innerText(), "18");
     assert.equal(await page.locator("#project-summary .portfolio-card").count(), 3);
     assert.deepEqual(await page.locator("#project-summary .portfolio-card").evaluateAll((cards) => cards.map((card) => card.getAttribute("aria-label"))),
-      ["agentic-discipline", "docs-site", "api-gateway"]);
+      ["agentic-discipline-kit", "docs-site", "api-gateway"]);
     assert.equal(await page.locator("#demo-label").count(), 0);
     const overview = page.getByRole("navigation", { name: "Páginas de Observer" }).getByRole("link", { name: "Resumen" });
     assert.equal(await overview.getAttribute("aria-current"), "page");
@@ -113,10 +113,10 @@ async function main() {
 
     await openView(page, "Planificación");
     await page.locator("#project-gate [data-plan='true']").click();
-    await page.waitForFunction(() => new URL(location.href).searchParams.get("project") === "agentic-discipline", null, optional);
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("project") === "agentic-discipline-kit", null, optional);
     await ready(page);
     assert.equal(await page.locator("#project-gate").isVisible(), false);
-    assert.equal(await page.locator("#project-name").innerText(), "agentic-discipline");
+    assert.equal(await page.locator("#project-name").innerText(), "agentic-discipline-kit");
     await page.getByRole("button", { name: "Gantt" }).click();
     await page.locator("#planning-content .step-marker").first().waitFor(optional);
     await capture(page, "planificacion-gantt-claro.png");
@@ -229,7 +229,7 @@ async function main() {
     assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
     assert.equal(await page.locator("html").getAttribute("data-density"), "compact");
     await page.getByLabel("Densidad de tablas").selectOption("comfortable");
-    await chooseProject(page, "agentic-discipline");
+    await chooseProject(page, "agentic-discipline-kit");
     await openView(page, "Tareas");
     await page.getByRole("button", { name: "Limpiar filtros" }).click();
     await page.locator("#task-view").getByRole("button", { name: "Kanban" }).click();
@@ -328,7 +328,7 @@ async function main() {
     assert.equal(await live.locator("#events tr").count(), 1);
     await chooseProject(live, "observer-browser");
     assert.equal(await live.locator("#events tr").count(), 1);
-    await chooseProject(live, "agentic-discipline");
+    await chooseProject(live, "agentic-discipline-kit");
     await openView(live, "Tareas");
     await live.getByRole("searchbox", { name: "Buscar tareas" }).fill("ADK3-110");
     await live.locator(".kanban-card").click();
