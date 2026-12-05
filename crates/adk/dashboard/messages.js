@@ -189,6 +189,8 @@ window.observerMessages = {
   "Inicio": ["Startup", "Avvio", "Início", "Start", "Démarrage"],
   "Vuelve al estado inicial de este navegador": ["Return this browser to its initial state", "Riporta questo browser allo stato iniziale", "Volta este navegador ao estado inicial", "Setzt diesen Browser auf den Anfangszustand zurück", "Rétablit l'état initial de ce navigateur"],
 
+  "Ordenar proyectos por": ["Sort projects by", "Ordina progetti per", "Ordenar projetos por", "Projekte sortieren nach", "Trier les projets par"],
+
   // Overview
   "Resumen de la selección": ["Selection summary", "Riepilogo della selezione", "Resumo da seleção", "Zusammenfassung der Auswahl", "Résumé de la sélection"],
   "Tokens de entrada": ["Input tokens", "Token di input", "Tokens de entrada", "Eingabe-Tokens", "Jetons d'entrée"],

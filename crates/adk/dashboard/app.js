@@ -1064,15 +1064,27 @@ function navigate() {
   refreshView();
 }
 
-function jumpToActivity({ session, query = "", kind = "", day = "", source = "", errors = false, trace = "", task = "" } = {}) {
+// `scope` names the project the destination reads; leave it out to keep the current one.
+// A task reads its events across projects, so its links pass an empty scope.
+function jumpToActivity({ session, query = "", kind = "", day = "", source = "", errors = false, trace = "", task = "", scope } = {}) {
   const destination = session ? sessionPath(session, "activity") : "activity";
   const fields = { query, kind, day, source, outcome: errors ? "error" : "", trace: trace || "", "event-task": task || "" };
   const activity = { fields, cursors: [] };
-  if (location.hash === "#" + destination && JSON.stringify(history.state?.observerActivity) === JSON.stringify(activity)) {
+  const rescoped = scope !== undefined && scope !== project;
+  if (rescoped) {
+    project = scope;
+    fieldValue("project", scope);
+    localStorage.setItem("observer-last-project", project);
+    renderProjectSwitcher();
+    sessionCursors = [];
+    eventCursors = [];
+  }
+  if (!rescoped && location.hash === "#" + destination && JSON.stringify(history.state?.observerActivity) === JSON.stringify(activity)) {
     refreshView();
     return;
   }
-  history.pushState({ observerActivity: activity }, "", "#" + destination);
+  const address = rescoped ? projectAddress(project).split("#")[0] : location.pathname + location.search;
+  history.pushState({ observerActivity: activity }, "", address + "#" + destination);
   navigate();
 }
 

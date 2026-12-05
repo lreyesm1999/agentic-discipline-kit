@@ -810,7 +810,7 @@ function renderWorkItem(catalog, selection, data) {
   if (selection.tab === "usage") {
     const usage = data?.totals?.usage || {};
     const events = data?.totals?.events || 0;
-    const activity = button("", () => jumpToActivity({ task: task.id }), "button");
+    const activity = button("", () => jumpToActivity({ task: task.id, scope: "" }), "button");
     activity.append(icon("activity"), document.createTextNode("Ver actividad de la tarea"));
     if (!events && !["input_tokens", "output_tokens"].some((key) => usage[key]?.value)) {
       panels.push(projectPanel("Consumo vinculado", blankState("usage", "Sin telemetría vinculada",
@@ -856,7 +856,7 @@ function renderWorkEvents(target, events) {
   table(target, ["Hora UTC", "Evento", "Adaptador"], events.slice(0, 10).map((record) => {
     const event = record.event;
     const open = button(kinds[event.event_type] || event.event_type, () => jumpToActivity({
-      query: event.event_id, task: event.task_id,
+      query: event.event_id, task: event.task_id, scope: "",
     }), "event-button");
     return [text("span", timeLabel(event.timestamp), "mono nowrap"), open, event.source.adapter];
   }), "Sin eventos vinculados en el almacén.");
@@ -1675,10 +1675,14 @@ function wireProjectSwitcher() {
   }
 }
 
+// Pinned projects lead, then the most recently active ones.
 async function readPortfolio(signal) {
-  const ids = switcherProjects().slice(0, 12);
   if (knownProjects().length <= 1) return null;
-  return readProjectStats(ids, signal);
+  const { pinned } = projectPreferences();
+  const entries = await readProjectStats(switcherProjects().slice(0, 24), signal);
+  const last = (entry) => entry.page.activity.at(-1)?.date || "";
+  return entries.sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id))
+    || last(b).localeCompare(last(a)) || a.id.localeCompare(b.id)).slice(0, 12);
 }
 
 function readProjectStats(ids, signal) {
