@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 regex = "1"
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sha2 = "0.10"
 
 [dev-dependencies]
