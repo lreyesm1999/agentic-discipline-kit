@@ -30,6 +30,7 @@ import json
 import sys
 import tempfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -77,7 +78,13 @@ def contract(command: list[str], requirements: list[str]) -> dict[str, Any]:
     }
 
 
-def stub_call(plane: Plane, name: str, args: dict[str, Any]) -> dict[str, Any]:
+# The name `mcp` imported from `api`; replacing it keeps the comparison on the protocol.
+PATCHED = "call"
+
+
+def stub_call(
+    plane: Plane, name: str, args: dict[str, Any], *, local: bool = False
+) -> dict[str, Any]:
     if args.get("fail"):
         raise ControlError("TOOL_REFUSED", f"refused {name}")
     if args.get("crash"):
@@ -86,14 +93,14 @@ def stub_call(plane: Plane, name: str, args: dict[str, Any]) -> dict[str, Any]:
 
 
 def mcp_session(plane: Plane, lines: list[str]) -> dict[str, Any]:
-    original = mcp.call
-    mcp.call = stub_call
+    original = getattr(mcp, PATCHED)
+    setattr(mcp, PATCHED, stub_call)
     try:
         destination = io.StringIO()
         source = io.StringIO("".join(lines), newline="")
         mcp.serve(plane, source, destination)
     finally:
-        mcp.call = original
+        setattr(mcp, PATCHED, original)
     return {"output": destination.getvalue().splitlines()}
 
 
@@ -162,7 +169,7 @@ class Oracle:
         created: list[str] = []
         for claim in request["claims"]:
             data = {"subject": subject["id"], **claim}
-            ok, value = outcome(lambda data=data: self.plane.knowledge.claim(data))
+            ok, value = outcome(partial(self.plane.knowledge.claim, data))
             if ok:
                 created.append(value["id"])
                 steps.append({"disposition": value["disposition"]})
