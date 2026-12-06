@@ -36,9 +36,9 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from agentic_discipline.control import mcp  # noqa: E402
-from agentic_discipline.control.api import LOCAL_ONLY, READ_ONLY, SCHEMAS  # noqa: E402
-from agentic_discipline.control.contracts import (  # noqa: E402
+from agentic_discipline.control import mcp
+from agentic_discipline.control.api import LOCAL_ONLY, READ_ONLY, SCHEMAS
+from agentic_discipline.control.contracts import (
     AUTHORITIES,
     TRANSITIONS,
     ControlError,
@@ -46,7 +46,7 @@ from agentic_discipline.control.contracts import (  # noqa: E402
     relative_path,
     safe_data,
 )
-from agentic_discipline.control.plane import Plane, adopt  # noqa: E402
+from agentic_discipline.control.plane import Plane, adopt
 
 UNIT = ["python", "-B", "test_app.py"]
 UNAPPROVED = ["python", "-B", "unapproved.py"]
