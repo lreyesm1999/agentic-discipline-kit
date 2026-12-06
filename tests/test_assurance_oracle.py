@@ -109,7 +109,13 @@ def test_oracle_answers_every_operation_with_v2_verdicts() -> None:
 
 
 def test_oracle_runs_store_scripts_with_a_deterministic_clock_and_ids(tmp_path: Path) -> None:
-    put = {"do": "put", "kind": "task", "data": {}, "expected": None, "actor": "agent"}
+    put: dict[str, Any] = {
+        "do": "put",
+        "kind": "task",
+        "data": {},
+        "expected": None,
+        "actor": "agent",
+    }
     script = [
         {"do": "tx", "fail": False, "steps": [{"do": "bump"}, put]},
         {"do": "tx", "fail": True, "steps": [put]},
