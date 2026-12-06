@@ -78,7 +78,7 @@ fn message(rng: &mut Rng, names: &[String]) -> String {
     ];
     let id = rng.pick(&ids);
     let mut name = json!(rng.pick(names));
-    if rng.next() % 6 == 0 {
+    if rng.next().is_multiple_of(6) {
         name = rng.pick(&[json!("nope"), json!(5), Value::Null]);
     }
     let arguments = rng.pick(&[
@@ -127,7 +127,7 @@ fn sessions(seed: u64, count: usize, names: &[String]) -> Vec<Vec<String>> {
             let length = 1 + (rng.next() % 8) as usize;
             let mut lines: Vec<String> = Vec::new();
             // Most sessions start with a proper handshake, so later requests are reached.
-            if rng.next() % 4 > 0 {
+            if !rng.next().is_multiple_of(4) {
                 lines.push(initialize());
                 lines.push(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#.into());
             }
