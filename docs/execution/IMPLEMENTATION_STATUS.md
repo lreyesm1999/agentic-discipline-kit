@@ -12,6 +12,6 @@
 | Adaptador Claude Code | EXPERIMENTAL | Lee transcripciones de Claude Code 2.1.209 a 2.1.x, incluidas las de subagentes, y cuenta cada respuesta de la API una sola vez. Con 60.205 respuestas reales, los totales difieren menos de un 0,02 % de un recuento independiente. |
 | Recursos e instaladores | EXPERIMENTAL | Sobrecarga y una hora de uso prolongado medidas con el almacén real en [validación](VALIDATION_REPORT.md): sin eventos perdidos ni respuestas fallidas. Pendientes el paquete macOS, la firma del binario de Windows y una medición con sesiones de Codex activas. |
 | Assurance Rust, Knowledge, Skills y eficiencia | PLANNED | Ver [tareas](TASKS.json). |
-| Licencia para integrar código de Intelligence | BLOCKED | Requiere licencia compatible. |
+| Licencia para integrar código de Intelligence | DONE | El titular decidió el 2026-12-05 incorporar Agentic Intelligence Kit a ADK 3.0 bajo MIT ([decisión](DECISION_LOG.md)). |
 
 La Fase 0 está abierta. Las verificaciones y limitaciones se registran en [VALIDATION_REPORT.md](VALIDATION_REPORT.md).

@@ -70,7 +70,7 @@ Datos: [latticelog-crates-licenses.json](provenance/latticelog-crates-licenses.j
 | ADK v2 | Sí | Conservar `LICENSE` y avisos. |
 | LatticeLog | Sí, como dependencia o copia | Conservar el aviso MIT. Si se distribuyen binarios con sus crates, incluir los textos ISC, BSD-3-Clause, Zlib, Unicode-3.0 y CDLA-Permissive-2.0 y los avisos Apache-2.0 aplicables. |
 | SkillMesh | Sí en lo licenciado como MIT | Conservar el aviso MIT. Para los 15 paquetes con linaje `mattpocock/skills`, conservar también el aviso MIT del upstream: cumple la licencia aunque haya duda sobre la obra derivada. Los 25 paquetes con fuentes privadas requieren que el titular confirme que no contienen texto de terceros ni secretos antes de publicarse. |
-| Agentic Intelligence Kit | No | Sin licencia escrita, solo reimplementación limpia de conceptos. |
+| Agentic Intelligence Kit | Sí, desde el 2026-12-05 | El titular decidió incorporarlo a ADK 3.0 bajo MIT ([decisión](../execution/DECISION_LOG.md)). Registrar el pin de origen en cada archivo incorporado. |
 
 ## Garantías de preservación
 
@@ -82,7 +82,7 @@ Datos: [latticelog-crates-licenses.json](provenance/latticelog-crates-licenses.j
 
 - ~~Escaneo de secretos con Gitleaks~~: hecho el 2026-12-05, ver la sección siguiente.
 - Verificación criptográfica de las firmas de commits.
-- Confirmación del titular sobre el contenido de los 25 paquetes de SkillMesh con fuentes privadas y sobre la licencia de Intelligence.
+- Confirmación del titular sobre el contenido de los 25 paquetes de SkillMesh con fuentes privadas . La licencia de Intelligence quedó resuelta el 2026-12-05.
 - Revisión de componentes C embebidos (`ring`, `zlib-rs`) y SBOM firmada al distribuir.
 
 ## Escaneo parcial de secretos (2026-12-05)

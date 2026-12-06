@@ -1,6 +1,8 @@
 # Decisiones arquitectónicas
 
-Corte: 2026-12-04. Propuestas para implementación incremental. El titular aprobó explícitamente esta arquitectura (ADR 001 a 015, objetivos de rendimiento y rollback por fase del [plan maestro](MASTER_PLAN.md)) el 2026-12-05, tras revisar un resumen en la conversación de trabajo (ADK3-004). Las fuentes documentales se registran en [investigación](../research/RESEARCH_SOURCES.json).
+Corte: 2026-12-04. Propuestas para implementación incremental. El titular aprobó explícitamente esta arquitectura (ADR 001 a 015, objetivos de rendimiento y rollback por fase del [plan maestro](MASTER_PLAN.md)) el 2026-12-05, tras revisar un resumen en la conversación de trabajo (ADK3-004).
+
+El 2026-12-05 el titular, dueño de Agentic Intelligence Kit (repositorio privado de su cuenta), decidió unirlo a ADK 3.0 y retirar después ese repositorio, que dejará de tener razón de ser. Esta decisión es la licencia escrita que exigía la auditoría (ADK3-002): el código, los fixtures y el texto de Intelligence pueden incorporarse a ADK bajo MIT en la Fase 3 (ADK3-310). La retirada del repositorio de origen se hará sólo cuando la integración esté verificada y con confirmación expresa del titular. Antes se conservará su historial, porque el pin `2be61585` es la referencia de procedencia. Las fuentes documentales se registran en [investigación](../research/RESEARCH_SOURCES.json).
 
 | ADR | Problema y alternativas | Decisión y evidencia | Consecuencia, coste, riesgo y reconsideración |
 | --- | --- | --- | --- |
