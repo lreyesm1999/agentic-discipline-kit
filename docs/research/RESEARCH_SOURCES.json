@@ -1,0 +1,432 @@
+{
+  "schema_version": 1,
+  "consulted_on": "2026-12-04",
+  "sources": [
+    {
+      "url": "https://tokentelemetry.com/docs/",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md",
+        "ADOPTION_RISKS.md"
+      ]
+    },
+    {
+      "url": "https://github.com/traceroost/core",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md",
+        "COMPETITOR_FEATURE_MATRIX.md",
+        "ADOPTION_RISKS.md"
+      ]
+    },
+    {
+      "url": "https://github.com/open-telemetry/semantic-conventions-genai",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md",
+        "COMPETITOR_FEATURE_MATRIX.md",
+        "TECHNICAL_OPPORTUNITIES.md"
+      ]
+    },
+    {
+      "url": "https://github.com/BloopAI/vibe-kanban",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md",
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/the-open-engine/zeroshot",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md",
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/github/spec-kit",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md",
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/Fission-AI/OpenSpec",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md",
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://developers.openai.com/codex/app-server/",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md"
+      ]
+    },
+    {
+      "url": "https://code.claude.com/docs/en/monitoring-usage",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md"
+      ]
+    },
+    {
+      "url": "https://prod.cursor.com/changelog/2-5",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md"
+      ]
+    },
+    {
+      "url": "https://code.visualstudio.com/docs/agents/guides/monitoring-agents",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md"
+      ]
+    },
+    {
+      "url": "https://opencode.ai/docs/build/sdk/",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "STATE_OF_THE_ART.md"
+      ]
+    },
+    {
+      "url": "https://github.com/omnigent-ai/omnigent",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/OrchestratorInc/agent-orchestrator",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/VasiHemanth/tokentelemetry",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/LyleMi/AgentMeter",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/agent-trail/agent-trail/blob/main/spec.md",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/softaworks/agent-trail",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/ccusage/ccusage",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/mschwar/SDLC/blob/main/agentic-sdlc-blueprint.md",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/agentgateway/agentgateway",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/benchflow-ai/skillsbench",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://github.com/NVIDIA/SkillEvaluator",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md"
+      ]
+    },
+    {
+      "url": "https://arxiv.org/abs/2602.11988",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://arxiv.org/abs/2602.12670",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md",
+        "TECHNICAL_OPPORTUNITIES.md"
+      ]
+    },
+    {
+      "url": "https://arxiv.org/abs/2603.15401",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md",
+        "TECHNICAL_OPPORTUNITIES.md"
+      ]
+    },
+    {
+      "url": "https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://metr.org/blog/2026-02-24-uplift-update/",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md",
+        "ADOPTION_RISKS.md"
+      ]
+    },
+    {
+      "url": "https://arxiv.org/abs/2405.15793",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://arxiv.org/abs/2307.03172",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://arxiv.org/abs/2311.04934",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://users.ece.utexas.edu/~gligoric/papers/GligoricETAL15Ekstazi.pdf",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md",
+        "TECHNICAL_OPPORTUNITIES.md"
+      ]
+    },
+    {
+      "url": "https://homes.cs.washington.edu/~rjust/publ/practical_mutation_testing_tse_2021.pdf",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://www.scs.stanford.edu/nyu/05sp/sched/readings/pcc.pdf",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://tf-pm.org/resources/manifesto",
+      "kind": "primary_research",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://slsa.dev/spec/v1.1/requirements",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://reproducible-builds.org/docs/definition/",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "SCIENTIFIC_REFERENCES.md"
+      ]
+    },
+    {
+      "url": "https://www.sqlite.org/wal.html",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "TECHNICAL_OPPORTUNITIES.md"
+      ]
+    },
+    {
+      "url": "https://www.sqlite.org/backup.html",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "evidence_in": [
+        "TECHNICAL_OPPORTUNITIES.md"
+      ]
+    },
+    {
+      "url": "https://github.com/paladini/specgov",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "consulted_on": "2026-12-05",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md",
+        "COMPETITIVE_ANALYSIS.md",
+        "GAP_CLOSURE.md"
+      ]
+    },
+    {
+      "url": "https://github.com/ai-sdlc-framework/ai-sdlc",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "consulted_on": "2026-12-05",
+      "evidence_in": [
+        "COMPETITOR_FEATURE_MATRIX.md",
+        "COMPETITIVE_ANALYSIS.md",
+        "GAP_CLOSURE.md"
+      ]
+    },
+    {
+      "url": "https://www.npmjs.com/package/specgov",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "consulted_on": "2026-12-05",
+      "evidence_in": [
+        "GAP_CLOSURE.md"
+      ]
+    },
+    {
+      "url": "https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests",
+      "kind": "primary_project_or_standard",
+      "certainty": "high_for_source_identity",
+      "validation_scope": "documentary",
+      "consulted_on": "2026-12-05",
+      "evidence_in": [
+        "GAP_CLOSURE.md",
+        "data/competitors-github-2026-12-05.json"
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "name": "SpecGov",
+      "status": "resolved_by_exact_name",
+      "resolution": "https://github.com/paladini/specgov",
+      "reason": "Only exact-name match on GitHub search and npm (package specgov, repository paladini/specgov). The originating request is not in the repository, so intent is inferred from name and domain."
+    },
+    {
+      "name": "SDLC",
+      "status": "unresolvable_without_owner",
+      "candidates": [
+        "https://github.com/mschwar/SDLC",
+        "https://github.com/ai-sdlc-framework/ai-sdlc"
+      ],
+      "reason": "The originating request that named SDLC is not recorded in the repository (MASTER_PROMPT.md does not mention it). 'SDLC' is a generic term; two candidates match by exact name and by domain. The owner must name the intended project."
+    }
+  ]
+}
