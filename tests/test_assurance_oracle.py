@@ -8,7 +8,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ORACLE = Path(__file__).resolve().parents[1] / "scripts" / "assurance_oracle.py"
+# The mutation runner copies only src/ and tests/ into mutants/, so look upwards for scripts/.
+ORACLE = next(
+    candidate
+    for parent in Path(__file__).resolve().parents
+    if (candidate := parent / "scripts" / "assurance_oracle.py").is_file()
+)
 INITIALIZE = {
     "jsonrpc": "2.0",
     "id": 1,
