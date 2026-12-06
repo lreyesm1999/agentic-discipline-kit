@@ -106,3 +106,43 @@ def test_oracle_answers_every_operation_with_v2_verdicts() -> None:
     assert output[3]["result"]["structuredContent"] == {"tool": "status", "arguments": {}}
     assert output[4]["error"]["code"] == -32700
     assert answers[12] == {"exception": "ValueError"}
+
+
+def test_oracle_runs_store_scripts_with_a_deterministic_clock_and_ids(tmp_path: Path) -> None:
+    put = {"do": "put", "kind": "task", "data": {}, "expected": None, "actor": "agent"}
+    script = [
+        {"do": "tx", "fail": False, "steps": [{"do": "bump"}, put]},
+        {"do": "tx", "fail": True, "steps": [put]},
+        {"do": "tx", "fail": False, "steps": [{"do": "tx", "fail": False, "steps": []}]},
+        put,
+        {"do": "timeline", "id": None, "limit": 0},
+        {"do": "get", "id": "nope", "kind": None},
+    ]
+    clock = {"start": 10.5, "step": 0.25}
+    path = tmp_path / "state.db"
+    first, read, missing = ask(
+        [
+            {"op": "store", "path": str(path), "clock": clock, "script": script},
+            {"op": "store_read", "path": str(path)},
+            {"op": "store_read", "path": str(tmp_path / "missing.db")},
+        ]
+    )
+    task = {"id": "TASK-" + "0" * 32, "version": 1}
+    assert first["results"] == [
+        {"ok": [{"ok": 1}, {"ok": task}]},
+        {"error": "ROLLED_BACK", "steps": [{"ok": {"id": "TASK-" + "0" * 31 + "1", "version": 1}}]},
+        {"ok": [{"error": "NESTED_TRANSACTION", "steps": []}]},
+        {"error": "TRANSACTION_REQUIRED"},
+        {"error": "INVALID_LIMIT"},
+        {"error": "NOT_FOUND"},
+    ]
+    snapshot = first["snapshot"]
+    assert snapshot["records"] == [task]
+    assert [event["timestamp"] for event in snapshot["tables"]["events"]] == [10.5]
+    assert snapshot["audit"]["ok"]["status"] == "PASS"
+    assert snapshot["by_actor"][1] == snapshot["timeline"]
+    assert read == {"snapshot": snapshot}
+    assert missing == {"error": "NOT_ADOPTED"}
+    # A second run on the same file restarts the injected clock and ids.
+    (again,) = ask([{"op": "store", "path": str(path), "clock": clock, "script": [script[0]]}])
+    assert again["results"] == [{"ok": [{"ok": 2}, {"error": "VERSION_CONFLICT"}]}]
