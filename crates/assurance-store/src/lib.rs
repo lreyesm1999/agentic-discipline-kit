@@ -141,6 +141,16 @@ pub struct Store {
     ids: Option<Ids>,
 }
 
+impl fmt::Debug for Store {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Store")
+            .field("path", &self.path)
+            .field("schema_version", &self.schema_version)
+            .finish_non_exhaustive()
+    }
+}
+
 fn system_clock() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -176,9 +186,9 @@ fn object(text: &str) -> Result<Record> {
     match serde_json::from_str::<Value>(text)? {
         Value::Object(map) => Ok(map),
         // `{**json.loads(...)}` of a non-object raises TypeError in v2.
-        other => Err(StoreError::Json(serde_json::Error::io(std::io::Error::other(
-            format!("stored payload is not an object: {other}"),
-        )))),
+        other => Err(StoreError::Json(serde_json::Error::io(
+            std::io::Error::other(format!("stored payload is not an object: {other}")),
+        ))),
     }
 }
 
@@ -203,7 +213,11 @@ impl Store {
         ids: Option<Ids>,
     ) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
-        require(create || path.is_file(), "NOT_ADOPTED", "Run agentic adopt first")?;
+        require(
+            create || path.is_file(),
+            "NOT_ADOPTED",
+            "Run agentic adopt first",
+        )?;
         let symlink = std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink());
         require(!symlink, "INVALID_PATH", "Database must not be a symlink")?;
         if create && let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
@@ -224,9 +238,11 @@ impl Store {
         };
         let adopted = store
             .connection
-            .query_row("SELECT name FROM sqlite_master WHERE name='meta'", [], |_| {
-                Ok(())
-            })
+            .query_row(
+                "SELECT name FROM sqlite_master WHERE name='meta'",
+                [],
+                |_| Ok(()),
+            )
             .optional()?
             .is_some();
         if !adopted {
@@ -416,11 +432,9 @@ impl Store {
             match data.get("id") {
                 Some(Value::String(id)) => id.clone(),
                 _ => {
-                    return Err(ControlError::new(
-                        "INVALID_ID",
-                        "Record id must be a string",
-                    )
-                    .into());
+                    return Err(
+                        ControlError::new("INVALID_ID", "Record id must be a string").into(),
+                    );
                 }
             }
         };
@@ -464,10 +478,8 @@ impl Store {
         if kind == "entity" {
             self.connection
                 .execute("DELETE FROM search WHERE id=?", params![identifier])?;
-            self.connection.execute(
-                "INSERT INTO search VALUES (?,?)",
-                params![identifier, raw],
-            )?;
+            self.connection
+                .execute("INSERT INTO search VALUES (?,?)", params![identifier, raw])?;
         }
         let mut event = Map::new();
         event.insert("id".into(), Value::from(identifier.as_str()));
@@ -625,10 +637,7 @@ impl Store {
             "INVALID_LIMIT",
             "Limit must be 1..1000",
         )?;
-        let rows = self.event_rows(
-            "SELECT * FROM events ORDER BY seq DESC LIMIT ?",
-            &[&limit],
-        )?;
+        let rows = self.event_rows("SELECT * FROM events ORDER BY seq DESC LIMIT ?", &[&limit])?;
         let mut out = Vec::new();
         for mut record in rows {
             let raw = record
@@ -636,7 +645,10 @@ impl Store {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned();
-            let actor = record.get("actor").and_then(Value::as_str).unwrap_or_default();
+            let actor = record
+                .get("actor")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             let keep = identifier.is_none_or(|id| raw.contains(id) || id == actor);
             if keep {
                 record.insert("payload".into(), serde_json::from_str(&raw)?);
