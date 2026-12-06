@@ -185,6 +185,10 @@ def rows(store: Store, sql: str) -> list[dict[str, Any]]:
     return [dict(row) for row in store.db.execute(sql)]
 
 
+# The actors the generated scripts use; the snapshot filters the timeline by each.
+ACTORS = ("local", "agent", "E1")
+
+
 def snapshot(store: Store) -> dict[str, Any]:
     """Everything v2 reads back from a database, plus its raw tables."""
     ids = [row["id"] for row in rows(store, "SELECT id FROM records ORDER BY id")]
@@ -198,6 +202,7 @@ def snapshot(store: Store) -> dict[str, Any]:
         "lists": [store.list(k) for k in kinds],
         "entities_at": [store.entities_at(v) for v in range(store.knowledge_version + 1)],
         "timeline": store.timeline(None, 1000),
+        "by_actor": [store.timeline(actor, 1000) for actor in ACTORS],
         "tables": {
             table: rows(store, f"SELECT * FROM {table} ORDER BY rowid")
             for table in ("meta", "records", "revisions", "events", "search")

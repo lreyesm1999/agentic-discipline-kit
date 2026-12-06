@@ -255,6 +255,9 @@ fn column(store: &Store, sql: &str, name: &str) -> Vec<String> {
         .collect()
 }
 
+/// The actors the generated scripts use; the snapshot filters the timeline by each.
+pub const ACTORS: [&str; 3] = ["local", "agent", "E1"];
+
 /// The oracle's `snapshot`.
 pub fn snapshot(store: &Store) -> Value {
     let ids = column(store, "SELECT id FROM records ORDER BY id", "id");
@@ -317,6 +320,15 @@ pub fn snapshot(store: &Store) -> Value {
     map.insert(
         "timeline".into(),
         records(store.timeline(None, 1000).expect("timeline")),
+    );
+    map.insert(
+        "by_actor".into(),
+        Value::Array(
+            ACTORS
+                .iter()
+                .map(|actor| records(store.timeline(Some(actor), 1000).expect("timeline")))
+                .collect(),
+        ),
     );
     map.insert("tables".into(), Value::Object(tables));
     Value::Object(map)
