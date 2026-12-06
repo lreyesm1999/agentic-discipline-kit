@@ -14,10 +14,18 @@ Requests (`op`):
   ready          {from, blocker, approved}            -> {state} | {error}
   claims         {subject_lifecycle, claims, readiness} -> {steps, final[, readiness]}
   tables         {}                                   -> {authorities, transitions}
+  mcp_catalogue  {}                                   -> {tools: [{name, schema, read_only, local_only}]}
+  mcp            {lines}                              -> {output: [response lines]}
+
+The `mcp` op runs the real v2 `mcp.serve` loop over the given lines with `api.call`
+replaced by a deterministic stub, so only the protocol layer is compared: a tool call
+whose arguments hold `fail` raises ControlError("TOOL_REFUSED", "refused <name>"), one
+holding `crash` raises KeyError("crash"), any other echoes {"tool", "arguments"}.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 import tempfile
@@ -27,6 +35,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from agentic_discipline.control import mcp  # noqa: E402
+from agentic_discipline.control.api import LOCAL_ONLY, READ_ONLY, SCHEMAS  # noqa: E402
 from agentic_discipline.control.contracts import (  # noqa: E402
     AUTHORITIES,
     TRANSITIONS,
@@ -65,6 +75,26 @@ def contract(command: list[str], requirements: list[str]) -> dict[str, Any]:
             "max_cost": 0,
         },
     }
+
+
+def stub_call(plane: Plane, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if args.get("fail"):
+        raise ControlError("TOOL_REFUSED", f"refused {name}")
+    if args.get("crash"):
+        raise KeyError("crash")
+    return {"tool": name, "arguments": args}
+
+
+def mcp_session(plane: Plane, lines: list[str]) -> dict[str, Any]:
+    original = mcp.call
+    mcp.call = stub_call
+    try:
+        destination = io.StringIO()
+        source = io.StringIO("".join(lines), newline="")
+        mcp.serve(plane, source, destination)
+    finally:
+        mcp.call = original
+    return {"output": destination.getvalue().splitlines()}
 
 
 def outcome(action: Callable[[], Any]) -> tuple[bool, Any]:
@@ -167,6 +197,20 @@ class Oracle:
                 "authorities": AUTHORITIES,
                 "transitions": {k: sorted(v) for k, v in TRANSITIONS.items()},
             }
+        if op == "mcp_catalogue":
+            return {
+                "tools": [
+                    {
+                        "name": name,
+                        "schema": specification,
+                        "read_only": name in READ_ONLY,
+                        "local_only": name in LOCAL_ONLY,
+                    }
+                    for name, specification in SCHEMAS.items()
+                ]
+            }
+        if op == "mcp":
+            return mcp_session(self.plane, request["lines"])
         raise ValueError(f"unknown op {op!r}")
 
 

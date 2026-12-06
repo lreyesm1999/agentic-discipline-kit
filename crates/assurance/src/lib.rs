@@ -11,6 +11,7 @@ pub mod error;
 pub mod evidence;
 pub mod json;
 pub mod ledger;
+pub mod mcp;
 pub mod paths;
 pub mod readiness;
 pub mod secrets;

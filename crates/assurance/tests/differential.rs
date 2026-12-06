@@ -19,9 +19,9 @@ use adk_assurance::readiness::{ReadinessFacts, ReadinessStatus, Requirement, rea
 use adk_assurance::secrets::safe_data;
 use adk_assurance::transitions::{TaskState, dispose, ready};
 use serde_json::{Map, Value, json};
-use std::io::Write;
-use std::path::Path;
-use std::process::{Command, Stdio};
+mod common;
+
+use common::{oracle, setting};
 
 /// SplitMix64: small, seeded and identical on every platform.
 struct Rng(u64);
@@ -443,47 +443,6 @@ fn port(request: &Value) -> Value {
         }
         other => panic!("unknown op {other}"),
     }
-}
-
-fn oracle(requests: &[Value]) -> Vec<Value> {
-    let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
-    let script = std::env::var("ADK_ORACLE_SCRIPT").unwrap_or_else(|_| {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../scripts/assurance_oracle.py")
-            .to_string_lossy()
-            .into_owned()
-    });
-    let mut child = Command::new(&python)
-        .arg(&script)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap_or_else(|e| panic!("cannot start the v2 oracle `{python} {script}`: {e}"));
-    let input = serde_json::to_vec(requests).expect("requests serialise");
-    child
-        .stdin
-        .take()
-        .expect("stdin")
-        .write_all(&input)
-        .expect("send requests");
-    let output = child.wait_with_output().expect("oracle finishes");
-    assert!(
-        output.status.success(),
-        "oracle failed ({}): {}",
-        output.status,
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let answers: Vec<Value> = serde_json::from_slice(&output.stdout).expect("oracle answers JSON");
-    assert_eq!(answers.len(), requests.len(), "one answer per request");
-    answers
-}
-
-fn setting(name: &str, default: u64) -> u64 {
-    std::env::var(name)
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(default)
 }
 
 #[test]
