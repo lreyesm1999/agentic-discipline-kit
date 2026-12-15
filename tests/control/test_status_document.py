@@ -34,6 +34,7 @@ STATUS_KEYS = [
     "claims",
     "decisions",
     "audit",
+    "change_control",
     "freshness_note",
 ]
 

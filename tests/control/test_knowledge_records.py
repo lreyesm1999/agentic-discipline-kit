@@ -315,6 +315,7 @@ def test_checkpoint_payload_captures_where_work_stopped(tmp_path: Path) -> None:
             "knowledge_version": plane.store.knowledge_version,
             "fingerprint": digest(fingerprint(plane.root)),
             "evidence_refs": [own["id"]],
+            "modified_files": [],
         }
         assert payload["branch"] and payload["commit"]
         assert started <= payload["timestamp"] <= time.time()

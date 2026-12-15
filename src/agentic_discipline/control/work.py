@@ -458,18 +458,30 @@ def start(
             "reason": "this work needs a decision that is not the system's to make",
         }
     approved = _approve_gates(plane, contract["verification"])
-    task = plane.create_task(contract)
-    _compile_obligations(plane, task["id"])
     with plane.store.transaction():
-        plane.store.put(
+        request_row = plane.store.put(
             "work_request",
             {
-                "task_id": task["id"],
+                "task_id": "",
                 "request": request.strip(),
                 "digest": digest(request),
                 "provenance": derived["provenance"],
                 "created_at": time.time(),
             },
+        )
+    contract = {
+        **contract,
+        "task_type": "execution",
+        "work_request_id": request_row["id"],
+    }
+    task = plane.create_task(contract)
+    _compile_obligations(plane, task["id"])
+    with plane.store.transaction():
+        current = plane.store.get(request_row["id"], "work_request")
+        plane.store.put(
+            "work_request",
+            {**current, "task_id": task["id"]},
+            expected=current["version"],
         )
         plane.store.event(
             "local-owner",

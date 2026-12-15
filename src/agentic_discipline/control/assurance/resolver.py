@@ -225,6 +225,39 @@ def counts(states: list[str]) -> dict[str, int]:
     return {state: states.count(state) for state in sorted(set(states))}
 
 
+def persist_resolutions(plane: Any, task: dict[str, Any]) -> None:
+    """Write the live resolution onto each obligation so the stored status is the gate.
+
+    Completion reads the records. A computed verdict that is never stored lets a task
+    reach COMPLETED while the obligation row still says UNRESOLVED.
+    """
+    resolutions = resolve_all(plane, task)
+    with plane.store.transaction():
+        current = {item["id"]: item for item in obligations_for(plane, task["id"])}
+        for resolution in resolutions:
+            # Only a closed verdict is written. Leaving UNKNOWN or FAILED on the row would
+            # replace the owner state UNRESOLVED with a computed status that is still debt.
+            if resolution["status"] not in RESOLVED:
+                continue
+            record = current[resolution["obligation_id"]]
+            if record.get("status") == resolution["status"]:
+                continue
+            plane.store.put(
+                "obligation",
+                {**record, "status": resolution["status"]},
+                expected=record["version"],
+            )
+
+
+def open_mandatory(plane: Any, task_id: str) -> list[dict[str, Any]]:
+    """Mandatory, enforced obligations whose stored status is not resolved."""
+    return [
+        item
+        for item in obligations_for(plane, task_id)
+        if item.get("mandatory") and item.get("enforced") and item.get("status") not in RESOLVED
+    ]
+
+
 def debt(plane: Any, task: dict[str, Any]) -> dict[str, Any]:
     """Proof debt: mandatory, enforced obligations that current evidence does not close."""
     obligations = {o["id"]: o for o in obligations_for(plane, task["id"])}

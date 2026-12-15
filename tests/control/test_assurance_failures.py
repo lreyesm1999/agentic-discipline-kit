@@ -233,6 +233,8 @@ def test_a_forged_obligation_status_is_reported_by_the_integrity_check(
     repository: Any,
 ) -> None:
     task_id, _, obligation = _verified(repository)
+    record = repository.store.list("evidence")[0]
+    (repository.directory / "evidence" / f"{record['id']}.json").unlink()
 
     with repository.store.transaction():
         repository.store.put(
@@ -295,8 +297,17 @@ def test_a_completed_task_that_later_loses_its_proof_is_reported(repository: Any
 
     report = service.integrity(repository)
     assert report["status"] == "FAIL"
-    finding = next(f for f in report["findings"] if f.get("task_id") == task_id)
-    assert finding["finding"] == "completed while holding mandatory proof debt"
+    assert any(
+        f.get("obligation_id") == obligation["id"]
+        and f["finding"] == "persisted status VERIFIED is not an owner state"
+        for f in report["findings"]
+    )
+    finding = next(
+        f
+        for f in report["findings"]
+        if f.get("finding") == "completed while holding mandatory proof debt"
+    )
+    assert finding["task_id"] == task_id
     assert finding["obligations"] == [obligation["id"]]
 
 

@@ -32,6 +32,7 @@ def contract():
         "rollback": "Revert app.py",
         "definition_of_done": "Current proof and checkpoint",
         "risk": "LOW",
+        "task_type": "internal",
         "budget": {
             "max_runtime": 30,
             "max_retries": 2,
@@ -46,7 +47,6 @@ def contract():
 def checkpoint():
     return {
         "completed_work": ["local change"],
-        "modified_files": ["app.py"],
         "commands_run": [],
         "tests_run": [],
         "test_results": [],

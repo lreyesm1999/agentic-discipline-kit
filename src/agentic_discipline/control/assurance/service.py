@@ -1,8 +1,8 @@
 """One application layer for assurance, used by the CLI, the API, MCP and the console.
 
-A persisted obligation carries only the state an owner action sets: UNRESOLVED, or
-WAIVED with its audited waiver. Everything the engine reports is recomputed from
-current evidence, so no cached verdict can outlive the facts behind it.
+A persisted obligation is UNRESOLVED until evidence closes it, or WAIVED with an
+audited waiver. A stored VERIFIED is kept only while a live resolution still says
+so; a cached verdict that the evidence no longer supports is an integrity failure.
 """
 
 from __future__ import annotations
@@ -616,6 +616,21 @@ def integrity(plane: Any) -> dict[str, Any]:
                     {
                         "obligation_id": obligation["id"],
                         "finding": "waived without a recorded waiver",
+                    }
+                )
+        elif obligation["status"] == "VERIFIED":
+            try:
+                task = plane.store.get(obligation["task_id"], "task")
+                evidence = task_evidence(plane, task["id"])
+                live = resolve(plane, task, obligation, evidence=evidence)["status"]
+            except (ControlError, OSError, KeyError):
+                live = "UNKNOWN"
+            if live != "VERIFIED":
+                findings.append(
+                    {
+                        "obligation_id": obligation["id"],
+                        "task_id": obligation.get("task_id"),
+                        "finding": "persisted status VERIFIED is not an owner state",
                     }
                 )
         elif obligation["status"] != "UNRESOLVED":

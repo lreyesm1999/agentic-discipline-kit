@@ -194,7 +194,7 @@ def test_cli_human_and_json_workflows(project, tmp_path: Path, monkeypatch, caps
     run(["agent", "heartbeat", "--task", task, *args])
     run(["context", "audit", task])
     run(["readiness", task])
-    cp = root / "checkpoint.json"
+    cp = root.parent / (root.name + "-checkpoint.json")
     cp.write_text(json.dumps(checkpoint()))
     run(["task", "checkpoint", task, "--input", str(cp), *args])
     run(["task", "resume", task, *args])

@@ -100,6 +100,48 @@ def changed_paths(plane: Plane, task: dict[str, Any]) -> list[str]:
     return sorted(p for p in set(initial) | set(all_files) if initial.get(p) != all_files.get(p))
 
 
+def path_in_scope(path: str, scope: list[str]) -> bool:
+    normalized = path.replace("\\", "/")
+    return any(
+        item == "." or normalized == item or normalized.startswith(item.rstrip("/") + "/")
+        for item in scope
+    )
+
+
+def outside_scope(paths: list[str], scope: list[str]) -> list[str]:
+    return sorted(path for path in paths if not path_in_scope(path, scope))
+
+
+def measured_changes(plane: Plane, task: dict[str, Any]) -> list[str]:
+    """Files this task has changed since it was claimed. Never a caller-supplied list."""
+    return changed_paths(plane, task)
+
+
+def enforce_checkpoint_scope(plane: Plane, task: dict[str, Any], declared: Any) -> list[str]:
+    """Refuse a checkpoint whose real diff, or whose declared list, leaves the contract scope.
+
+    The declared list is checked against the measurement. A lie does not get stored, and a
+    diff that touches anything outside the scope does not get a checkpoint at all.
+    """
+    measured = measured_changes(plane, task)
+    declared_paths = list(declared) if isinstance(declared, list) else None
+    outside = outside_scope(measured, task["scope"])
+    if declared_paths is not None:
+        outside = sorted(set(outside) | set(outside_scope(declared_paths, task["scope"])))
+    require(
+        not outside,
+        "SCOPE_EXCEEDED",
+        "Changes outside task scope: " + ", ".join(outside),
+    )
+    if declared_paths is not None and set(declared_paths) != set(measured):
+        require(
+            False,
+            "INVALID_CHECKPOINT",
+            "modified_files does not match the measured diff",
+        )
+    return measured
+
+
 def check_changes(plane: Plane, task: dict[str, Any]) -> None:
     workspace = plane.workspace_root(task)
     changed = changed_paths(plane, task)
@@ -109,10 +151,7 @@ def check_changes(plane: Plane, task: dict[str, Any]) -> None:
         "Changed-file budget exceeded",
     )
     require(
-        all(
-            any(s == "." or p == s or p.startswith(s.rstrip("/") + "/") for s in task["scope"])
-            for p in changed
-        ),
+        not outside_scope(changed, task["scope"]),
         "SCOPE_EXCEEDED",
         "Changes outside task scope",
     )
@@ -335,8 +374,125 @@ def assurance_gate(plane: Plane, task_id: str) -> list[dict[str, Any]]:
     if not enabled(plane):
         return []
     reconcile(plane, task_id)
-    # `reconcile` has already read this identifier as a task.
+    # The stored status is what completion reads. Persist the live verdict first so a
+    # claim that evidence has closed does not stay UNRESOLVED on the row.
+    from .assurance.resolver import persist_resolutions
+
+    persist_resolutions(plane, plane.store.get(task_id))
     return mandatory_debt(plane, plane.store.get(task_id))
+
+
+def _certification(
+    plane: Plane,
+    task: dict[str, Any],
+    proof: list[dict[str, Any]],
+    checkpoint: dict[str, Any],
+    completed_at: float,
+) -> dict[str, Any]:
+    """The exact tree this completion is allowed to certify. Later edits do not rewrite it."""
+    root = plane.workspace_root(task)
+    files: dict[str, str | None] = {}
+    for name in measured_changes(plane, task):
+        path = root / name
+        files[name] = sha256_file(path) if path.is_file() else None
+    contract = {
+        key: task[key]
+        for key in (
+            "objective",
+            "scope",
+            "out_of_scope",
+            "requirements",
+            "acceptance",
+            "dependencies",
+            "boundaries",
+            "context",
+            "verification",
+            "required_evidence",
+            "rollback",
+            "definition_of_done",
+            "risk",
+            "budget",
+        )
+        if key in task
+    }
+    payload = checkpoint["payload"]
+    return {
+        "task_id": task["id"],
+        "contract_hash": digest(contract),
+        "evidence_ids": [item["id"] for item in proof],
+        "commit": payload.get("commit"),
+        "tree": payload.get("fingerprint"),
+        "diff_hash": digest(files),
+        "files": files,
+        "completed_at": completed_at,
+    }
+
+
+def post_completion_drift(plane: Plane) -> list[dict[str, str]]:
+    """Certified files whose bytes no longer match the checkpoint that closed the task."""
+    root = plane.root
+    findings: list[dict[str, str]] = []
+    for task in plane.store.list("task"):
+        if task["state"] != "COMPLETED":
+            continue
+        certification = task.get("certification") or {}
+        for name, expected in (certification.get("files") or {}).items():
+            path = root / name
+            actual = sha256_file(path) if path.is_file() else None
+            if actual != expected:
+                findings.append(
+                    {
+                        "path": name,
+                        "task_id": task["id"],
+                        "disposition": "POST_CHECKPOINT_DRIFT",
+                    }
+                )
+    return findings
+
+
+def classify_changes(plane: Plane) -> list[dict[str, str]]:
+    """Separate managed work from edits nobody owns, scope escapes, and closed-task drift."""
+    findings = post_completion_drift(plane)
+    drifted = {item["path"] for item in findings}
+    managed: set[str] = set()
+    for task in plane.store.list("task"):
+        if task["state"] in {"COMPLETED", "CANCELLED"} or "initial_files" not in task:
+            continue
+        for name in measured_changes(plane, task):
+            disposition = "MANAGED" if path_in_scope(name, task["scope"]) else "OUT_OF_SCOPE"
+            if disposition == "MANAGED":
+                managed.add(name)
+            findings.append({"path": name, "task_id": task["id"], "disposition": disposition})
+    from .discovery import fingerprint, git
+
+    # Git sees committed drift. The adoption index sees a file that was never committed,
+    # which is the usual case for a write that no task claimed.
+    dirty: set[str] = set()
+    for args in (
+        ["diff", "--name-only", "HEAD"],
+        ["ls-files", "--others", "--exclude-standard"],
+    ):
+        dirty.update(
+            line.strip().replace("\\", "/")
+            for line in git(plane.root, args).splitlines()
+            if line.strip()
+        )
+    current = fingerprint(plane.root)
+    indexed = {
+        entity["source_ref"]: entity.get("content_hash")
+        for entity in plane.store.list("entity")
+        if entity.get("type") == "file"
+        and entity.get("lifecycle") == "ACTIVE"
+        and entity.get("source_ref")
+    }
+    owned = managed | drifted | {item["path"] for item in findings}
+    for name in sorted(set(current) | set(indexed) | dirty):
+        if name in owned:
+            continue
+        if name in indexed and current.get(name) == indexed[name]:
+            continue
+        findings.append({"path": name, "disposition": "UNMANAGED"})
+    return findings
 
 
 def complete(plane: Plane, task_id: str, session: str) -> dict[str, Any]:
@@ -348,11 +504,19 @@ def complete(plane: Plane, task_id: str, session: str) -> dict[str, Any]:
     )
     completion_proof(plane, preflight)
     outstanding = assurance_gate(plane, task_id)
+    from .assurance.resolver import open_mandatory
+
+    stored = open_mandatory(plane, task_id)
+    seen = {item["obligation_id"] for item in outstanding}
+    extra = [item for item in stored if item["id"] not in seen]
     require(
-        not outstanding,
+        not outstanding and not extra,
         "PROOF_DEBT",
         "Mandatory proof obligations are unresolved: "
-        + "; ".join(f"{i['obligation_id']} {i['status']}" for i in outstanding),
+        + "; ".join(
+            [f"{item['obligation_id']} {item['status']}" for item in outstanding]
+            + [f"{item['id']} {item.get('status')}" for item in extra]
+        ),
     )
     with plane.store.transaction():
         task, lease = plane.owned(task_id, session)
@@ -367,6 +531,34 @@ def complete(plane: Plane, task_id: str, session: str) -> dict[str, Any]:
             digest(latest["payload"]) == latest["content_hash"],
             "CHECKPOINT_CORRUPT",
             "Checkpoint content does not match its hash",
+        )
+        measured = measured_changes(plane, task)
+        escaped = outside_scope(measured, task["scope"])
+        require(
+            not escaped,
+            "SCOPE_EXCEEDED",
+            "Changes outside task scope: " + ", ".join(escaped),
+        )
+        require(
+            set(measured) == set(latest["payload"].get("modified_files") or []),
+            "DRIFT_DETECTED",
+            "Measured files do not match the verified checkpoint",
+        )
+        # A whole-tree fingerprint also moves when an isolated workspace is merged. The
+        # checkpoint's own file list is the certified set; integration checks the merge.
+        if not task.get("workspace_id"):
+            require(
+                digest(fingerprint(plane.workspace_root(task)))
+                == latest["payload"].get("fingerprint"),
+                "DRIFT_DETECTED",
+                "Working state does not match the verified checkpoint",
+            )
+        still_open = open_mandatory(plane, task_id)
+        require(
+            not still_open,
+            "PROOF_DEBT",
+            "Mandatory proof obligations are unresolved: "
+            + "; ".join(f"{item['id']} {item.get('status')}" for item in still_open),
         )
         if task.get("workspace_id"):
             integration = task.get("integration") or {}
@@ -386,14 +578,23 @@ def complete(plane: Plane, task_id: str, session: str) -> dict[str, Any]:
                 "INTEGRATION_REQUIRED",
                 "Workspace changes need a current integration gate",
             )
+        completed_at = time.time()
+        certified = _certification(plane, task, proof, latest, completed_at)
+        payload = {**latest["payload"], "certification": certified}
+        plane.store.put(
+            "checkpoint",
+            {**latest, "payload": payload, "content_hash": digest(payload)},
+            expected=latest["version"],
+        )
         plane.store.put("lease", {**lease, "state": "RELEASED"}, expected=lease["version"])
         return plane.store.put(
             "task",
             {
                 **task,
                 "state": "COMPLETED",
-                "completed_at": time.time(),
+                "completed_at": completed_at,
                 "proof": [e["id"] for e in proof],
+                "certification": certified,
             },
             expected=task["version"],
             actor=lease["agent_id"],

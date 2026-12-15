@@ -1757,7 +1757,8 @@ def test_integrity_reads_every_task_even_after_one_it_cannot_read(repository: An
         monkeypatch.setattr(service, "resolve_all", failing_for)
         report = service.integrity(repository)
 
-    assert [f.get("task_id") for f in report["findings"]] == [completed]
+    assert [f.get("task_id") for f in report["findings"]] == [completed, completed]
+    assert any(f["finding"] == "completed while holding mandatory proof debt" for f in report["findings"])
 
 
 def test_an_open_forecast_does_not_count_against_a_completed_task(repository: Any) -> None:
@@ -1777,6 +1778,7 @@ def test_an_open_forecast_does_not_count_against_a_completed_task(repository: An
                 **forecast,
                 "id": model.obligation_id(task_id, "policy:SEC-AUTHZ"),
                 "derivation": "POLICY",
+                "status": "UNRESOLVED",
                 "enforced": False,
                 "required_verifiers": [],
                 "origin": {**forecast["origin"], "acceptance_ids": [], "policy_ids": ["SEC-AUTHZ"]},

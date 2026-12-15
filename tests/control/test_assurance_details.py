@@ -561,7 +561,8 @@ def test_integrity_reads_past_a_task_without_a_plan(repository: Any) -> None:
 
     findings = service.integrity(repository)["findings"]
 
-    assert [f["task_id"] for f in findings] == [task_id]
+    assert [f["task_id"] for f in findings] == [task_id, task_id]
+    assert any(f["finding"] == "completed while holding mandatory proof debt" for f in findings)
 
 
 def test_integrity_reads_past_a_task_it_cannot_resolve(repository: Any) -> None:
@@ -597,7 +598,8 @@ def test_integrity_reads_past_a_task_it_cannot_resolve(repository: Any) -> None:
         monkeypatch.setattr(service, "resolve_all", unreadable_first)
         findings = service.integrity(repository)["findings"]
 
-    assert [f["task_id"] for f in findings] == [task_id]
+    assert [f["task_id"] for f in findings] == [task_id, task_id]
+    assert any(f["finding"] == "completed while holding mandatory proof debt" for f in findings)
 
 
 # --- migration ---------------------------------------------------------------------------

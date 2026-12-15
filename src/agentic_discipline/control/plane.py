@@ -287,6 +287,20 @@ class Plane:
 
     def create_task(self, contract: dict[str, Any]) -> dict[str, Any]:
         task_contract(contract)
+        task_type = contract.get("task_type", "execution")
+        require(
+            task_type in {"execution", "internal"},
+            "INVALID_TASK",
+            "task_type must be execution or internal",
+        )
+        if task_type == "execution":
+            request_id = contract.get("work_request_id")
+            require(
+                isinstance(request_id, str) and bool(request_id),
+                "WORK_REQUEST_REQUIRED",
+                "An execution task must reference an existing work request",
+            )
+            self.store.get(request_id, "work_request")
         require(
             not ({"state", "version", "id", "workspace_id", "integration"} & contract.keys()),
             "INVALID_TASK",
@@ -664,14 +678,21 @@ class Plane:
             "current_hypothesis",
             "next_action",
         }
-        require(
-            required <= data.keys() and bool(data["next_action"]),
-            "INVALID_CHECKPOINT",
-            "Checkpoint lacks resumable context",
-        )
-        safe_data(data)
         with self.store.transaction():
             task, lease = self.owned(task_id, session)
+            from .verification import enforce_checkpoint_scope
+
+            # Measured before any write. A declared list that is not that measurement, or a
+            # diff that leaves the contract, refuses the checkpoint entirely.
+            declared = data["modified_files"] if "modified_files" in data else None
+            measured = enforce_checkpoint_scope(self, task, declared)
+            data = {**data, "modified_files": measured}
+            require(
+                required <= data.keys() and bool(data["next_action"]),
+                "INVALID_CHECKPOINT",
+                "Checkpoint lacks resumable context",
+            )
+            safe_data(data)
             workspace = self.workspace_root(task)
             payload = {
                 **data,
@@ -856,6 +877,15 @@ class Plane:
 
         return {**result, **invalidate(self)}
 
+    def _change_control(self) -> dict[str, Any]:
+        from .verification import classify_changes
+
+        findings = classify_changes(self)
+        counts: dict[str, int] = {}
+        for item in findings:
+            counts[item["disposition"]] = counts.get(item["disposition"], 0) + 1
+        return {"counts": counts, "findings": findings}
+
     def status(self) -> dict[str, Any]:
         from .verification import invalidate
 
@@ -916,5 +946,6 @@ class Plane:
             "decisions": [e for e in entities if e["graph"] == "decision"]
             + self.store.list("decision"),
             "audit": self.store.audit(),
+            "change_control": self._change_control(),
             "freshness_note": "Proof is checked against current measured files and artifacts. Reconcile also refreshes discovery.",
         }

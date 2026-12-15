@@ -499,6 +499,12 @@ def main() -> None:
                 print(
                     f"Stale knowledge: {data['knowledge']['stale']}\nAudit: {data['audit']['status']}"
                 )
+                counts = data.get("change_control", {}).get("counts", {})
+                if counts:
+                    print(
+                        "Changes: "
+                        + ", ".join(f"{name} {count}" for name, count in sorted(counts.items()))
+                    )
             else:
                 print(json.dumps(result, indent=2))
             data = result.get("data")

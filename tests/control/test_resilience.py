@@ -109,6 +109,7 @@ def test_old_proof_does_not_invalidate_current_proof(project):
     verify(project, task, session)
     (project.root / "app.py").write_text("value = 1\n# revised implementation\n")
     verify(project, task, session)
+    project.checkpoint(task, session, checkpoint())
     complete(project, task, session)
     assert invalidate(project)["invalidated"]
     assert project.store.get(task)["state"] == "COMPLETED"

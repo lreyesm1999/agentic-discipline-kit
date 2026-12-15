@@ -535,6 +535,18 @@ def test_the_shipped_assurance_example_routes_every_claim_its_change_raises(
     data = json.loads(found.read_text(encoding="utf-8"))
     for verifier in data["verification"]:
         repository.approve_command(verifier["command"])
+    with repository.store.transaction():
+        request = repository.store.put(
+            "work_request",
+            {
+                "task_id": "",
+                "request": data["objective"],
+                "digest": "example",
+                "provenance": {},
+                "created_at": 0,
+            },
+        )
+    data = {**data, "task_type": "execution", "work_request_id": request["id"]}
     task = repository.create_task(data)
     repository.ready(task["id"])
     session = repository.join("example-worker", ["code"])["session"]

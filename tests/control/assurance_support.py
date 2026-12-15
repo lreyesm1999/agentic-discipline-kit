@@ -43,6 +43,7 @@ def contract(**overrides: Any) -> dict[str, Any]:
         "rollback": "Revert src",
         "definition_of_done": "Current proof and a checkpoint",
         "risk": "LOW",
+        "task_type": "internal",
         "budget": dict(BUDGET),
     }
     base.update(overrides)
@@ -53,7 +54,6 @@ def contract(**overrides: Any) -> dict[str, Any]:
 def checkpoint(**overrides: Any) -> dict[str, Any]:
     base: dict[str, Any] = {
         "completed_work": ["implemented the slice"],
-        "modified_files": ["src/report.py"],
         "commands_run": [],
         "tests_run": [],
         "test_results": [],

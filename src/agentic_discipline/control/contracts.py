@@ -203,7 +203,7 @@ def task_contract(data: dict[str, Any]) -> None:
         f"Missing contract fields: {sorted(required - data.keys())}",
     )
     require(
-        data.keys() <= required | {"assumptions", "capabilities", "priority"},
+        data.keys() <= required | {"assumptions", "capabilities", "priority", "task_type", "work_request_id"},
         "INVALID_TASK",
         "Execution state is server-owned; only contract fields are accepted",
     )
