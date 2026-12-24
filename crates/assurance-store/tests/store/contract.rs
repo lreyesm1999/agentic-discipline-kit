@@ -495,3 +495,28 @@ fn deterministic_inputs_give_identical_databases() {
     assert_eq!(dump(&one), dump(&two));
     assert_eq!(dump(&one)[0]["timestamp"], json!(1.5));
 }
+
+#[test]
+fn identifiers_time_and_messages_come_from_the_system() {
+    let (path, mut store) = fresh("system");
+    let mut variants = BTreeSet::new();
+    for _ in 0..200 {
+        let id = store.uid("T").expect("an identifier");
+        let hex = id.strip_prefix("T-").expect("the prefix").as_bytes();
+        assert_eq!((hex.len(), hex[12]), (32, b'4'), "{id}");
+        assert!(b"89ab".contains(&hex[16]), "{id}");
+        variants.insert((hex[16], hex[17]));
+    }
+    assert!(variants.len() > 20, "{variants:?}");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("after 1970")
+        .as_secs_f64();
+    assert!((store.now() - now).abs() < 60.0);
+    let shown = format!("{store:?}");
+    let name = path.file_name().expect("a name").to_string_lossy();
+    assert!(shown.contains(&*name) && shown.contains("schema_version"));
+    let refusal = store.get("missing", Some("task")).expect_err("nothing");
+    let code = refusal.code().expect("a refusal");
+    assert!(refusal.to_string().starts_with(&format!("{code}: ")));
+}

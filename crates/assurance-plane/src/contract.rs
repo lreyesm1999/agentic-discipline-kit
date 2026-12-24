@@ -145,11 +145,6 @@ const TASK_FIELDS: [&str; 14] = [
     "budget",
 ];
 
-/// `type(value) is int`, which a JSON integer is and a boolean or a float is not.
-fn is_integer(value: &Value) -> bool {
-    value.is_i64() || value.is_u64()
-}
-
 fn verifier_contract(verifier: &Value, data: &Map<String, Value>, criteria: usize) -> Checked {
     let Some(verifier) = verifier.as_object() else {
         return Err(ControlError::new(
@@ -311,9 +306,7 @@ pub fn task_contract(data: &Map<String, Value>) -> Checked {
         "max_cost",
     ] {
         require(
-            budget
-                .get(key)
-                .is_some_and(|value| is_integer(value) && value.as_u64().is_some()),
+            budget.get(key).is_some_and(Value::is_u64),
             "INVALID_BUDGET",
             &format!("{key} must be a nonnegative integer"),
         )?;

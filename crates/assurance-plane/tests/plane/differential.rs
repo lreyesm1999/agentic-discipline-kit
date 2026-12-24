@@ -138,6 +138,7 @@ fn a_task_goes_from_plan_to_proof_and_back() {
     s.step(json!({"do": "status"}));
     s.step(json!({"do": "write", "path": "app.py", "text": "value = 2\n"}));
     let stale = s.step(json!({"do": "proof_current", "task": id(task)}));
+    let outdated = s.step(cited(0));
     s.step(json!({"do": "resume", "task": id(task), "session": session(agent), "budget": 200_000}));
     let invalidated = s.step(json!({"do": "invalidate"}));
     let status = s.step(json!({"do": "status"}));
@@ -153,6 +154,7 @@ fn a_task_goes_from_plan_to_proof_and_back() {
     assert_eq!(results[proof]["ok"], json!([results[evidence]["ok"]["id"]]));
     assert_eq!(results[verified]["ok"]["disposition"], "CANONICAL");
     assert_eq!(code(&results[unrelated]), "UNRELATED_EVIDENCE");
+    assert_eq!(code(&results[outdated]), "UNPROVEN_CLAIM");
     assert_eq!(results[live]["ok"], true);
     assert_eq!(results[stale]["ok"], false);
     assert_eq!(
@@ -295,7 +297,7 @@ fn knowledge_is_versioned_linked_and_retired() {
     let seed = s.step(
         json!({"do": "apply", "behind": 0, "reason": "seed", "changes": [
             knowledge_entity("requirement", "Straße \"quoted\"", "human"),
-            knowledge_entity("requirement", "Second", "contract"),
+            knowledge_entity("requirement", "Second-part", "contract"),
             knowledge_entity("evidence", "Third", "verified"),
             knowledge_entity("code", "Fourth", "inference"),
         ]}),
@@ -312,12 +314,15 @@ fn knowledge_is_versioned_linked_and_retired() {
         (node(0), node(3), "implemented_by"),
         (node(0), node(3), "verified_by"),
         (node(3), node(2), "evidenced_by"),
+        (node(0), node(1), "implemented_by"),
+        (node(0), node(1), "claimed_by"),
+        (node(0), node(1), "blocked_by"),
         (json!("missing"), node(2), "affects"),
     ] {
         last =
             s.step(json!({"do": "link", "source": source, "target": target, "relation": relation}));
     }
-    let cycle = last - 6;
+    let cycle = last - 9;
     for (direction, depth) in [
         ("in", 0),
         ("in", 1),
@@ -342,7 +347,14 @@ fn knowledge_is_versioned_linked_and_retired() {
     s.step(json!({"do": "link", "source": node(3), "target": node(0), "relation": "depends_on"}));
     let mut wrong = knowledge_entity("code", "Fourth again", "inference");
     wrong["id"] = node(3);
-    for expected in [json!(null), json!(7), json!("1"), json!(1.0), json!(1)] {
+    for expected in [
+        json!(null),
+        json!(7),
+        json!("1"),
+        json!(1.5),
+        json!(1.0),
+        json!(1),
+    ] {
         wrong["expected_version"] = expected;
         s.step(json!({"do": "apply", "behind": 0, "reason": "edit", "changes": [wrong]}));
     }
@@ -355,6 +367,7 @@ fn knowledge_is_versioned_linked_and_retired() {
         ("straße", json!(null), true, 50, json!(null)),
         ("STRASSE", json!(null), true, 50, json!(1)),
         ("second", json!(null), false, 50, json!(1)),
+        ("second part", json!(null), true, 50, json!(null)),
         ("", json!(null), false, 500, json!(0)),
         ("", json!(null), false, 0, json!(null)),
         ("", json!(null), false, 501, json!(null)),

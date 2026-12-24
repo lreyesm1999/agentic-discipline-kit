@@ -8,9 +8,7 @@ use super::model::{
 };
 use super::planner;
 use super::registry::{Registry, descriptor_contract, normalized};
-use super::resolver::{
-    Debt, Proofs, obligation_binding, obligations_for, resolve, resolve_all, to_json,
-};
+use super::resolver::{Debt, Proofs, obligation_binding, obligations_for, resolve, resolve_all};
 use crate::plane::{Env, latest};
 use crate::record::{field, flag, malformed, record, text, texts, version, with};
 use crate::verification::{self, Gate, binding, evidence_of, write_artifact};
@@ -964,11 +962,6 @@ pub fn plan_view(store: &Store, task_id: &str) -> Result<Record> {
     ]))
 }
 
-/// The answer `resolve` gives for one obligation, as JSON.
-pub fn resolution(env: &Env, store: &Store, id: &str) -> Result<Record> {
-    Ok(to_json(&examine(env, store, id)?.3))
-}
-
 #[cfg(test)]
 mod tests {
     use super::area;
@@ -985,6 +978,8 @@ mod tests {
             ("a.sql", "persistence"),
             ("a.toml", "config"),
             (".", "source"),
+            ("docs/AGENTS.md/.", "agent_instructions"),
+            ("db//./migration.py/", "persistence"),
             ("src/app.py", "source"),
         ] {
             assert_eq!(area(path), expected, "{path}");

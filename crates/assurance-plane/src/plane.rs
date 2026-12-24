@@ -50,9 +50,14 @@ impl Env {
 pub type Tokens = Box<dyn FnMut() -> std::io::Result<String> + Send>;
 
 fn token_urlsafe() -> std::io::Result<String> {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|error| std::io::Error::other(error.to_string()))?;
+    Ok(base64_urlsafe(&bytes))
+}
+
+/// `base64.urlsafe_b64encode` without the padding.
+fn base64_urlsafe(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut token = String::with_capacity(43);
     for chunk in bytes.chunks(3) {
         let group = chunk
@@ -65,7 +70,7 @@ fn token_urlsafe() -> std::io::Result<String> {
             token.push(char::from(ALPHABET[sextet as usize]));
         }
     }
-    Ok(token)
+    token
 }
 
 pub struct Plane {
@@ -1161,6 +1166,15 @@ mod tests {
                 .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         );
         assert_ne!(one, token_urlsafe().unwrap());
+    }
+
+    #[test]
+    fn tokens_are_encoded_as_python_encodes_them() {
+        let bytes: Vec<u8> = (0..32).map(|index| 255 - 7 * index).collect();
+        assert_eq!(
+            base64_urlsafe(&bytes),
+            "__jx6uPc1c7HwLmyq6Sdlo-IgXpzbGVeV1BJQjs0LSY"
+        );
     }
 
     #[test]

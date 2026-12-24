@@ -184,3 +184,29 @@ pub fn plan(
     }
     Ok(result)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_cheapest_route_that_tries_to_break_the_claim_comes_first() {
+        let entry = |kind: &str, cost: &str| Entry {
+            digest: String::new(),
+            kind: kind.into(),
+            descriptor: Descriptor {
+                capabilities: Vec::new(),
+                evidence_class: "MEASURED".into(),
+                cost: cost.into(),
+                level: 2,
+                deterministic: false,
+                declared: true,
+            },
+        };
+        let (low, high) = (entry("z", "low"), entry("a", "high"));
+        let (medium, plain) = (entry("z", "medium"), entry("a", "low"));
+        assert!(rank(&low, "unit") < rank(&high, "unit"));
+        assert!(rank(&medium, "unit") < rank(&high, "unit"));
+        assert!(rank(&low, "property") < rank(&plain, "behavior"));
+    }
+}

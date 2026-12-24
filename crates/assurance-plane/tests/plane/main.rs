@@ -6,6 +6,7 @@
 //! the random part.
 
 mod common;
+mod details;
 mod differential;
 mod discovery;
 mod engine;

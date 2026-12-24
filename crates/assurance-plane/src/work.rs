@@ -11,7 +11,6 @@ use adk_assurance::json::{py_number_cmp, py_str};
 use serde_json::Value;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
-use std::io::ErrorKind;
 
 /// `work.CHECKPOINT_REASONS`.
 pub const CHECKPOINT_REASONS: [&str; 7] = [
@@ -34,13 +33,13 @@ fn outstanding(plane: &Plane, task: &Record) -> Result<Vec<Value>> {
     let id = text(task, "id")?;
     if service::enabled(&plane.store) {
         let debt = service::debt_report(&plane.env, &plane.store, Some(id))?;
-        let (mut obligations, mut claims) = (0, Vec::new());
+        let (mut planned, mut claims) = (false, Vec::new());
         for report in list(&debt, "tasks")? {
-            obligations += report["obligations"].as_i64().unwrap_or(0);
+            planned = planned || report["obligations"] != 0;
             let entries = report["outstanding"].as_array();
             claims.extend(entries.into_iter().flatten().map(|e| e["claim"].clone()));
         }
-        if obligations != 0 {
+        if planned {
             return Ok(claims);
         }
     }
@@ -123,7 +122,7 @@ pub fn checkpoint(
     };
     let outstanding = outstanding(plane, &task)?;
     let next = match (next_action, outstanding.first()) {
-        (Some(action), _) if !action.is_empty() => action.to_owned(),
+        (Some(action), _) => action.to_owned(),
         (_, Some(first)) => format!("prove: {}", py_str(first)),
         _ => "complete the task".to_owned(),
     };
@@ -225,10 +224,6 @@ pub fn finish(
             ]));
         }
         Err(StoreError::Control(refusal)) => (refusal.code, refusal.message),
-        // A git command that failed, which v2 raises as an error without a code.
-        Err(StoreError::Io(error)) if error.kind() == ErrorKind::Other => {
-            ("COMPLETION_REFUSED", error.to_string())
-        }
         Err(error) => return Err(error),
     };
     let (task, _) = owned(&mut plane.store, task_id, session)?;

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 /// Passes while app.py says `value = 1`.
 pub const HOLDS: [&str; 5] = ["git", "grep", "-q", "value = 1", "app.py"];
 pub const PASSES: [&str; 2] = ["git", "--version"];
-pub const FAILS: [&str; 3] = ["git", "rev-parse", "--no-such-thing^{x}"];
+pub const FAILS: [&str; 4] = ["git", "rev-parse", "--verify", "no-such-ref"];
 
 /// A git command that runs a line of shell.
 pub fn shell(line: &str) -> Value {
@@ -71,7 +71,7 @@ impl Held {
     }
 
     /// Everything that reports on the task and its obligations.
-    fn views(&self, s: &mut Builder) {
+    pub fn views(&self, s: &mut Builder) {
         for view in [
             "assurance_status",
             "debt",
@@ -91,7 +91,7 @@ pub fn obligation(plan: usize, index: usize) -> Value {
     json!({"$ref": [plan, "obligations", index]})
 }
 
-fn explain_all(s: &mut Builder, plan: usize, count: usize) -> Vec<usize> {
+pub fn explain_all(s: &mut Builder, plan: usize, count: usize) -> Vec<usize> {
     (0..count)
         .map(|index| s.step(json!({"do": "explain", "id": obligation(plan, index)})))
         .collect()
@@ -170,6 +170,9 @@ fn a_critical_change_needs_every_kind_of_proof() {
         s.step(json!({"do": "resolve_human", "id": obligation(plan, index),
             "decision": "reviewed", "accepted": index % 2 == 0}));
         s.step(json!({"do": "advance", "seconds": 1}));
+        s.step(json!({"do": "explain", "id": obligation(plan, index + 1)}));
+        s.step(json!({"do": "waive", "id": obligation(plan, index),
+            "reason": " ", "authorization": "owner"}));
         s.step(json!({"do": "waive", "id": obligation(plan, index),
             "reason": "agreed", "authorization": "owner"}));
     }
@@ -445,6 +448,10 @@ fn verifiers_are_registered_by_contract() {
     manual["evidence_class"] = "DETERMINISTIC".into();
     manual["cost"] = "manual".into();
     refused.push(s.step(json!({"do": "register_verifier", "data": manual})));
+    let mut exact = good.clone();
+    exact["id"] = "exact".into();
+    exact["evidence_class"] = "DETERMINISTIC".into();
+    let exact = s.step(json!({"do": "register_verifier", "data": exact}));
     let mut deeper = good;
     deeper["level"] = 3.into();
     deeper["ecosystems"] = json!(["python"]);
@@ -465,6 +472,7 @@ fn verifiers_are_registered_by_contract() {
     held.views(&mut s);
     let results = run("registry", s);
     assert_eq!(code(&results[added]), "OK");
+    assert_eq!(code(&results[exact]), "OK");
     for step in refused {
         assert_eq!(code(&results[step]), "INVALID_CAPABILITY");
     }
@@ -545,7 +553,7 @@ fn stored_state_that_lies_is_found() {
     assert!(findings.len() >= 5, "{findings:?}");
 }
 
-const COMMIT: [&str; 4] = ["commit", "-qam", "work", "--allow-empty"];
+pub const COMMIT: [&str; 4] = ["commit", "-qam", "work", "--allow-empty"];
 
 #[test]
 fn a_workspace_is_proven_merged_and_removed() {

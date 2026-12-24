@@ -187,4 +187,18 @@ mod tests {
             "BUDGET_EXCEEDED"
         );
     }
+
+    #[test]
+    fn suffixes_follow_python() {
+        for (name, expected) in [
+            ("a.b", ".b"),
+            ("a.tar.gz", ".gz"),
+            ("a.", ""),
+            (".env", ""),
+            ("plain", ""),
+            ("ab.c", ".c"),
+        ] {
+            assert_eq!(suffix(name), expected, "{name}");
+        }
+    }
 }

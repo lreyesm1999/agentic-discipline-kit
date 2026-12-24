@@ -13,17 +13,16 @@ use serde_json::Value;
 
 struct Collector<'a> {
     parsed: &'a Parsed<ModModule>,
-    lines: Vec<usize>,
+    /// Where each line ends.
+    breaks: Vec<usize>,
     prefix: String,
     found: Vec<Value>,
 }
 
 impl Collector<'_> {
     fn line(&self, offset: TextSize) -> Value {
-        let line = self
-            .lines
-            .partition_point(|start| *start <= offset.to_usize());
-        line.into()
+        let line = self.breaks.partition_point(|end| *end < offset.to_usize());
+        (line + 1).into()
     }
 
     /// Python counts a declaration from `def`, `async` or `class`; Ruff from its decorators.
@@ -131,9 +130,7 @@ pub fn python_symbols(source: &str) -> Option<Vec<Value>> {
         .filter(|(_, byte)| *byte == b'\n');
     let mut collector = Collector {
         parsed: &parsed,
-        lines: std::iter::once(0)
-            .chain(breaks.map(|(at, _)| at + 1))
-            .collect(),
+        breaks: breaks.map(|(at, _)| at).collect(),
         prefix: String::new(),
         found: Vec::new(),
     };

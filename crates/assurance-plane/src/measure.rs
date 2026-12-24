@@ -71,7 +71,7 @@ pub fn allowed(relative: &str) -> bool {
         || parts.iter().any(|part| part.ends_with(".egg-info")))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
     File,
     Link,
@@ -111,18 +111,6 @@ fn walk(root: &Path) -> Vec<(String, Kind)> {
     found
 }
 
-impl PartialOrd for Kind {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for Kind {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        (*self as u8).cmp(&(*other as u8))
-    }
-}
-
 /// `discovery.files(root, include_ignored=True, scope=scope)`, as POSIX names.
 pub fn files(root: &Path, scope: Option<&[String]>) -> Vec<String> {
     walk(root)
@@ -137,15 +125,7 @@ pub fn files(root: &Path, scope: Option<&[String]>) -> Vec<String> {
 fn hash_file(path: &Path) -> std::io::Result<String> {
     let mut source = File::open(path)?;
     let mut hasher = Sha256::new();
-    let mut buffer = vec![0u8; 1 << 16];
-    loop {
-        match source.read(&mut buffer) {
-            Ok(0) => break,
-            Ok(read) => hasher.update(&buffer[..read]),
-            Err(error) if error.kind() == ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
-        }
-    }
+    std::io::copy(&mut source, &mut hasher)?;
     Ok(hasher
         .finalize()
         .iter()
@@ -334,9 +314,15 @@ mod tests {
             "a.pem",
             "b.pyc",
             "kit.egg-info/PKG-INFO",
+            "a/.env/.",
         ] {
             assert!(!allowed(name), "{name}");
         }
+    }
+
+    #[test]
+    fn git_in_a_missing_folder_is_a_failure() {
+        assert!(git(Path::new("no/such/folder"), &["--version"]).is_err());
     }
 
     #[test]

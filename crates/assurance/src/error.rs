@@ -34,3 +34,14 @@ pub fn require(condition: bool, code: &'static str, message: &str) -> Result<(),
         Err(ControlError::new(code, message))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refusal_names_its_code() {
+        let refusal = ControlError::new("STALE", "look again");
+        assert_eq!(refusal.to_string(), "STALE: look again");
+    }
+}

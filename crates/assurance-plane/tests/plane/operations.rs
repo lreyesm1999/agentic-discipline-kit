@@ -276,6 +276,9 @@ fn the_server_answers_line_by_line_and_ends_with_its_input() {
     // A line beyond any limit is refused and the next one still answered.
     let endless = "é".repeat(5_000_000);
     assert_eq!(ask(&endless)["error"]["code"], -32600);
+    // The longest line that is read whole ends where the next one starts.
+    let longest = "x".repeat(4 * adk_assurance::mcp::MAX_MESSAGE);
+    assert_eq!(ask(&longest)["error"]["code"], -32600);
     let ready = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
     let list = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"});
     let listed = ask(&format!("{ready}\n{list}"));
@@ -308,8 +311,16 @@ fn the_server_answers_line_by_line_and_ends_with_its_input() {
         .arg(scratch.0.join("missing"))
         .output();
     assert_eq!(nowhere.expect("it runs").status.code(), Some(1));
-    let usage = Command::new(program).arg("--help").output();
-    assert_eq!(usage.expect("it runs").status.code(), Some(2));
+    for wrong in [&["--help"][..], &[".", "."]] {
+        let usage = Command::new(program).args(wrong).output();
+        assert_eq!(usage.expect("it runs").status.code(), Some(2));
+    }
+    // Without a project it serves the folder it is started in.
+    let here = Command::new(program)
+        .current_dir(&root)
+        .stdin(Stdio::null())
+        .status();
+    assert!(here.expect("it runs").success());
 }
 
 /// Two tasks and two sessions, driven only through operations.

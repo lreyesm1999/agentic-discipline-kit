@@ -436,3 +436,68 @@ pub fn binding(parts: &BindingParts) -> Value {
     }
     Value::Object(map)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn old_rows_are_judged_by_what_they_recorded() {
+        let bytes = br#"{"exit_code": 0, "result": "PASS"}"#.to_vec();
+        let row = Evidence {
+            id: "E".into(),
+            verifier: "V".into(),
+            result: "PASS".into(),
+            stale: false,
+            run_consistent: None,
+            binding: json!("task"),
+            artifact_hash: sha256_hex(&bytes),
+            exit_code: json!(0),
+            finished_at: json!(1),
+            acceptance: vec![0],
+            obligation_ids: vec!["O".into()],
+            obligation_bindings: None,
+            evidence_class: None,
+        };
+        let obligation = Obligation {
+            id: "O".into(),
+            status: "UNRESOLVED".into(),
+            derivation: "POLICY".into(),
+            acceptance_ids: vec![],
+            required_verifiers: vec!["V".into()],
+            deterministic_available: false,
+            human_required: false,
+            route: None,
+            mandatory: true,
+            enforced: true,
+        };
+        let artifact = Artifact::Present(bytes);
+        let current = |row: &Evidence, artifact: &Artifact| {
+            current_for(row, &obligation, &json!("own"), &json!("task"), artifact)
+        };
+        assert!(current(&row, &artifact));
+        assert!(!current(&row, &Artifact::Missing));
+        let mut stale = row.clone();
+        stale.stale = true;
+        assert!(!current(&stale, &artifact));
+        stale.run_consistent = Some(true);
+        assert!(current(&stale, &artifact));
+        // An obligation's own binding decides, unless none was recorded.
+        let mut bound = row.clone();
+        for (recorded, expected) in [
+            (json!("own"), true),
+            (json!("x"), false),
+            (json!(null), true),
+        ] {
+            let bindings = json!({"O": recorded});
+            bound.obligation_bindings = bindings.as_object().cloned();
+            assert_eq!(current(&bound, &artifact), expected, "{recorded}");
+        }
+        let mut blocked = row;
+        blocked.result = "BLOCKED".into();
+        assert!(current(&blocked, &artifact));
+        blocked.artifact_hash = "0".into();
+        assert!(!current(&blocked, &artifact));
+    }
+}

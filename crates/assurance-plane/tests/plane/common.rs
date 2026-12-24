@@ -553,7 +553,7 @@ fn tables(store: &Store) -> Value {
 /// The first place where two values differ, for the message of a failed comparison.
 fn apart(ours: &Value, theirs: &Value, at: &str) -> Option<String> {
     match (ours, theirs) {
-        (Value::Object(left), Value::Object(right)) if left.len() == right.len() => left
+        (Value::Object(left), Value::Object(right)) if left.keys().eq(right.keys()) => left
             .iter()
             .find_map(|(key, value)| apart(value, &right[key], &format!("{at}.{key}"))),
         (Value::Array(left), Value::Array(right)) if left.len() == right.len() => left

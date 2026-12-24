@@ -205,6 +205,7 @@ mod tests {
         let hung = shell("printf partial; sleep 20 & sleep 20", 2.0);
         assert_eq!((hung.exit_code, hung.status), (124, "ERROR"));
         assert_eq!(hung.stdout, "partial");
+        assert!((2.0..60.0).contains(&hung.duration_seconds), "{hung:?}");
         assert_eq!(hung.error, "gate timed out after 2.0 seconds");
         assert!(started.elapsed() < Duration::from_secs(12));
     }

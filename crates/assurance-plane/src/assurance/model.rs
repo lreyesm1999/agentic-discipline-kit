@@ -401,4 +401,46 @@ mod tests {
             Value::from(vec!["security", "unit"])
         );
     }
+
+    #[test]
+    fn a_malformed_obligation_is_never_stored() {
+        let origin = record([
+            ("requirement_ids", vec!["R"].into()),
+            ("acceptance_ids", vec![0u64].into()),
+            ("policy_ids", Vec::<String>::new().into()),
+            ("architecture_ids", Vec::<String>::new().into()),
+            ("generated_reason", "because".into()),
+        ]);
+        let mut good = obligation("LOW", &["unit"], 1);
+        for (key, value) in [
+            ("task_id", Value::from("T")),
+            ("claim", "it holds".into()),
+            ("status", "UNRESOLVED".into()),
+            ("derivation", "CONTRACT".into()),
+            ("phase", "INITIAL".into()),
+            ("origin", origin.into()),
+        ] {
+            good.insert(key.into(), value);
+        }
+        for key in FIELDS {
+            good.entry(key).or_insert(Value::Null);
+        }
+        assert_eq!(obligation_contract(&good), Ok(()));
+        for (key, value) in [
+            ("claim", Value::from(" ")),
+            ("criticality", "SOME".into()),
+            ("mandatory", 1.into()),
+            ("affected_paths", vec![""].into()),
+            ("affected_symbols", vec![1].into()),
+            ("dependencies", "one".into()),
+            ("origin", Record::new().into()),
+        ] {
+            let mut bad = good.clone();
+            bad.insert(key.into(), value);
+            let refusal = obligation_contract(&bad).expect_err(key);
+            assert_eq!(refusal.code, "INVALID_OBLIGATION", "{key}");
+        }
+        good.remove("claim");
+        assert!(obligation_contract(&good).is_err());
+    }
 }

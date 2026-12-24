@@ -52,11 +52,7 @@ fn violations(schema: &Value, value: &Value, found: &mut Vec<String>) {
                     "array" => value.is_array(),
                     "string" => value.is_string(),
                     "boolean" => value.is_boolean(),
-                    "integer" => {
-                        value.is_i64()
-                            || value.is_u64()
-                            || value.as_f64().is_some_and(|n| n.fract() == 0.0)
-                    }
+                    "integer" => value.as_f64().is_some_and(|n| n.fract() == 0.0),
                     other => panic!("unknown type {other}"),
                 };
                 if !holds {

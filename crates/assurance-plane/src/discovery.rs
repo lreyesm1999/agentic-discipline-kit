@@ -461,3 +461,18 @@ pub fn reconcile(env: &Env, store: &mut Store) -> Result<Record> {
     answer.extend(crate::verification::invalidate(env, store)?);
     Ok(answer)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_folder_below_the_root_is_scanned() {
+        match scan(Path::new("no/such/folder")) {
+            Err(adk_assurance_store::StoreError::Control(refusal)) => {
+                assert_eq!(refusal.code, "INVALID_ROOT");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}

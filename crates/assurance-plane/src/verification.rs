@@ -789,3 +789,34 @@ pub fn complete(env: &Env, store: &mut Store, task_id: &str, session: &str) -> R
         )
     })
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    #[test]
+    fn artefacts_are_private_and_never_read_through_a_link() {
+        let root = std::env::temp_dir().join(format!("adk-artefact-{}", std::process::id()));
+        let (real, linked) = (root.join("real"), root.join("linked"));
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::create_dir_all(&linked).unwrap();
+        let env = |directory: &Path| Env {
+            root: root.clone(),
+            directory: directory.to_path_buf(),
+        };
+        write_artifact(&env(&real), "one", "{}").unwrap();
+        let folder = real.join("evidence");
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&folder), 0o700);
+        assert_eq!(mode(&folder.join("one.json")), 0o600);
+        symlink(folder.join("one.json"), folder.join("two.json")).unwrap();
+        symlink(&folder, linked.join("evidence")).unwrap();
+        let found = |directory: &Path, id: &str| artifact(&env(directory), id).unwrap();
+        assert_eq!(found(&real, "one"), Artifact::Present(b"{}".to_vec()));
+        assert_eq!(found(&real, "two"), Artifact::Linked);
+        assert_eq!(found(&linked, "one"), Artifact::Linked);
+        assert_eq!(found(&real, "three"), Artifact::Missing);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+}
