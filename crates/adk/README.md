@@ -160,6 +160,26 @@ Nothing mandatory is cut to fit. If the budget is too small, the command fails w
 
 Both commands take `--project` and `--json` as `adk skills` does, and exit with 0 when done, 1 on an error and 2 on wrong arguments.
 
+## Answer open questions
+
+Some things in the control plane need a decision: claims that disagree, knowledge that contradicts other knowledge, records that are blocked, stale or only inferred, and requirements with no way to accept them.
+
+```sh
+adk questions
+adk questions TASK_ID --limit 20
+adk answer QUESTION_ID --fingerprint FINGERPRINT --option holds --reason "I checked it"
+adk answer QUESTION_ID --fingerprint FINGERPRINT --option holds --reason "I checked it" --apply
+adk answer QUESTION_ID --fingerprint FINGERPRINT --proposal ANSWER_ID --reason "I agree" --apply
+```
+
+`adk questions` changes no record. It lists each question with its reasons, the records it is about, the options with their consequences, and the answers already proposed. Texts between quotation marks come from the records, not from ADK, and the line below them says who stands behind them and where they were written.
+
+`adk answer` first shows what the answer would do, tried on a temporary copy of the control database. Add `--apply` to confirm it. Choose an option yourself with `--option`, or accept an answer somebody proposed with `--proposal`. An option that says it needs a text takes it with `--text`. The fingerprint identifies the question as you read it: if what it is about changes, the answer is refused with `STALE_ANSWER` and you have to read the question again.
+
+**Confirming an answer is the act of the project owner, and it is recorded as theirs.** An agent can propose an answer through the MCP server, but it cannot confirm one there. ADK cannot tell the owner from an agent that runs local commands as them. Do not let an agent run `adk answer --apply` unless the decision is already yours.
+
+Both commands take `--project` and `--json`, and use the same exit codes as `adk context`.
+
 ## Validate the frontend
 
 Run `cargo test --locked --manifest-path crates/adk/Cargo.toml` for the embedded API and storage tests. With Node.js and the Playwright package installed in a development environment, set `ADK_BROWSER_BINARY` to the absolute executable path and run `node crates/adk/tests/browser.cjs`. Set `ADK_BROWSER_SCREENSHOTS` to write screenshots, including the overview with and without observations at 1280 and 1440 pixels in light and dark themes. Set `ADK_CHROMIUM` to use an existing compatible Chromium installation. If Playwright is installed outside the repository, set `ADK_PLAYWRIGHT_MODULE` to the absolute path of its package directory. On a Windows host whose build lives in WSL, set `ADK_BROWSER_WSL` to the distribution name and `ADK_BROWSER_BINARY` to the Linux path of the executable; the test then starts it through `wsl.exe` and keeps its scratch stores inside the distribution. The browser test also walks every view with the keyboard, checks landmarks, control and table names and the connection announcements, and repeats the views in each shipped language. Run `node crates/adk/tests/i18n.cjs`, which needs no packages, to check that every visible text of the dashboard has all its translations with the same placeholders.

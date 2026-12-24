@@ -139,6 +139,20 @@ impl Report {
     }
 }
 
+/// Text as it is, and anything else as JSON.
+pub fn plain(value: &Value) -> String {
+    value.as_str().map_or(value.to_string(), String::from)
+}
+
+pub fn entries(value: &Value) -> &[Value] {
+    value.as_array().map_or(&[], Vec::as_slice)
+}
+
+pub fn joined(value: &Value) -> String {
+    let words: Vec<String> = entries(value).iter().map(plain).collect();
+    words.join(", ")
+}
+
 fn print(report: &Report, json: bool) -> io::Result<()> {
     let mut output = io::stdout().lock();
     if json {
@@ -227,6 +241,8 @@ fn hint(code: &str) -> Option<&'static str> {
             "What is mandatory is never cut. Repeat with a --budget of at least that size, or \
              have the owner retire rules that no longer hold."
         }
+        "INVALID_ANSWER" => "`adk questions` has the options, and says which take a --text.",
+        "STALE_ANSWER" => "Read it again with `adk questions` and use the fingerprint it has now.",
         "BUSY" => "Wait until it ends and try again.",
         _ => return None,
     })

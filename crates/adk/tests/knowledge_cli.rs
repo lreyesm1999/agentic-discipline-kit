@@ -1,5 +1,8 @@
-//! `adk knowledge import` and `adk context` end to end: the real executable, on temporary
-//! projects with a real control plane. Every export here is made up.
+//! The commands of the control plane end to end: the real executable, on temporary projects
+//! with a real store. Every export here is made up.
+
+#[path = "knowledge_cli/questions.rs"]
+mod questions;
 
 use std::collections::BTreeMap;
 use std::fs;

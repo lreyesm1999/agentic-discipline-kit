@@ -8,7 +8,7 @@ use adk_knowledge::contract::ContextContract;
 use clap::Args;
 use serde_json::Value;
 
-use crate::report::{Common, Report};
+use crate::report::{Common, Report, entries, joined, plain};
 
 #[derive(Args)]
 #[command(
@@ -61,20 +61,6 @@ fn compile(report: &mut Report, project: &Path, context: &Context) -> Result<(),
     report.value["project"] = project.display().to_string().into();
     report.value["context"] = context;
     Ok(())
-}
-
-/// Text as it is, and anything else as JSON.
-fn plain(value: &Value) -> String {
-    value.as_str().map_or(value.to_string(), String::from)
-}
-
-fn entries(value: &Value) -> &[Value] {
-    value.as_array().map_or(&[], Vec::as_slice)
-}
-
-fn joined(value: &Value) -> String {
-    let words: Vec<String> = entries(value).iter().map(plain).collect();
-    words.join(", ")
 }
 
 fn describe(report: &mut Report, context: &Value) {

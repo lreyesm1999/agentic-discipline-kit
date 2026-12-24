@@ -3,8 +3,7 @@
 //! It prints what would change, and writes only with `--apply`. An agent cannot reach it:
 //! the MCP server has no such operation.
 
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 
 use adk_assurance::json::encode;
@@ -17,6 +16,7 @@ use adk_knowledge::contract::ContextContract;
 use clap::{Args, Subcommand};
 use serde_json::{Value, json};
 
+use crate::copy::Copy;
 use crate::report::{Common, Failure, Report};
 
 /// The findings of a kind that are printed. With --json they all are.
@@ -159,20 +159,8 @@ impl Load {
     /// nothing, so these are the bytes the engine itself counts. The copy is deleted.
     fn measure(plane: &Plane, plan: &ImportPlan) -> Result<Vec<Load>, Failure> {
         const TASK: &str = "TASK-MEASURE";
-        let failed = |error: std::io::Error| Failure::from(StoreError::from(error));
-        let copy = tempfile::Builder::new()
-            .prefix("adk-import-")
-            .tempdir()
-            .map_err(failed)?;
-        let control: PathBuf = copy.path().join(".agentic").join("control");
-        fs::create_dir_all(&control).map_err(failed)?;
-        let path = control.join("state.db");
-        let connection = plane.store.connection();
-        connection
-            .execute("VACUUM INTO ?1", [path.to_string_lossy()])
-            .map_err(StoreError::from)?;
-
-        let mut plane = Plane::open(copy.path())?;
+        let mut copy = Copy::of(plane)?;
+        let plane = &mut copy.plane;
         apply(&mut plane.store, plan)?;
         let task = json!({
             "id": TASK, "objective": "", "state": "PLANNED", "scope": [], "requirements": [],
@@ -189,7 +177,7 @@ impl Load {
             let budget = contract.map_or(0, |contract| contract.budget_bytes());
             let request = json!({"task_id": TASK, "role": role, "budget": MAX_CONTEXT_BYTES});
             let request: Record = request.as_object().cloned().unwrap_or_default();
-            let bytes = match api::call(&mut plane, "compile_context", &request, false) {
+            let bytes = match api::call(plane, "compile_context", &request, false) {
                 Ok(answer) => Ok(rules(&answer["data"])),
                 Err(error @ StoreError::Control(_)) => Err(error.into()),
                 Err(error) => return Err(error.into()),
