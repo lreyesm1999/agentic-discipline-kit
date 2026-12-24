@@ -10,6 +10,7 @@ on:
     paths:
       - ".github/workflows/release.yml"
       - "packaging/**"
+      - "crates/adk/**"
 
 permissions:
   contents: read
@@ -98,6 +99,63 @@ jobs:
           name: standalone-${{ runner.os }}-${{ runner.arch }}
           path: agentic-discipline-*
 
+  # The Observer, built with Microsoft's own toolchain: executables made with MinGW are
+  # flagged by antivirus heuristics more often. Defender has to find it clean before
+  # anything is uploaded.
+  observer:
+    name: Observer windows-latest
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      CARGO_TERM_COLOR: always
+      # The C runtime goes inside, so no Visual C++ redistributable is needed.
+      CARGO_BUILD_TARGET: x86_64-pc-windows-msvc
+      RUSTFLAGS: "-C target-feature=+crt-static"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build with MSVC
+        run: |
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          rustup default stable
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cargo build --release --locked --manifest-path crates/adk/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory observer | Out-Null
+          Copy-Item crates/adk/target/$env:CARGO_BUILD_TARGET/release/adk.exe observer/adk.exe
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Package
+        run: python crates/adk/install/package.py --binary observer/adk.exe --target windows-x64 --out observer-package
+      - name: Scan with Microsoft Defender
+        run: ./packaging/windows/defender-scan.ps1 observer/adk.exe, observer-package/adk-windows-x64.zip
+      - name: Smoke test the package
+        run: |
+          Expand-Archive observer-package/adk-windows-x64.zip observer/unpacked
+          $bin = Join-Path $env:RUNNER_TEMP 'observer bin'
+          ./observer/unpacked/install.ps1 -BinDir $bin
+          & "$bin/adk.exe" --data-dir observer/data setup
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$bin/adk.exe" --data-dir observer/data observe --input crates/adk/examples/events.jsonl
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ./observer/unpacked/install.ps1 -BinDir $bin -Uninstall
+          if (Test-Path "$bin/adk.exe") { throw 'uninstall left the executable behind' }
+      - uses: actions/attest@v4
+        if: github.event.repository.visibility == 'public' && startsWith(github.ref, 'refs/tags/')
+        with:
+          subject-path: "observer-package/*"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: observer-windows-x64
+          path: observer-package/*
+
   pypi:
     name: Publish to PyPI
     needs: [build, standalone]
@@ -166,7 +224,7 @@ jobs:
           npm publish --access public
 
   publish:
-    needs: [build, standalone]
+    needs: [build, standalone, observer]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:

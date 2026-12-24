@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-24T16:17:30.721642+00:00",
+  "generated_at_utc": "2026-12-24T16:29:56.719176+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -80,8 +80,8 @@
     },
     {
       "path": ".github/workflows/release.yml",
-      "sha256": "14c6cadb7eeb39f7d50704c2c92cd9f2282bcb530c1c2ac664b28e31aaf4623b",
-      "bytes": 8397
+      "sha256": "d1efab4333ebe7f6c64bb6d0ec7ecfa8f9b5230f900b428e329ead768807e817",
+      "bytes": 10951
     },
     {
       "path": ".github/workflows/security.yml",
@@ -1492,6 +1492,11 @@
       "path": "packaging/npm/package.json",
       "sha256": "678ace9447b12c7ed3ad39fbba7c6c54d76241cece0155b51db38222d915e1fc",
       "bytes": 815
+    },
+    {
+      "path": "packaging/windows/defender-scan.ps1",
+      "sha256": "7b4e21e4ef24bae5953f07a2229f7062ef9c750111208ba0debc945b5b4c3937",
+      "bytes": 2333
     },
     {
       "path": "policies/architecture.md",
