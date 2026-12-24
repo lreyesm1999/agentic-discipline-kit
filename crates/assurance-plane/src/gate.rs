@@ -203,9 +203,10 @@ mod tests {
     fn a_hung_command_is_stopped_even_when_a_child_keeps_the_pipe() {
         let started = Instant::now();
         let hung = shell("printf partial; sleep 20 & sleep 20", 2.0);
+        let waited = started.elapsed().as_secs_f64();
         assert_eq!((hung.exit_code, hung.status), (124, "ERROR"));
         assert_eq!(hung.stdout, "partial");
-        assert!((2.0..60.0).contains(&hung.duration_seconds), "{hung:?}");
+        assert!((hung.duration_seconds - waited).abs() < 0.5, "{hung:?}");
         assert_eq!(hung.error, "gate timed out after 2.0 seconds");
         assert!(started.elapsed() < Duration::from_secs(12));
     }
