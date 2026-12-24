@@ -352,6 +352,14 @@ fn context_leaves_out_what_does_not_fit_and_refuses_what_is_stale() {
     for budget in (2000..12_000).step_by(200) {
         sizes.push(s.step(json!({"do": "context", "task": id(task), "budget": budget})));
     }
+    // A source that is only stale, or only retired, is not offered.
+    for change in [
+        json!({"id": entity(graph, 1), "stale": true}),
+        json!({"id": entity(graph, 2), "lifecycle": "SUPERSEDED"}),
+    ] {
+        put(&mut s, "entity", change);
+    }
+    let fewer = s.step(json!({"do": "context", "task": id(task), "budget": 200_000}));
     let failure = s.step(json!({"do": "evidence", "task": id(task), "verifier": 0,
         "result": "FAIL", "exit_code": 1}));
     put(
@@ -372,6 +380,9 @@ fn context_leaves_out_what_does_not_fit_and_refuses_what_is_stale() {
         .filter_map(|step| Some(results[*step]["ok"]["sources"].as_array()?.len()))
         .collect();
     assert!(counts.len() >= 4, "{counts:?}");
+    let offered = results[fewer]["ok"]["sources"].as_array();
+    let names: Vec<&Value> = offered.into_iter().flatten().map(|e| &e["name"]).collect();
+    assert_eq!(names, ["app.py", "three", "four"]);
     assert_eq!(code(&results[forged]), "EVIDENCE_CORRUPT");
     assert_ne!(code(&results[stale]), "OK");
 }

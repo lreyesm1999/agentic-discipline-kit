@@ -35,7 +35,7 @@ impl Scratch {
             SCRATCH.fetch_add(1, Ordering::SeqCst)
         ));
         std::fs::create_dir_all(&folder).expect("scratch folder");
-        Scratch(folder.canonicalize().expect("scratch path"))
+        Scratch(measure::resolve(&folder).expect("scratch path"))
     }
 }
 
@@ -253,6 +253,11 @@ fn symlink(target: &str, path: &Path) -> std::io::Result<()> {
 
 #[cfg(windows)]
 fn symlink(target: &str, path: &Path) -> std::io::Result<()> {
+    let target = target.replace('/', "\\");
+    // Windows has a separate kind of link for folders.
+    if path.with_file_name(&target).is_dir() {
+        return std::os::windows::fs::symlink_dir(target, path);
+    }
     std::os::windows::fs::symlink_file(target, path)
 }
 
