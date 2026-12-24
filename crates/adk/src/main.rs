@@ -1,7 +1,6 @@
 mod claude;
 mod codex;
 mod event;
-mod install;
 mod project;
 mod scan;
 mod store;
@@ -95,16 +94,6 @@ enum Command {
         /// value, $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects.
         #[arg(long, value_name = "DIR", num_args = 0..=1, conflicts_with = "demo")]
         watch_claude: Option<Option<PathBuf>>,
-    },
-    /// Copy this binary into the per-user executable directory.
-    Install {
-        #[arg(long)]
-        bin_dir: Option<PathBuf>,
-    },
-    /// Remove a matching copy installed from this package.
-    Uninstall {
-        #[arg(long)]
-        bin_dir: Option<PathBuf>,
     },
 }
 
@@ -205,8 +194,6 @@ fn run(cli: Cli) -> Result<()> {
             }
             web::serve(database, port, demo, no_open)?;
         }
-        Command::Install { bin_dir } => install::manage(bin_dir, false)?,
-        Command::Uninstall { bin_dir } => install::manage(bin_dir, true)?,
     }
     Ok(())
 }
