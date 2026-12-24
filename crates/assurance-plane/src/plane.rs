@@ -349,6 +349,14 @@ pub(crate) const MEASURED: [&str; 4] = [
     "integration",
 ];
 
+/// Whether a line of a task's context is one `work start` writes to say what it derived the
+/// task from, and not a reference to knowledge that has to exist.
+pub(crate) fn is_note(reference: &str) -> bool {
+    ["request digest ", "acceptance from "]
+        .iter()
+        .any(|note| reference.starts_with(note))
+}
+
 const CAPABILITIES: [&str; 10] = [
     "code",
     "terminal",
@@ -875,7 +883,7 @@ impl Plane {
                     .map(Value::Object),
             );
             require(
-                references.len() > before,
+                references.len() > before || is_note(&reference),
                 "MISSING_CONTEXT",
                 &format!("Required context is missing or stale: {reference}"),
             )?;

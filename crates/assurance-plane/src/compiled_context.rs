@@ -8,7 +8,7 @@
 //! leaving it out would hide it and refusing would stop every task it concerns.
 
 use crate::knowledge_import::{CONTEXT_CONTRACT, RESEARCH_FINDING, RESEARCH_SOURCE, loosens};
-use crate::plane::{MAX_CONTEXT_BYTES, MEASURED, Plane, of_task, policy, without};
+use crate::plane::{MAX_CONTEXT_BYTES, MEASURED, Plane, is_note, of_task, policy, without};
 use crate::record::{flag, malformed, record, text, texts};
 use crate::{Record, Result, Store, intelligence};
 use adk_assurance::ControlError;
@@ -458,7 +458,7 @@ impl Pool {
             let found = if active.is_empty() { retired } else { active };
             let found: Vec<String> = found.into_iter().map(|(id, _)| id.clone()).collect();
             require(
-                !found.is_empty(),
+                !found.is_empty() || is_note(&reference),
                 "MISSING_CONTEXT",
                 &format!("Required context is missing: {reference}"),
             )?;

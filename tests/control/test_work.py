@@ -54,6 +54,26 @@ def test_a_request_becomes_a_claimed_task_with_no_other_command(plane: Any) -> N
     assert result["matched_by"] == "derived from this request"
 
 
+def test_a_derived_task_gives_its_context(plane: Any) -> None:
+    result = work.start(plane, REQUEST)
+    identifier = result["task"]["id"]
+
+    context = plane.context(identifier, 1_000_000)
+
+    # The notes on where the task came from are delivered, and name no missing knowledge.
+    assert context["mandatory"]["task"]["context"] == result["task"]["context"]
+    assert context["mandatory"]["required_context"] == []
+
+    task = plane.store.get(identifier, "task")
+    with plane.store.transaction():
+        lost = {**task, "context": [*task["context"], "docs/lost.md"]}
+        plane.store.put("task", lost, expected=task["version"])
+    with pytest.raises(ControlError) as caught:
+        plane.context(identifier, 1_000_000)
+    assert caught.value.code == "MISSING_CONTEXT"
+    assert "docs/lost.md" in str(caught.value)
+
+
 def test_everything_derived_says_where_it_came_from(plane: Any) -> None:
     result = work.start(plane, REQUEST)
     provenance = result["provenance"]

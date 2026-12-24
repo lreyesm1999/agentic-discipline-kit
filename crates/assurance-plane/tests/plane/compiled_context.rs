@@ -701,6 +701,12 @@ fn stale_requirements_and_decisions_are_shown_as_blocked() {
         let blocked = &item(&context, id).expect("the item")["blocked"];
         assert_eq!(blocked, &json!(["lifecycle=RETIRED", "stale"]));
     }
+    // What `work start` notes in a task is not knowledge that has to exist.
+    let notes = json!(["request digest 758a2a53", "acceptance from the request"]);
+    let task = project.task_on(json!([]), notes.clone());
+    let context = project.compile(&task, json!({}));
+    let root = item(&context, &task).expect("the task");
+    assert_eq!(root["content"]["context"], notes);
     let task = project.task_on(json!([]), json!(["nowhere.md"]));
     let refused = project.try_compile(&task, json!({})).expect_err("refused");
     assert_eq!(refused.0, "MISSING_CONTEXT");

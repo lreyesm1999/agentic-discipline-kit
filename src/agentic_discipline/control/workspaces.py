@@ -213,6 +213,29 @@ def refresh_workspace(plane: Plane, task_id: str) -> dict[str, Any]:
         )
 
 
+def _keep_reviewed_endings(primary: Path, reviewed: Path) -> None:
+    """Undo the line endings Git changed on checkout, as `core.autocrlf` does on Windows.
+
+    A tracked file that differs from the reviewed one only in CRLF against LF gets the
+    reviewed bytes, which Git takes for the same content. Any other difference stays, for
+    the caller to refuse.
+    """
+    merged, expected = fingerprint(primary), fingerprint(reviewed)
+    restored = []
+    for name in git(primary, ["ls-files", "-z"]).split("\x00"):
+        if name not in merged or name not in expected or merged[name] == expected[name]:
+            continue
+        content = (reviewed / name).read_bytes()
+        found = (primary / name).read_bytes()
+        if found.replace(b"\r\n", b"\n") == content.replace(b"\r\n", b"\n"):
+            (primary / name).write_bytes(content)
+            restored.append(name)
+    # The index remembers the size Git wrote, and calls any other one a modification.
+    for start in range(0, len(restored), 100):
+        names = restored[start : start + 100]
+        run_git(["--literal-pathspecs", "add", "--", *names], cwd=primary)
+
+
 def merge_workspace(plane: Plane, task_id: str, session: str) -> dict[str, Any]:
     """Explicit owner-side integration; merge only a verified fast-forward branch."""
     task, _ = plane.owned(task_id, session)
@@ -226,11 +249,16 @@ def merge_workspace(plane: Plane, task_id: str, session: str) -> dict[str, Any]:
         # Git and SQLite cannot share one transaction. Recover only the exact
         # previously gated tree after a successful merge and failed DB commit.
         completion_proof(plane, task)
-        merged = fingerprint(plane.root)
-        require(
+        reviewed = (
             task.get("integration")
             and task["integration"]["status"] == "PASS"
             and task["integration"]["binding"] == digest(binding(plane, task))
+        )
+        if reviewed:
+            _keep_reviewed_endings(plane.root, directory)
+        merged = fingerprint(plane.root)
+        require(
+            reviewed
             and merged == fingerprint(directory)
             and link_fingerprint(plane.root) == link_fingerprint(directory),
             "INTEGRATION_MISMATCH",
@@ -286,6 +314,7 @@ def merge_workspace(plane: Plane, task_id: str, session: str) -> dict[str, Any]:
         # resolution or force update is hidden inside the integration operation.
         run_git(["merge-base", "--is-ancestor", primary_head, target], cwd=plane.root)
         run_git(["merge", "--ff-only", "--", workspace["branch"]], cwd=plane.root)
+        _keep_reviewed_endings(plane.root, directory)
         merged = fingerprint(plane.root)
         require(
             merged == fingerprint(directory)
