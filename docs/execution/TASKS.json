@@ -51,10 +51,8 @@
         "docs/execution/evidence/ADK3-001-002.md"
       ],
       "status": "IMPLEMENTED",
-      "blockers": [
-        "Signature verification pending"
-      ],
-      "next_action": "Verify commit signatures of the pinned sources"
+      "blockers": [],
+      "next_action": "Owner confirmation of the 25 skills that cite private sources, before bundling them"
     },
     {
       "id": "ADK3-003",
