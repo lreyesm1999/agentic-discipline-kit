@@ -777,6 +777,11 @@ fn context_is_whole_or_refused() {
         s.step(json!({"do": "context", "task": id(task), "budget": budget}));
     }
     let missing = s.step(json!({"do": "context", "task": id(lost), "budget": 16_000}));
+    // What `work start` notes in a task is not knowledge that has to exist.
+    let notes = json!(["request digest 758a2a53", "acceptance from the request"]);
+    s.step(json!({"do": "put", "kind": "task", "merge": true, "data":
+        {"id": id(lost), "context": notes.clone()}}));
+    let noted = s.step(json!({"do": "context", "task": id(lost), "budget": 16_000}));
     s.step(json!({"do": "write", "path": "app.py", "text": "changed\n"}));
     let resumed = s.step(
         json!({"do": "resume", "task": id(task), "session": session(ada), "budget": 200_000}),
@@ -785,6 +790,7 @@ fn context_is_whole_or_refused() {
     let corrupt = s.step(json!({"do": "context", "task": id(task), "budget": 200_000}));
     let results = run("context", s);
     assert_eq!(code(&results[missing]), "MISSING_CONTEXT");
+    assert_eq!(results[noted]["ok"]["mandatory"]["task"]["context"], notes);
     assert_eq!(results[resumed]["ok"]["baseline_changed"], true);
     assert_eq!(code(&results[corrupt]), "CHECKPOINT_CORRUPT");
 }

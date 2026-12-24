@@ -483,6 +483,54 @@ fn a_completed_proof_needs_all_of_its_parts() {
     }
 }
 
+/// Git for Windows checks out with CRLF what an agent wrote with LF.
+#[test]
+fn a_merge_keeps_the_reviewed_line_endings() {
+    let mut s = Builder::default();
+    let held = Held::planned(&mut s, unit("app.py"));
+    s.step(json!({"do": "git", "arguments": ["config", "core.autocrlf", "true"]}));
+    held.call(&mut s, "create_workspace");
+    held.claim(&mut s);
+    s.step(json!({"do": "write", "in": held.task, "path": "app.py",
+        "text": "value = 1\nmore = 2\r\nlone = '\r'\n"}));
+    held.call(&mut s, "assure");
+    held.call(&mut s, "checkpoint");
+    held.call(&mut s, "integration_gate");
+    s.step(json!({"do": "git", "in": held.task, "arguments": COMMIT}));
+    let merged = held.call(&mut s, "merge");
+    let files = s.step(json!({"do": "measure", "scope": null}));
+    // As if the record of the merge had been lost, with the files as git leaves them.
+    let integration = json!({"status": "PASS", "binding": {"$ref": [merged, "binding"]}});
+    put(
+        &mut s,
+        "task",
+        json!({"id": held.task, "integration": integration}),
+    );
+    write(&mut s, "app.py", "value = 1\r\nmore = 2\r\nlone = '\r'\r\n");
+    let recovered = held.call(&mut s, "merge");
+    // A difference that is not a line ending is not repaired.
+    put(
+        &mut s,
+        "task",
+        json!({"id": held.task, "integration": integration}),
+    );
+    write(&mut s, "app.py", "value = 1\r\nmore = 2\r\nlone = ''\r\n");
+    let refused = held.call(&mut s, "merge");
+    write(&mut s, "app.py", "value = 1\nmore = 2\r\nlone = '\r'\n");
+    held.call(&mut s, "merge");
+    let done = held.call(&mut s, "complete");
+
+    let results = run("endings", s);
+    assert_eq!(results[merged]["ok"]["merge_performed"], true);
+    assert_eq!(
+        results[merged]["ok"]["merged_files"],
+        results[files]["ok"]["files"]
+    );
+    assert_eq!(results[recovered]["ok"]["recovered"], true);
+    assert_eq!(results[refused]["error"], "INTEGRATION_MISMATCH");
+    assert_eq!(results[done]["ok"]["state"], "COMPLETED");
+}
+
 #[test]
 fn a_merge_counts_only_while_all_of_it_holds() {
     let mut s = Builder::default();

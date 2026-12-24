@@ -12,6 +12,11 @@ from typing import Any
 
 from ..common import AgenticError
 
+# How `work start` says, in the context of a task, what it derived the task from. These two
+# are notes for the reader, not references to knowledge that has to exist.
+REQUEST_NOTE = "request digest "
+ACCEPTANCE_NOTE = "acceptance from "
+
 
 class ControlError(AgenticError):
     def __init__(self, code: str, message: str) -> None:

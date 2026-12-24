@@ -315,6 +315,45 @@ fn record_merge(
     store.event(agent, action, &merged)
 }
 
+fn with_lf(bytes: &[u8]) -> Vec<u8> {
+    let next = bytes.iter().skip(1).map(Some).chain([None]);
+    let kept = bytes.iter().zip(next);
+    kept.filter(|(byte, next)| **byte != b'\r' || *next != Some(&b'\n'))
+        .map(|(byte, _)| *byte)
+        .collect()
+}
+
+/// Undoes the line endings git changed on checkout, as `core.autocrlf` does on Windows. A
+/// tracked file that differs from the reviewed one only in CRLF against LF gets the
+/// reviewed bytes, which git takes for the same content. Any other difference stays, for
+/// the caller to refuse.
+fn keep_reviewed_endings(primary: &Path, reviewed: &Path) -> Result<()> {
+    let (merged, expected) = (fingerprint(primary, None)?, fingerprint(reviewed, None)?);
+    let tracked = git(primary, &["ls-files", "-z"])?;
+    let mut restored = Vec::new();
+    for name in tracked.split('\0') {
+        let (Some(ours), Some(theirs)) = (merged.get(name), expected.get(name)) else {
+            continue;
+        };
+        if ours == theirs {
+            continue;
+        }
+        let content = std::fs::read(reviewed.join(name))?;
+        if with_lf(&std::fs::read(primary.join(name))?) == with_lf(&content) {
+            std::fs::write(primary.join(name), content)?;
+            restored.push(name);
+        }
+    }
+    // The index remembers the size git wrote, and calls any other one a modification.
+    for names in restored.chunks(100) {
+        run_git(
+            primary,
+            &[&["--literal-pathspecs", "add", "--"], names].concat(),
+        )?;
+    }
+    Ok(())
+}
+
 /// `merge_workspace`: fast-forward the project to a verified branch, and nothing else.
 pub fn merge(env: &Env, store: &mut Store, task_id: &str, session: &str) -> Result<Record> {
     let (task, _) = owned(store, task_id, session)?;
@@ -346,6 +385,7 @@ pub fn merge(env: &Env, store: &mut Store, task_id: &str, session: &str) -> Resu
         run_git(&env.root, &["merge-base", "--is-ancestor", &head, &target])?;
         let branch = text(&workspace, "branch")?;
         run_git(&env.root, &["merge", "--ff-only", "--", branch])?;
+        keep_reviewed_endings(&env.root, &folder)?;
         let merged = tree(&env.root)?;
         require(
             merged == tree(&folder)?,
@@ -370,7 +410,6 @@ fn recover(
     target: &str,
 ) -> Result<Record> {
     completion_proof(env, store, task)?;
-    let merged = tree(&env.root)?;
     let gated = object([
         ("status", "PASS".into()),
         ("binding", digest(&binding(env, store, task)?).into()),
@@ -381,6 +420,10 @@ fn recover(
             .iter()
             .all(|key| integration.get(key) == gated.get(key))
     });
+    if reviewed {
+        keep_reviewed_endings(&env.root, folder)?;
+    }
+    let merged = tree(&env.root)?;
     require(
         reviewed && merged == tree(folder)?,
         "INTEGRATION_MISMATCH",
