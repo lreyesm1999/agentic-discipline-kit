@@ -32,6 +32,30 @@ pub struct Request<'a> {
     pub level: Level,
 }
 
+/// What the caller knows about a node and the node cannot say of itself. The defaults are
+/// those of [`select`].
+pub trait Presenter {
+    /// How a mandatory item is shown.
+    fn mandatory(&self, node: &KnowledgeNode, mark: Mandatory) -> Value {
+        whole(node, mark)
+    }
+
+    /// How an optional item is shown.
+    fn optional(&self, node: &KnowledgeNode, level: Level) -> Value {
+        at_level(node, level)
+    }
+
+    /// Whether a mandatory item is delivered although the firewall bars it. A caller that
+    /// says so has to show it as barred.
+    fn delivers_barred(&self, _node: &KnowledgeNode, _reason: ExclusionReason) -> bool {
+        false
+    }
+}
+
+struct Plain;
+
+impl Presenter for Plain {}
+
 /// Why an item is not in a selection.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reason {
@@ -179,6 +203,11 @@ impl From<Refusal> for ControlError {
 }
 
 pub fn select(request: &Request<'_>) -> Result<Selection, Refusal> {
+    select_as(request, &Plain)
+}
+
+/// [`select`], with the caller's own views. They are what the budget measures.
+pub fn select_as(request: &Request<'_>, presenter: &dyn Presenter) -> Result<Selection, Refusal> {
     // Conflicts are looked for among all the nodes: one with an excluded node still
     // concerns the reader of the selected one.
     let detection = detect(request.nodes, request.edges)?;
@@ -214,8 +243,10 @@ pub fn select(request: &Request<'_>) -> Result<Selection, Refusal> {
         }
         let barred = exclusion(node, &contract.rules);
         match (mark, depth, barred) {
-            (Some(_), _, Some(reason)) => refused.push((id.to_owned(), reason)),
-            (Some(mark), _, None) => whole_items.push((node, mark)),
+            (Some(_), _, Some(reason)) if !presenter.delivers_barred(node, reason) => {
+                refused.push((id.to_owned(), reason))
+            }
+            (Some(mark), _, _) => whole_items.push((node, mark)),
             (None, None, _) => {
                 excluded.insert(id, Reason::OutOfReach);
             }
@@ -241,7 +272,8 @@ pub fn select(request: &Request<'_>) -> Result<Selection, Refusal> {
 
     let mut load = Load::new(&detection.conflicts, &detection.notices);
     for (node, mark) in &whole_items {
-        load.add(item(node, Some(*mark), None, whole(node, *mark)), None);
+        let view = presenter.mandatory(node, *mark);
+        load.add(item(node, Some(*mark), None, view), None);
     }
     let mandatory_bytes = load.bytes;
     if mandatory_bytes > request.budget_bytes {
@@ -264,7 +296,7 @@ pub fn select(request: &Request<'_>) -> Result<Selection, Refusal> {
     for index in order {
         let (score, node) = &optional[index];
         admitted_kinds.insert(node.kind.as_str());
-        let view = at_level(node, request.level);
+        let view = presenter.optional(node, request.level);
         let candidate = item(node, None, Some(*score), view);
         if let Some(bytes) = load.add(candidate, Some(request.budget_bytes)) {
             excluded.insert(

@@ -4,7 +4,9 @@ use crate::common::{Builder, entity, oracle};
 use crate::differential::{claim, code, contract, knowledge_entity, progress, run};
 use crate::engine::{FAILS, HOLDS, Held, PASSES, verifier, work};
 use crate::random::Rng;
-use adk_assurance_plane::api::{CATALOGUE, NOT_PORTED};
+use adk_assurance::mcp::Tool;
+use adk_assurance_plane::api::{ADDED, CATALOGUE, NOT_PORTED};
+use adk_knowledge::contract::ContextContract;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
@@ -17,11 +19,31 @@ fn remote(name: &str, arguments: Value) -> Value {
     json!({"do": "call", "name": name, "arguments": arguments, "local": false})
 }
 
+/// The operations both runtimes have.
+fn shared() -> impl Iterator<Item = &'static Tool> {
+    let added = |tool: &&Tool| ADDED.contains(&tool.name.as_str());
+    CATALOGUE.iter().filter(move |tool| !added(tool))
+}
+
+#[test]
+fn one_operation_is_added_to_those_of_v2() {
+    assert_eq!(ADDED, ["compile_context"]);
+    assert_eq!(CATALOGUE.len(), shared().count() + 1);
+    let tool = CATALOGUE.last().expect("a tool");
+    assert_eq!(tool.name, "compile_context");
+    assert!(tool.read_only && !tool.local_only);
+    let properties = &tool.input_schema["properties"];
+    let names: Vec<&String> = properties.as_object().expect("properties").keys().collect();
+    assert_eq!(names, ["task_id", "role", "contract", "budget", "level"]);
+    assert_eq!(tool.input_schema["additionalProperties"], false);
+    let roles = ContextContract::role_names().to_vec();
+    assert_eq!(properties["role"]["enum"], json!(roles));
+}
+
 #[test]
 fn the_catalogue_is_the_one_of_v2() {
     let answer = oracle(&[json!({"op": "mcp_catalogue"})]).remove(0);
-    let ours: Vec<Value> = CATALOGUE
-        .iter()
+    let ours: Vec<Value> = shared()
         .map(|tool| {
             json!({"name": tool.name, "schema": tool.input_schema,
                 "read_only": tool.read_only, "local_only": tool.local_only})
@@ -51,7 +73,7 @@ fn arguments_are_refused_in_the_same_words() {
         json!({}),
         json!({"a": [null, false]}),
     ];
-    for tool in CATALOGUE.iter() {
+    for tool in shared() {
         let properties = tool.input_schema["properties"]
             .as_object()
             .expect("properties");

@@ -2,7 +2,8 @@
 //! the MCP tools they become.
 //!
 //! `catalogue.json` is v2's `SCHEMAS`, `READ_ONLY` and `LOCAL_ONLY`; a test compares it with
-//! v2 itself. Differences in what is accepted: a whole float such as `5.0` counts as the
+//! v2 itself. `additions.json` is what ADK 3 adds, kept apart so that the comparison stays
+//! exact. Differences in what is accepted: a whole float such as `5.0` counts as the
 //! integer it is, and integers beyond 64 bits are clamped.
 
 use crate::assurance::compiler::Phase;
@@ -11,11 +12,12 @@ use crate::assurance::{migration, service};
 use crate::knowledge::{self, Query};
 use crate::plane::{Plane, audit_plan, parallel_safety};
 use crate::record::record;
-use crate::{Record, Result, StoreError, discovery, work, workspaces};
+use crate::{Record, Result, StoreError, compiled_context, discovery, work, workspaces};
 use adk_assurance::ControlError;
 use adk_assurance::error::require;
 use adk_assurance::json::py_repr;
 use adk_assurance::mcp::{Tool, ToolBackend, ToolError};
+use adk_knowledge::view::Level;
 use serde_json::Value;
 use std::sync::LazyLock;
 
@@ -26,10 +28,14 @@ pub const API_VERSION: &str = "2";
 /// its quality configuration. They are not offered as MCP tools.
 pub const NOT_PORTED: [&str; 4] = ["doctor", "work_start", "work_derive", "preflight"];
 
-/// Every operation of v2, in its order.
+/// Operations of ADK 3 that v2 does not have, described in `additions.json`.
+pub const ADDED: [&str; 1] = ["compile_context"];
+
+/// Every operation of v2, in its order, and then the added ones.
 pub static CATALOGUE: LazyLock<Vec<Tool>> = LazyLock::new(|| {
-    let entries: Vec<Value> =
-        serde_json::from_str(include_str!("catalogue.json")).expect("the catalogue is JSON");
+    let read = |text: &str| -> Vec<Value> { serde_json::from_str(text).expect("it is JSON") };
+    let mut entries = read(include_str!("catalogue.json"));
+    entries.extend(read(include_str!("additions.json")));
     let tool = |entry: &Value| Tool {
         name: entry["name"].as_str().expect("a name").to_owned(),
         input_schema: entry["schema"].clone(),
@@ -229,6 +235,19 @@ fn dispatch(plane: &mut Plane, name: &str, args: &Arguments, local: bool) -> Res
         "knowledge_history" => return Ok(values(plane.store.history(id)?)),
         "impact_analysis" => return Ok(values(knowledge::impact(&plane.store, id, "in", 4)?)),
         "get_context" => plane.context(task, budget)?,
+        "compile_context" => compiled_context::compile(
+            plane,
+            &compiled_context::Request {
+                task_id: task,
+                role: args.text("role"),
+                contract: args.maybe("contract"),
+                budget: args.integer("budget"),
+                level: args
+                    .maybe("level")
+                    .and_then(Level::parse)
+                    .unwrap_or(Level::L2),
+            },
+        )?,
         "get_ready_tasks" => return Ok(values(plane.ready_tasks()?)),
         "task_list" => return Ok(plane.status()?["tasks"].clone()),
         "agent_join" => plane.join(args.text("name"), &args.texts("capabilities"))?,

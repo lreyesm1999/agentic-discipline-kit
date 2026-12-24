@@ -32,6 +32,7 @@ use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
 pub use merge::{apply, preview};
+pub(crate) use plan::{CONTEXT_CONTRACT, RESEARCH_FINDING, RESEARCH_SOURCE, loosens};
 pub use plan::{ImportPlan, plan};
 
 /// The folder the source tool exports to.

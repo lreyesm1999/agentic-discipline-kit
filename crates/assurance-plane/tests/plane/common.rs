@@ -247,12 +247,12 @@ fn evidence(plane: &mut Plane, world: &World, step: &Step) -> Result<Record> {
 }
 
 #[cfg(unix)]
-fn symlink(target: &str, path: &Path) -> std::io::Result<()> {
+pub fn symlink(target: &str, path: &Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(target, path)
 }
 
 #[cfg(windows)]
-fn symlink(target: &str, path: &Path) -> std::io::Result<()> {
+pub fn symlink(target: &str, path: &Path) -> std::io::Result<()> {
     let target = target.replace('/', "\\");
     // Windows has a separate kind of link for folders.
     if path.with_file_name(&target).is_dir() {

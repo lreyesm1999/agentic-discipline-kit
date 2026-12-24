@@ -22,9 +22,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 type Checked<T> = std::result::Result<T, ControlError>;
 
 pub(super) const ENTITY: &str = "entity";
-pub(super) const RESEARCH_SOURCE: &str = "research_source";
-pub(super) const RESEARCH_FINDING: &str = "research_finding";
-pub(super) const CONTEXT_CONTRACT: &str = "context_contract";
+pub(crate) const RESEARCH_SOURCE: &str = "research_source";
+pub(crate) const RESEARCH_FINDING: &str = "research_finding";
+pub(crate) const CONTEXT_CONTRACT: &str = "context_contract";
 
 const NODE_FIELDS: [&str; 22] = [
     "id",
@@ -821,7 +821,7 @@ fn map_contract(source: &Source, name: &str, text: &str) -> Checked<Item> {
 }
 
 /// Whether `new` admits something that `old` keeps out.
-pub(super) fn loosens(old: &ContextContract, new: &ContextContract) -> bool {
+pub(crate) fn loosens(old: &ContextContract, new: &ContextContract) -> bool {
     // An empty list of what is allowed means anything is.
     let widens = |old: &[String], new: &[String]| {
         !old.is_empty() && (new.is_empty() || !new.iter().all(|item| old.contains(item)))

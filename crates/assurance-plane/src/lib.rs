@@ -11,6 +11,7 @@
 
 pub mod api;
 pub mod assurance;
+pub mod compiled_context;
 pub mod contract;
 pub mod discovery;
 pub mod gate;

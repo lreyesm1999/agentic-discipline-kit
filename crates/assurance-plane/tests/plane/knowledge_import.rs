@@ -1,6 +1,6 @@
 //! The import of an Agentic Intelligence export. Every export here is made up.
 
-use crate::common::{Scratch, open, setting, tables};
+use crate::common::{Scratch, open, setting, symlink, tables};
 use crate::engine::PASSES;
 use crate::faults::ready;
 use crate::random::Rng;
@@ -19,7 +19,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-const REPO: &str = "example/knowledge";
+pub const REPO: &str = "example/knowledge";
 const KINDS: [&str; 4] = [
     "entity",
     "research_source",
@@ -27,7 +27,7 @@ const KINDS: [&str; 4] = [
     "context_contract",
 ];
 
-fn commit(digit: char) -> String {
+pub fn commit(digit: char) -> String {
     digit.to_string().repeat(40)
 }
 
@@ -36,7 +36,7 @@ fn source() -> Source {
 }
 
 /// A row as the source writes it, with some fields replaced.
-fn node(id: &str, kind: &str, changes: Value) -> Value {
+pub fn node(id: &str, kind: &str, changes: Value) -> Value {
     let mut row = json!({
         "id": id, "type": kind, "title": format!("Title of {id}"),
         "statement": format!("Statement of {id}."), "domain": "library", "tier": "project",
@@ -52,7 +52,7 @@ fn node(id: &str, kind: &str, changes: Value) -> Value {
     row
 }
 
-fn relation(source: &str, relation: &str, target: &str) -> Value {
+pub fn relation(source: &str, relation: &str, target: &str) -> Value {
     json!({"source": source, "target": target, "relation": relation, "confidence": 1.0, "payload": {}})
 }
 
@@ -68,7 +68,7 @@ fn manifest(nodes: usize, relations: usize) -> String {
     .to_string()
 }
 
-fn export(nodes: &[Value], relations: &[Value]) -> Export {
+pub fn export(nodes: &[Value], relations: &[Value]) -> Export {
     Export {
         manifest: manifest(nodes.len(), relations.len()),
         nodes: text(nodes),
@@ -77,7 +77,7 @@ fn export(nodes: &[Value], relations: &[Value]) -> Export {
     }
 }
 
-fn planned(export: &Export) -> ImportPlan {
+pub fn planned(export: &Export) -> ImportPlan {
     plan(&source(), export).expect("a plan")
 }
 
@@ -85,7 +85,7 @@ fn store(scratch: &Scratch) -> Store {
     Store::open(scratch.0.join("state.db"), true).expect("a store")
 }
 
-fn import(store: &mut Store, nodes: &[Value], relations: &[Value]) -> Report {
+pub fn import(store: &mut Store, nodes: &[Value], relations: &[Value]) -> Report {
     let plan = planned(&export(nodes, relations));
     let expected = preview(store, &plan).expect("a preview");
     let report = apply(store, &plan).expect("an import");
@@ -114,7 +114,7 @@ fn imported(store: &Store) -> BTreeMap<String, Record> {
     .collect()
 }
 
-fn id_of(store: &Store, node: &str) -> String {
+pub fn id_of(store: &Store, node: &str) -> String {
     imported(store)[node]["id"]
         .as_str()
         .expect("an id")
@@ -1193,10 +1193,8 @@ fn an_export_is_read_from_a_folder_of_the_project() {
     assert_eq!(code("in/export"), Some("IMPORT_LIMIT"));
 }
 
-#[cfg(unix)]
 #[test]
 fn no_link_is_followed() {
-    use std::os::unix::fs::symlink;
     let scratch = Scratch::new("import-links");
     let root = &scratch.0;
     let whole = Export {
@@ -1204,10 +1202,10 @@ fn no_link_is_followed() {
         ..export(&[], &[])
     };
     write_export(&root.join("real"), &whole);
-    symlink("real", root.join("linked")).expect("a link");
+    symlink("real", &root.join("linked")).expect("a link");
     let code = |directory: &str| Export::read(root, directory).expect_err(directory).code();
     assert_eq!(code("linked"), Some("INVALID_PATH"));
-    symlink(".", root.join("here")).expect("a link");
+    symlink(".", &root.join("here")).expect("a link");
     assert_eq!(code("here/real"), Some("INVALID_PATH"));
     for (index, part) in [
         "manifest.json",
@@ -1224,7 +1222,8 @@ fn no_link_is_followed() {
         let copy = root.join(&name);
         write_export(&copy, &whole);
         std::fs::rename(copy.join(part), root.join(format!("{name}.moved"))).expect("moved");
-        symlink(root.join(format!("{name}.moved")), copy.join(part)).expect("a link");
+        let up = "../".repeat(part.split('/').count());
+        symlink(&format!("{up}{name}.moved"), &copy.join(part)).expect("a link");
         assert_eq!(code(&name), Some("INVALID_PATH"), "{part}");
     }
 }
@@ -1308,7 +1307,7 @@ fn a_failure_at_any_write_leaves_nothing() {
     }
 }
 
-fn v2(root: &Path, calls: Value) -> Vec<Value> {
+pub fn v2(root: &Path, calls: Value) -> Vec<Value> {
     let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plane/knowledge_import_v2.py");
     let mut child = Command::new(python)

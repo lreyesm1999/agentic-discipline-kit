@@ -6,6 +6,7 @@
 //! the random part.
 
 mod common;
+mod compiled_context;
 mod details;
 mod differential;
 mod discovery;
