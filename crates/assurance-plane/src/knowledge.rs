@@ -84,62 +84,71 @@ pub fn apply(
     reason: &str,
     actor: &str,
 ) -> Result<Record> {
+    store.transaction(|store| changeset(store, changes, base_version, reason, actor))
+}
+
+/// What [`apply`] does, inside the transaction of its caller.
+pub(crate) fn changeset(
+    store: &mut Store,
+    changes: &[Record],
+    base_version: i64,
+    reason: &str,
+    actor: &str,
+) -> Result<Record> {
     require(
         !py_blank(reason) && !changes.is_empty(),
         "INVALID_CHANGESET",
         "Reason and changes are required",
     )?;
-    store.transaction(|store| {
-        require(
-            store.knowledge_version()? == base_version,
-            "VERSION_CONFLICT",
-            "Knowledge version changed; reconcile before retry",
-        )?;
-        store.bump()?;
-        let mut entities = Vec::new();
-        for change in changes {
-            let mut data = change.clone();
-            let expected = expected(data.shift_remove("expected_version"));
-            entity_contract(&data)?;
-            data.entry("lifecycle").or_insert("ACTIVE".into());
-            data.entry("stale").or_insert(false.into());
-            if flag(&data, "id") {
-                let id = data["id"].as_str().ok_or_else(|| {
-                    ControlError::new("INVALID_ID", "Record id must be a string")
-                })?;
-                let previous = store.get(id, Some("entity"))?;
-                require(
-                    active(&previous)? || !active(&data)?,
-                    "RESURRECTION_BLOCKED",
-                    "Retired identities cannot be implicitly reactivated; create an explicit reviewed replacement",
-                )?;
-            }
-            entities.push(store.put("entity", &data, expected, actor)?);
-        }
-        for (source, target) in edges(store, Some("depends_on"))? {
-            let left = store.get(&source, Some("entity"))?;
-            let right = store.get(&target, Some("entity"))?;
+    require(
+        store.knowledge_version()? == base_version,
+        "VERSION_CONFLICT",
+        "Knowledge version changed; reconcile before retry",
+    )?;
+    store.bump()?;
+    let mut entities = Vec::new();
+    for change in changes {
+        let mut data = change.clone();
+        let expected = expected(data.shift_remove("expected_version"));
+        entity_contract(&data)?;
+        data.entry("lifecycle").or_insert("ACTIVE".into());
+        data.entry("stale").or_insert(false.into());
+        if flag(&data, "id") {
+            let id = data["id"]
+                .as_str()
+                .ok_or_else(|| ControlError::new("INVALID_ID", "Record id must be a string"))?;
+            let previous = store.get(id, Some("entity"))?;
             require(
-                !active(&left)? || active(&right)?,
-                "RETIRED_DEPENDENCY",
-                "Retire or replace active dependents in the same changeset",
+                active(&previous)? || !active(&data)?,
+                "RESURRECTION_BLOCKED",
+                "Retired identities cannot be implicitly reactivated; create an explicit reviewed replacement",
             )?;
         }
-        let ids: Vec<Value> = entities.iter().map(|entity| entity["id"].clone()).collect();
-        let changeset = record([
-            ("base_version", base_version.into()),
-            ("reason", reason.into()),
-            ("actor", actor.into()),
-            ("entities", ids.into()),
-            ("status", "APPLIED".into()),
-        ]);
-        let changeset = store.put("changeset", &changeset, None, actor)?;
-        Ok(record([
-            ("changeset", changeset.into()),
-            ("entities", entities.into()),
-            ("knowledge_version", store.knowledge_version()?.into()),
-        ]))
-    })
+        entities.push(store.put("entity", &data, expected, actor)?);
+    }
+    for (source, target) in edges(store, Some("depends_on"))? {
+        let left = store.get(&source, Some("entity"))?;
+        let right = store.get(&target, Some("entity"))?;
+        require(
+            !active(&left)? || active(&right)?,
+            "RETIRED_DEPENDENCY",
+            "Retire or replace active dependents in the same changeset",
+        )?;
+    }
+    let ids: Vec<Value> = entities.iter().map(|entity| entity["id"].clone()).collect();
+    let changeset = record([
+        ("base_version", base_version.into()),
+        ("reason", reason.into()),
+        ("actor", actor.into()),
+        ("entities", ids.into()),
+        ("status", "APPLIED".into()),
+    ]);
+    let changeset = store.put("changeset", &changeset, None, actor)?;
+    Ok(record([
+        ("changeset", changeset.into()),
+        ("entities", entities.into()),
+        ("knowledge_version", store.knowledge_version()?.into()),
+    ]))
 }
 
 /// The graph a relation's target has to belong to, when it is constrained.
@@ -374,80 +383,83 @@ fn cited_evidence(env: &Env, store: &Store, data: &Record, reference: &Value) ->
 
 /// `Knowledge.claim`. The decision itself is `authority::decide_claim`.
 pub fn claim(env: &Env, store: &mut Store, data: &Record) -> Result<Record> {
-    store.transaction(|store| {
-        let subject = data
-            .get("subject")
-            .map(|subject| store.get(subject.as_str().unwrap_or_default(), Some("entity")));
-        let lifecycle = match subject {
-            Some(Ok(subject)) => Some(text(&subject, "lifecycle")?.to_owned()),
-            Some(Err(StoreError::Control(_))) | None => None,
-            Some(Err(error)) => return Err(error),
-        };
-        let claims = store.list("claim")?;
-        let existing = claims
-            .iter()
-            .map(stored_claim)
-            .collect::<Result<Vec<_>>>()?;
-        // The pure decision only knows refusals; any other failure is carried past it.
-        let failure = RefCell::new(None);
-        let decision = {
-            let shared: &Store = store;
-            let check = |data: &Record| {
-                for reference in data["evidence_refs"].as_array().into_iter().flatten() {
-                    match cited_evidence(env, shared, data, reference) {
-                        Ok(()) => {}
-                        Err(StoreError::Control(refusal)) => return Err(refusal),
-                        Err(other) => {
-                            *failure.borrow_mut() = Some(other);
-                            return Err(ControlError::new("EVIDENCE_UNREADABLE", "unreadable"));
-                        }
+    store.transaction(|store| submit(env, store, data))
+}
+
+/// What [`claim`] does, inside the transaction of its caller.
+pub(crate) fn submit(env: &Env, store: &mut Store, data: &Record) -> Result<Record> {
+    let subject = data
+        .get("subject")
+        .map(|subject| store.get(subject.as_str().unwrap_or_default(), Some("entity")));
+    let lifecycle = match subject {
+        Some(Ok(subject)) => Some(text(&subject, "lifecycle")?.to_owned()),
+        Some(Err(StoreError::Control(_))) | None => None,
+        Some(Err(error)) => return Err(error),
+    };
+    let claims = store.list("claim")?;
+    let existing = claims
+        .iter()
+        .map(stored_claim)
+        .collect::<Result<Vec<_>>>()?;
+    // The pure decision only knows refusals; any other failure is carried past it.
+    let failure = RefCell::new(None);
+    let decision = {
+        let shared: &Store = store;
+        let check = |data: &Record| {
+            for reference in data["evidence_refs"].as_array().into_iter().flatten() {
+                match cited_evidence(env, shared, data, reference) {
+                    Ok(()) => {}
+                    Err(StoreError::Control(refusal)) => return Err(refusal),
+                    Err(other) => {
+                        *failure.borrow_mut() = Some(other);
+                        return Err(ControlError::new("EVIDENCE_UNREADABLE", "unreadable"));
                     }
                 }
-                Ok(())
-            };
-            decide(data, lifecycle.as_deref(), &existing, &check)
+            }
+            Ok(())
         };
-        if let Some(error) = failure.into_inner() {
-            return Err(error);
-        }
-        let decision = decision?;
-        let claim = store.put(
+        decide(data, lifecycle.as_deref(), &existing, &check)
+    };
+    if let Some(error) = failure.into_inner() {
+        return Err(error);
+    }
+    let decision = decision?;
+    let claim = store.put(
+        "claim",
+        &with(
+            data,
+            [
+                ("conflicts", decision.conflicts.clone().into()),
+                ("disposition", decision.disposition.as_str().into()),
+            ],
+        ),
+        None,
+        "local",
+    )?;
+    for (id, disposition) in &decision.updates {
+        let old = claims
+            .iter()
+            .find(|claim| claim["id"] == id.as_str())
+            .ok_or_else(|| crate::record::malformed("claim"))?;
+        let mut conflicts = texts(old, "conflicts")?;
+        conflicts.push(text(&claim, "id")?.to_owned());
+        let mut seen = HashSet::new();
+        conflicts.retain(|id| seen.insert(id.clone()));
+        store.put(
             "claim",
             &with(
-                data,
+                old,
                 [
-                    ("conflicts", decision.conflicts.clone().into()),
-                    ("disposition", decision.disposition.as_str().into()),
+                    ("conflicts", conflicts.into()),
+                    ("disposition", disposition.as_str().into()),
                 ],
             ),
-            None,
+            Some(version(old)?),
             "local",
         )?;
-        for (id, disposition) in &decision.updates {
-            let old = claims
-                .iter()
-                .find(|claim| claim["id"] == id.as_str())
-                .ok_or_else(|| crate::record::malformed("claim"))?;
-            let mut conflicts = texts(old, "conflicts")?;
-            conflicts.push(text(&claim, "id")?.to_owned());
-            let mut seen = HashSet::new();
-            conflicts.retain(|id| seen.insert(id.clone()));
-            store.put(
-                "claim",
-                &with(
-                    old,
-                    [
-                        ("conflicts", conflicts.into()),
-                        ("disposition", disposition.as_str().into()),
-                    ],
-                ),
-                Some(version(old)?),
-                "local",
-            )?;
-        }
-        store.bump()?;
-        Ok(claim)
-    })
+    }
+    store.bump()?;
+    Ok(claim)
 }
 
 /// `decide_claim`, naming the missing subject as the store does.
@@ -468,61 +480,64 @@ fn decide(
 
 /// `Knowledge.resolve_claim`: the owner makes one claim canonical.
 pub fn resolve_claim(store: &mut Store, id: &str, reason: &str) -> Result<Record> {
+    store.transaction(|store| promote(store, id, reason))
+}
+
+/// What [`resolve_claim`] does, inside the transaction of its caller.
+pub(crate) fn promote(store: &mut Store, id: &str, reason: &str) -> Result<Record> {
     require(
         !py_blank(reason),
         "DECISION_REQUIRED",
         "Claim resolution needs an owner decision",
     )?;
-    store.transaction(|store| {
-        let claim = store.get(id, Some("claim"))?;
-        let subject = store.get(text(&claim, "subject")?, Some("entity"))?;
-        require(
-            active(&subject)? && !flag(&subject, "stale"),
-            "STALE_CONTEXT",
-            "Cannot promote retired or stale intent",
-        )?;
-        for other in store.list("claim")? {
-            if other["id"] != claim["id"]
-                && field(&other, "subject")? == &claim["subject"]
-                && py_eq(field(&other, "predicate")?, &claim["predicate"])
-            {
-                store.put(
-                    "claim",
-                    &with(&other, [("disposition", "SUPERSEDED".into())]),
-                    Some(version(&other)?),
-                    "local-owner",
-                )?;
-            }
+    let claim = store.get(id, Some("claim"))?;
+    let subject = store.get(text(&claim, "subject")?, Some("entity"))?;
+    require(
+        active(&subject)? && !flag(&subject, "stale"),
+        "STALE_CONTEXT",
+        "Cannot promote retired or stale intent",
+    )?;
+    for other in store.list("claim")? {
+        if other["id"] != claim["id"]
+            && field(&other, "subject")? == &claim["subject"]
+            && py_eq(field(&other, "predicate")?, &claim["predicate"])
+        {
+            store.put(
+                "claim",
+                &with(&other, [("disposition", "SUPERSEDED".into())]),
+                Some(version(&other)?),
+                "local-owner",
+            )?;
         }
-        store.bump()?;
-        store.put(
-            "decision",
-            &record([
-                ("claim_id", id.into()),
-                ("reason", reason.into()),
-                ("state", "DECIDED".into()),
+    }
+    store.bump()?;
+    store.put(
+        "decision",
+        &record([
+            ("claim_id", id.into()),
+            ("reason", reason.into()),
+            ("state", "DECIDED".into()),
+            ("authority", "human".into()),
+        ]),
+        None,
+        "local-owner",
+    )?;
+    store.put(
+        "claim",
+        &with(
+            &claim,
+            [
+                ("disposition", "CANONICAL".into()),
+                ("original_authority", claim["authority"].clone()),
                 ("authority", "human".into()),
-            ]),
-            None,
-            "local-owner",
-        )?;
-        store.put(
-            "claim",
-            &with(
-                &claim,
-                [
-                    ("disposition", "CANONICAL".into()),
-                    ("original_authority", claim["authority"].clone()),
-                    ("authority", "human".into()),
-                    ("observation", "DECLARED".into()),
-                    ("evidence_refs", Vec::<Value>::new().into()),
-                    ("resolution_reason", reason.into()),
-                ],
-            ),
-            Some(version(&claim)?),
-            "local-owner",
-        )
-    })
+                ("observation", "DECLARED".into()),
+                ("evidence_refs", Vec::<Value>::new().into()),
+                ("resolution_reason", reason.into()),
+            ],
+        ),
+        Some(version(&claim)?),
+        "local-owner",
+    )
 }
 
 /// `Knowledge.lifecycle`: retire an entity, and say what depended on it.

@@ -1,8 +1,7 @@
 //! `quality.run_gate` for one approved command: run it without a shell, bounded in time
 //! and in the output kept.
 
-use adk_assurance::json::{py_float_repr, py_repr};
-use serde_json::Value;
+use adk_assurance::json::py_float_repr;
 use std::io::Read;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -95,7 +94,7 @@ fn describe(error: &std::io::Error, program: &str) -> String {
     let Some(code) = error.raw_os_error() else {
         return error.to_string();
     };
-    let program = py_repr(&Value::from(program));
+    let program = adk_assurance::json::py_repr(&program.into());
     format!("[Errno {code}] {}: {program}", reason(error))
 }
 

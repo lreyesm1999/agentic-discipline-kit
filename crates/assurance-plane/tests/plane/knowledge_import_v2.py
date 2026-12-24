@@ -43,6 +43,7 @@ def run(plane: Plane, call: dict[str, Any]) -> Any:
     graph = plane.knowledge
     actions = {
         "status": plane.status,
+        "readiness": lambda: plane.readiness(call["task"]),
         "doctor": lambda: doctor(plane),
         "audit": plane.store.audit,
         "backup": lambda: backup(plane, Path(call["path"])),

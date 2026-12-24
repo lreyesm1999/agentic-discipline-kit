@@ -1,0 +1,759 @@
+//! What is unsettled around a task or the project, as questions for the owner. ADK 3 adds
+//! it (ADK3-310, S10).
+//!
+//! A question is not stored: [`open`] derives it from the records each time, so it goes
+//! away with its cause. Its text is ADK's; what the records say is shown apart, as data.
+//! [`propose`] stores an answer that changes nothing. [`confirm`] is the owner's: it checks
+//! that the question is still the one that was answered and then does what the option says,
+//! with the operations the owner already has, in one transaction.
+//!
+//! An imported record that the owner settles keeps being one the import writes. It says
+//! what was settled (`settled`), and that holds while its text is the same: see `merge`.
+
+use crate::compiled_context::{Known, Pool, READING};
+use crate::knowledge::{changeset, impact, promote, submit};
+use crate::knowledge_import::{RESEARCH_FINDING, RESEARCH_SOURCE};
+use crate::plane::{Env, Plane};
+use crate::record::{flag, malformed, record, text, texts, version, with};
+use crate::{Record, Result, Store, StoreError};
+use adk_assurance::ControlError;
+use adk_assurance::error::require;
+use adk_assurance::json::{digest, encode, object, py_blank};
+use serde_json::Value;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// The kind of record an answer is.
+pub const ANSWER: &str = "answer";
+/// The questions of one call: the most, and how many when nobody says.
+pub const MAX_OPEN: i64 = 50;
+pub const DEFAULT_OPEN: i64 = 10;
+/// The bytes after which no further question is listed.
+pub const MAX_OPEN_BYTES: usize = 64_000;
+/// The options and records one question shows. The others can still be answered.
+pub const MAX_SHOWN: usize = 20;
+/// The proposals one question shows.
+pub const MAX_SHOWN_ANSWERS: usize = 5;
+/// The most bytes of the text and of the reason of an answer.
+pub const MAX_TEXT_BYTES: usize = 2_000;
+/// The proposals that can wait for one question. The owner can always add another.
+pub const MAX_PROPOSED: usize = 20;
+
+const OWNER: &str = "local-owner";
+const PROPOSED: &str = "PROPOSED";
+const CONFIRMED: &str = "CONFIRMED";
+/// The predicate of the claim that says how a requirement is accepted.
+const ACCEPTANCE: &str = "acceptance";
+/// Only somebody's inference stands behind a requirement.
+const INFERRED: &str = "inferred";
+/// What a record keeps for ADK and is not what it says.
+const BOOKKEEPING: [&str; 7] = [
+    "version",
+    "import_version",
+    "updated_at",
+    "relations",
+    "blockers",
+    "stale",
+    "settled",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    /// Claims with different values for one thing.
+    Claims,
+    /// Two pieces of knowledge that contradict each other.
+    Conflict,
+    /// A record that is blocked, stale or only inferred.
+    Unsettled,
+    /// A requirement that nothing says how to accept.
+    Acceptance,
+}
+
+impl Kind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Kind::Claims => "claims",
+            Kind::Conflict => "conflict",
+            Kind::Unsettled => "unsettled",
+            Kind::Acceptance => "acceptance",
+        }
+    }
+
+    fn question(self) -> &'static str {
+        match self {
+            Kind::Claims => "Which of these claims is right?",
+            Kind::Conflict => "These two contradict each other. Which one holds?",
+            Kind::Unsettled => "Does this hold as it is written?",
+            Kind::Acceptance => "How will it be known that this requirement is met?",
+        }
+    }
+}
+
+/// What the owner can decide, and what ADK does then.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Choice {
+    /// The record holds as it is written.
+    Holds,
+    /// The record is retired.
+    Retire,
+    /// This one of the two holds, and the other is retired.
+    Keep(String),
+    Both,
+    Claim(String),
+    /// The text of the answer is the criterion.
+    Describe,
+}
+
+impl Choice {
+    fn id(&self) -> String {
+        match self {
+            Choice::Holds => "holds".into(),
+            Choice::Retire => "retire".into(),
+            Choice::Keep(id) => format!("keep:{id}"),
+            Choice::Both => "both".into(),
+            Choice::Claim(id) => format!("claim:{id}"),
+            Choice::Describe => "describe".into(),
+        }
+    }
+
+    fn consequence(&self) -> &'static str {
+        match self {
+            Choice::Holds => {
+                "Its blocks are lifted and ADK takes it as approved by the owner. Imports \
+                 still update it, and if its text changes what the new text says of itself \
+                 counts again."
+            }
+            Choice::Retire => {
+                "It is retired. A task that names it is not ready until it is replaced, and \
+                 no import writes it again."
+            }
+            Choice::Keep(_) => {
+                "The other one is retired: a task that names it is not ready until it is \
+                 replaced, and no import writes it again."
+            }
+            Choice::Both => {
+                "Both stay in force and ADK stops reporting this pair until one of them \
+                 changes."
+            }
+            Choice::Claim(_) => {
+                "It becomes the owner's word, and the other claims about the same thing are \
+                 superseded."
+            }
+            Choice::Describe => {
+                "The text becomes the owner's word on when the requirement is met, and every \
+                 context of a task that needs the requirement has it."
+            }
+        }
+    }
+
+    fn takes_text(&self) -> bool {
+        *self == Choice::Describe
+    }
+
+    fn to_json(&self) -> Value {
+        object([
+            ("option", self.id().into()),
+            ("consequence", self.consequence().into()),
+            ("takes_text", self.takes_text().into()),
+        ])
+    }
+}
+
+struct Question {
+    kind: Kind,
+    id: String,
+    /// It changes when a record concerned, its reasons or the options do.
+    fingerprint: String,
+    reasons: BTreeSet<String>,
+    /// The records it is about, in the order they are shown.
+    concerns: Vec<String>,
+    choices: Vec<Choice>,
+    /// How many relations reach the records concerned.
+    weight: usize,
+}
+
+impl Question {
+    fn new(
+        pool: &Pool,
+        kind: Kind,
+        about: &[&str],
+        concerns: Vec<String>,
+        reasons: BTreeSet<String>,
+        choices: Vec<Choice>,
+    ) -> Question {
+        let id = digest(&[&[kind.as_str()], about].concat().into());
+        Question {
+            kind,
+            id: format!("QUESTION-{}", &id[..24]),
+            fingerprint: fingerprint(pool, kind, &concerns, &reasons),
+            reasons,
+            concerns,
+            choices,
+            weight: 0,
+        }
+    }
+
+    fn to_json(&self, pool: &Pool, answers: &[&Record]) -> Value {
+        let concerns = self.concerns.iter().take(MAX_SHOWN);
+        let choices = self.choices.iter().take(MAX_SHOWN);
+        let shown = answers.iter().take(MAX_SHOWN_ANSWERS);
+        object([
+            ("id", self.id.as_str().into()),
+            ("fingerprint", self.fingerprint.as_str().into()),
+            ("kind", self.kind.as_str().into()),
+            ("question", self.kind.question().into()),
+            ("reasons", self.reasons.iter().cloned().collect()),
+            (
+                "concerns",
+                concerns.map(|id| shown_record(&pool.known[id])).collect(),
+            ),
+            ("concerns_total", self.concerns.len().into()),
+            ("options", choices.map(Choice::to_json).collect()),
+            ("options_total", self.choices.len().into()),
+            (
+                "answers",
+                shown
+                    .map(|answer| Value::Object((*answer).clone()))
+                    .collect(),
+            ),
+            ("answers_total", answers.len().into()),
+        ])
+    }
+}
+
+/// The start of a text, at most `limit` bytes of it.
+fn clip(text: &str, limit: usize) -> String {
+    if text.len() <= limit {
+        return text.to_owned();
+    }
+    format!("{}…", &text[..text.floor_char_boundary(limit)])
+}
+
+fn shown_record(known: &Known) -> Value {
+    object([
+        ("id", known.node.id.as_str().into()),
+        ("type", known.node.kind.as_str().into()),
+        ("title", clip(&known.node.title, 200).into()),
+        ("statement", clip(&known.node.statement, 400).into()),
+        ("authority", known.authority.as_str().into()),
+        ("observation", known.observation.as_str().into()),
+        ("origin", known.origin.clone()),
+    ])
+}
+
+/// Whether the owner has settled this of the record as it is written now.
+pub(crate) fn is_settled(record: &Record, reason: &str) -> bool {
+    let settled = record.get("settled").and_then(|s| s["reasons"].as_array());
+    settled.is_some_and(|reasons| reasons.iter().any(|settled| settled == reason))
+}
+
+/// Identifies a question together with what its records say, and not with their versions:
+/// an import that only adds a relation leaves the answer as good as it was.
+fn fingerprint(pool: &Pool, kind: Kind, concerns: &[String], reasons: &BTreeSet<String>) -> String {
+    let says = |id: &String| -> Value {
+        let mut content = pool.known[id].content.clone();
+        content.retain(|key, _| !BOOKKEEPING.contains(&key.as_str()));
+        vec![Value::from(id.as_str()), content.into()].into()
+    };
+    let parts: Vec<Value> = vec![
+        kind.as_str().into(),
+        concerns.iter().map(says).collect(),
+        reasons.iter().cloned().collect(),
+    ];
+    digest(&parts.into())
+}
+
+/// The questions the owner answered in a way that leaves their cause in place.
+pub(crate) fn closed(store: &Store) -> Result<BTreeSet<String>> {
+    let mut found = BTreeSet::new();
+    for answer in store.list(ANSWER)? {
+        let choice = text(&answer, "option")?;
+        if text(&answer, "state")? == CONFIRMED
+            && (choice == Choice::Both.id() || choice == Choice::Describe.id())
+        {
+            found.insert(text(&answer, "fingerprint")?.to_owned());
+        }
+    }
+    Ok(found)
+}
+
+/// Whether the owner said that both of these hold, and they still say the same.
+pub(crate) fn is_agreed(pool: &Pool, pair: &[String; 2]) -> bool {
+    let is_known = pair.iter().all(|id| pool.known.contains_key(id));
+    let mark = || fingerprint(pool, Kind::Conflict, pair, &BTreeSet::new());
+    is_known && !pool.closed.is_empty() && pool.closed.contains(&mark())
+}
+
+struct Open {
+    questions: Vec<Question>,
+    /// Why the contradictions were not looked for.
+    unexamined: Option<String>,
+}
+
+fn is_requirement(known: &Known) -> bool {
+    known.own("graph") == "requirement"
+        && matches!(known.node.kind.as_str(), "requirement" | "business_rule")
+}
+
+fn reasons(known: &Known) -> BTreeSet<String> {
+    let mut reasons = known.blocked.clone();
+    if is_requirement(known)
+        && known.authority == "inference"
+        && !is_settled(&known.content, INFERRED)
+    {
+        reasons.insert(INFERRED.into());
+    }
+    reasons
+}
+
+/// The questions about any of these records, or about all of them: first those that keep
+/// something from being settled, and of each kind of urgency the most connected.
+fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Result<Open> {
+    let within = |id: &str| scope.is_none_or(|scope| scope.contains(id));
+    let mut accepted: BTreeSet<String> = BTreeSet::new();
+    for task in store.list("task")? {
+        // A task cannot be created without acceptance criteria.
+        if !matches!(text(&task, "state")?, "CANCELLED" | "SUPERSEDED") {
+            accepted.extend(texts(&task, "requirements")?);
+        }
+    }
+    let tests = pool.links.iter().filter(|link| {
+        link.relation == "verified_by" && pool.known.get(&link.target).is_some_and(|t| t.is_active)
+    });
+    accepted.extend(tests.map(|link| link.source.clone()));
+
+    let mut questions = Vec::new();
+    let mut claims: BTreeMap<(&str, String), Vec<&Known>> = BTreeMap::new();
+    for (id, known) in pool.known.iter().filter(|(_, known)| known.is_active) {
+        if known.node.kind == "claim" && known.content.contains_key("disposition") {
+            let predicate = known.content.get("predicate").map(encode);
+            let key = (known.own("subject"), predicate.unwrap_or_default());
+            claims.entry(key).or_default().push(known);
+        }
+        if !known.is_knowledge || known.is_code() || !within(id) {
+            continue;
+        }
+        let reasons = reasons(known);
+        let concerns = vec![id.clone()];
+        if !reasons.is_empty() {
+            let choices = vec![Choice::Holds, Choice::Retire];
+            let kind = Kind::Unsettled;
+            questions.push(Question::new(pool, kind, &[id], concerns, reasons, choices));
+        } else if is_requirement(known) && !accepted.contains(id) {
+            let choices = vec![Choice::Describe, Choice::Retire];
+            let kind = Kind::Acceptance;
+            let question = Question::new(pool, kind, &[id], concerns, reasons, choices);
+            if !pool.closed.contains(&question.fingerprint) {
+                questions.push(question);
+            }
+        }
+    }
+    for ((subject, predicate), group) in &claims {
+        let is_open = group.iter().any(|c| c.own("disposition") == "CONFLICTING");
+        // One about something stale waits for what makes it stale.
+        let standing = pool.known.get(*subject);
+        let stands = standing.is_some_and(|s| s.is_active && !flag(&s.content, "stale"));
+        if is_open && stands && within(subject) {
+            let ids: Vec<String> = group.iter().map(|claim| claim.node.id.clone()).collect();
+            let choices = ids.iter().cloned().map(Choice::Claim).collect();
+            let concerns = [&[(*subject).to_owned()][..], &ids].concat();
+            let about = [*subject, predicate.as_str()];
+            let none = BTreeSet::new();
+            let kind = Kind::Claims;
+            questions.push(Question::new(pool, kind, &about, concerns, none, choices));
+        }
+    }
+    let unexamined = match pool.conflicts(&within) {
+        Ok(conflicts) => {
+            for conflict in conflicts {
+                let pair = conflict.node_ids;
+                let keep = pair.iter().cloned().map(Choice::Keep);
+                let choices = keep.chain([Choice::Both]).collect();
+                let about = [pair[0].as_str(), pair[1].as_str()];
+                let (none, kind) = (BTreeSet::new(), Kind::Conflict);
+                let concerns = pair.to_vec();
+                questions.push(Question::new(pool, kind, &about, concerns, none, choices));
+            }
+            None
+        }
+        Err(StoreError::Control(refusal)) if refusal.code == "CONTEXT_LIMIT" => {
+            Some(refusal.message)
+        }
+        Err(error) => return Err(error),
+    };
+    let mut degree: HashMap<&str, usize> = HashMap::new();
+    for link in &pool.links {
+        *degree.entry(&link.source).or_default() += 1;
+        *degree.entry(&link.target).or_default() += 1;
+    }
+    for question in &mut questions {
+        let ids = question.concerns.iter();
+        question.weight = ids.filter_map(|id| degree.get(id.as_str())).sum();
+    }
+    questions.sort_by(|a, b| {
+        let key = |q: &Question| (q.kind == Kind::Acceptance, Reverse(q.weight), q.kind);
+        key(a).cmp(&key(b)).then_with(|| a.id.cmp(&b.id))
+    });
+    Ok(Open {
+        questions,
+        unexamined,
+    })
+}
+
+/// The records of the plane and the questions about them, or about what a task needs and
+/// has to obey.
+fn gather(plane: &Plane, task_id: Option<&str>) -> Result<(Pool, Open)> {
+    let store = &plane.store;
+    let mut pool = Pool::of(store)?;
+    let scope = match task_id {
+        None => None,
+        Some(id) => {
+            let task = store.get(id, Some("task"))?;
+            let roots = pool.mark_named(plane, &task)?;
+            let mut scope = pool.needed(&roots);
+            pool.mark_knowledge(&scope, &roots);
+            let marked = pool.known.iter().filter(|(_, known)| !known.why.is_empty());
+            scope.extend(marked.map(|(id, _)| id.clone()));
+            Some(scope)
+        }
+    };
+    let open = derive(store, &pool, scope.as_ref())?;
+    Ok((pool, open))
+}
+
+/// The open questions, with the answers that wait for the owner. It only reads.
+pub fn open(plane: &Plane, task_id: Option<&str>, limit: Option<i64>) -> Result<Record> {
+    let limit = limit.unwrap_or(DEFAULT_OPEN);
+    require(
+        (1..=MAX_OPEN).contains(&limit),
+        "INVALID_QUERY",
+        &format!("Ask for 1 to {MAX_OPEN} questions"),
+    )?;
+    let (pool, found) = gather(plane, task_id)?;
+    let answers = plane.store.list(ANSWER)?;
+    let mut waiting: HashMap<&str, Vec<&Record>> = HashMap::new();
+    for answer in &answers {
+        if text(answer, "state")? == PROPOSED {
+            let answered = text(answer, "fingerprint")?;
+            waiting.entry(answered).or_default().push(answer);
+        }
+    }
+    let mut by_kind: BTreeMap<&str, usize> = BTreeMap::new();
+    for question in &found.questions {
+        *by_kind.entry(question.kind.as_str()).or_default() += 1;
+    }
+    let (mut listed, mut bytes) = (Vec::new(), 0);
+    for question in found.questions.iter().take(limit as usize) {
+        let answers = waiting.get(question.fingerprint.as_str());
+        let shown = question.to_json(&pool, answers.map(Vec::as_slice).unwrap_or_default());
+        bytes += encode(&shown).len();
+        if bytes > MAX_OPEN_BYTES && !listed.is_empty() {
+            break;
+        }
+        listed.push(shown);
+    }
+    let by_kind: Record = by_kind
+        .into_iter()
+        .map(|(kind, count)| (kind.to_owned(), count.into()))
+        .collect();
+    Ok(record([
+        ("reading", READING.into()),
+        ("task_id", task_id.into()),
+        ("total", found.questions.len().into()),
+        ("by_kind", by_kind.into()),
+        ("truncated", (listed.len() < found.questions.len()).into()),
+        ("unexamined", found.unexamined.into()),
+        ("questions", listed.into()),
+    ]))
+}
+
+/// An answer as it is given.
+#[derive(Debug, Clone, Copy)]
+pub struct Proposal<'a> {
+    pub question_id: &'a str,
+    /// Of the question as it was read.
+    pub fingerprint: &'a str,
+    pub option: &'a str,
+    /// Only for an option that takes one.
+    pub text: Option<&'a str>,
+    pub reason: &'a str,
+    /// The task the question was asked for, if it was.
+    pub task_id: Option<&'a str>,
+}
+
+/// The question about these records as it is now, if it is still open.
+fn current(store: &Store, concerns: &[String], id: &str) -> Result<Option<Question>> {
+    let pool = Pool::of(store)?;
+    let scope = concerns.iter().cloned().collect();
+    let found = derive(store, &pool, Some(&scope))?;
+    let question = found.questions.into_iter().find(|q| q.id == id);
+    match found.unexamined {
+        Some(why) if question.is_none() => Err(ControlError::new("CONTEXT_LIMIT", why).into()),
+        _ => Ok(question),
+    }
+}
+
+fn unchanged(question: Option<Question>, fingerprint: &str) -> Result<Question> {
+    let same = question.filter(|question| question.fingerprint == fingerprint);
+    let message = "The question was settled or what it is about has changed; read it again";
+    Ok(same.ok_or_else(|| ControlError::new("STALE_ANSWER", message))?)
+}
+
+/// Stores an answer for the owner to look at. It changes nothing else, whoever gives it.
+/// Giving the same answer again returns the one there is.
+pub fn propose(plane: &mut Plane, given: &Proposal<'_>, by_owner: bool) -> Result<Record> {
+    for said in [Some(given.reason), given.text].into_iter().flatten() {
+        require(
+            !py_blank(said) && said.len() <= MAX_TEXT_BYTES,
+            "INVALID_ANSWER",
+            &format!("The text and the reason have 1 to {MAX_TEXT_BYTES} bytes"),
+        )?;
+    }
+    let actor = if by_owner { OWNER } else { "agent" };
+    let (_, found) = gather(plane, given.task_id)?;
+    let mut asked = found.questions.into_iter();
+    let asked = asked.find(|q| q.id == given.question_id);
+    let concerns = unchanged(asked, given.fingerprint)?.concerns;
+    plane.store.transaction(|store| {
+        let question = current(store, &concerns, given.question_id)?;
+        let question = unchanged(question, given.fingerprint)?;
+        let choice = question.choices.iter().find(|c| c.id() == given.option);
+        let choice = choice.ok_or_else(|| {
+            ControlError::new("INVALID_ANSWER", "The question does not have this option")
+        })?;
+        require(
+            choice.takes_text() == given.text.is_some(),
+            "INVALID_ANSWER",
+            "Give a text with the options that take one, and only with them",
+        )?;
+        let answer = record([
+            ("question_id", given.question_id.into()),
+            ("fingerprint", given.fingerprint.into()),
+            ("concerns", concerns.into()),
+            ("option", given.option.into()),
+            ("text", given.text.into()),
+            ("reason", given.reason.into()),
+            ("state", PROPOSED.into()),
+            ("authority", "inference".into()),
+            ("observation", "INFERRED".into()),
+            ("proposed_by", actor.into()),
+        ]);
+        let waiting: Vec<Record> = store
+            .list(ANSWER)?
+            .into_iter()
+            .filter(|other| {
+                ["fingerprint", "state"]
+                    .iter()
+                    .all(|key| other.get(*key) == answer.get(*key))
+            })
+            .collect();
+        let same = |other: &&Record| {
+            answer
+                .iter()
+                .all(|(key, value)| other.get(key) == Some(value))
+        };
+        if let Some(same) = waiting.iter().find(same) {
+            return Ok(same.clone());
+        }
+        require(
+            by_owner || waiting.len() < MAX_PROPOSED,
+            "TOO_MANY_ANSWERS",
+            "The question has enough answers waiting for the owner",
+        )?;
+        store.put(ANSWER, &answer, None, actor)
+    })
+}
+
+/// The owner accepts an answer, and ADK does what its option says. Refused when the
+/// question is no longer the one that was answered.
+pub fn confirm(plane: &mut Plane, id: &str, reason: &str) -> Result<Record> {
+    require(
+        !py_blank(reason),
+        "DECISION_REQUIRED",
+        "Confirming an answer needs the reason of the owner",
+    )?;
+    let Plane { env, store, .. } = plane;
+    store.transaction(|store| {
+        let answer = store.get(id, Some(ANSWER))?;
+        require(
+            text(&answer, "state")? == PROPOSED,
+            "ALREADY_CONFIRMED",
+            "This answer was confirmed before",
+        )?;
+        let concerns = texts(&answer, "concerns")?;
+        let question = current(store, &concerns, text(&answer, "question_id")?)?;
+        let question = unchanged(question, text(&answer, "fingerprint")?)?;
+        let option = text(&answer, "option")?;
+        let choice = question.choices.iter().find(|c| c.id() == option);
+        let choice = choice.ok_or_else(|| malformed("answer option"))?;
+        let done = carry_out(env, store, &question, choice, &answer, reason)?;
+        let answer = store.put(
+            ANSWER,
+            &with(
+                &answer,
+                [
+                    ("state", CONFIRMED.into()),
+                    ("confirmation", reason.into()),
+                    ("outcome", done.outcome.as_str().into()),
+                ],
+            ),
+            Some(version(&answer)?),
+            OWNER,
+        )?;
+        Ok(record([
+            ("answer", answer.into()),
+            ("changed", done.changed.into()),
+            ("affected", done.affected.into()),
+        ]))
+    })
+}
+
+struct Done {
+    /// The `decision` or the canonical `claim` the confirmation left.
+    outcome: String,
+    /// Records with a new version.
+    changed: Vec<String>,
+    /// What needs, at some distance, something that was retired.
+    affected: Vec<String>,
+}
+
+fn carry_out(
+    env: &Env,
+    store: &mut Store,
+    question: &Question,
+    choice: &Choice,
+    answer: &Record,
+    reason: &str,
+) -> Result<Done> {
+    let first = question.concerns[0].as_str();
+    let claim = match choice {
+        Choice::Claim(id) => Some(id.clone()),
+        Choice::Describe => {
+            let claim = record([
+                ("subject", first.into()),
+                ("predicate", ACCEPTANCE.into()),
+                ("value", answer["text"].clone()),
+                ("source_ref", answer["id"].clone()),
+                ("authority", "inference".into()),
+                ("confidence", 1.into()),
+                ("observation", "INFERRED".into()),
+            ]);
+            Some(text(&submit(env, store, &claim)?, "id")?.to_owned())
+        }
+        _ => None,
+    };
+    if let Some(claim) = claim {
+        // It writes the decision itself.
+        promote(store, &claim, reason)?;
+        return Ok(Done {
+            changed: vec![claim.clone()],
+            outcome: claim,
+            affected: Vec::new(),
+        });
+    }
+    let decision = store.put(
+        "decision",
+        &record([
+            ("question", question.kind.question().into()),
+            ("question_id", question.id.as_str().into()),
+            ("answer_id", answer["id"].clone()),
+            ("concerns", question.concerns.clone().into()),
+            ("decision", choice.id().into()),
+            ("reason", reason.into()),
+            ("state", "DECIDED".into()),
+            ("authority", "human".into()),
+        ]),
+        None,
+        OWNER,
+    )?;
+    let outcome = text(&decision, "id")?.to_owned();
+    let retired = match choice {
+        Choice::Retire => Some(first),
+        Choice::Keep(kept) => question
+            .concerns
+            .iter()
+            .map(String::as_str)
+            .find(|id| id != kept),
+        _ => None,
+    };
+    let (mut changed, mut affected) = (Vec::new(), Vec::new());
+    if let Some(id) = retired {
+        let retire = [
+            ("lifecycle", "RETIRED".into()),
+            ("lifecycle_reason", reason.into()),
+        ];
+        if write(store, id, reason, |found| Ok(with(found, retire)))? == "entity" {
+            let reached = impact(store, id, "in", 4)?;
+            affected = reached
+                .iter()
+                .map(|e| text(e, "id").map(str::to_owned))
+                .collect::<Result<_>>()?;
+        }
+        changed.push(id.to_owned());
+    } else if *choice == Choice::Holds {
+        write(store, first, reason, |found| {
+            settle(found, question, &outcome)
+        })?;
+        changed.push(first.to_owned());
+    }
+    Ok(Done {
+        outcome,
+        changed,
+        affected,
+    })
+}
+
+/// The record with its blocks lifted. One that is as an import left it stays so, and the
+/// next import can write it.
+fn settle(found: &Record, question: &Question, decision: &str) -> Result<Record> {
+    let mut reasons = question.reasons.clone();
+    let before = found.get("settled").and_then(|s| s["reasons"].as_array());
+    let before = before.into_iter().flatten().filter_map(Value::as_str);
+    reasons.extend(before.map(str::to_owned));
+    let mut lifted = with(
+        found,
+        [
+            ("stale", false.into()),
+            (
+                "settled",
+                object([
+                    ("reasons", reasons.into_iter().collect()),
+                    ("decision", decision.into()),
+                ]),
+            ),
+        ],
+    );
+    if lifted.contains_key("blockers") {
+        lifted.insert("blockers".into(), Vec::<Value>::new().into());
+    }
+    if found.get("import_version") == found.get("version") {
+        lifted.insert("import_version".into(), (version(found)? + 1).into());
+    }
+    Ok(lifted)
+}
+
+/// Writes a piece of knowledge as the owner, and returns its kind.
+fn write(
+    store: &mut Store,
+    id: &str,
+    reason: &str,
+    change: impl FnOnce(&Record) -> Result<Record>,
+) -> Result<&'static str> {
+    for kind in ["entity", RESEARCH_SOURCE, RESEARCH_FINDING] {
+        let found = match store.get(id, Some(kind)) {
+            Err(error) if error.code() == Some("NOT_FOUND") => continue,
+            found => found?,
+        };
+        let (changed, expected) = (change(&found)?, version(&found)?);
+        if kind == "entity" {
+            let changed = with(&changed, [("expected_version", expected.into())]);
+            let base = store.knowledge_version()?;
+            changeset(store, &[changed], base, reason, OWNER)?;
+        } else {
+            store.bump()?;
+            store.put(kind, &changed, Some(expected), OWNER)?;
+        }
+        return Ok(kind);
+    }
+    Err(malformed("answer concerns"))
+}

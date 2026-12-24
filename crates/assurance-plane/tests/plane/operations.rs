@@ -26,16 +26,26 @@ fn shared() -> impl Iterator<Item = &'static Tool> {
 }
 
 #[test]
-fn one_operation_is_added_to_those_of_v2() {
-    assert_eq!(ADDED, ["compile_context"]);
-    assert_eq!(CATALOGUE.len(), shared().count() + 1);
-    let tool = CATALOGUE.last().expect("a tool");
-    assert_eq!(tool.name, "compile_context");
-    assert!(tool.read_only && !tool.local_only);
+fn four_operations_are_added_to_those_of_v2() {
+    let added: Vec<_> = CATALOGUE.iter().skip(shared().count()).collect();
+    let expected = [
+        ("compile_context", true, false),
+        ("open_questions", true, false),
+        ("propose_answer", false, false),
+        ("confirm_answer", false, true),
+    ];
+    assert_eq!(ADDED, expected.map(|(name, ..)| name));
+    let shown = added
+        .iter()
+        .map(|t| (t.name.as_str(), t.read_only, t.local_only));
+    assert_eq!(shown.collect::<Vec<_>>(), expected);
+    for tool in &added {
+        assert_eq!(tool.input_schema["additionalProperties"], false);
+    }
+    let tool = added[0];
     let properties = &tool.input_schema["properties"];
     let names: Vec<&String> = properties.as_object().expect("properties").keys().collect();
     assert_eq!(names, ["task_id", "role", "contract", "budget", "level"]);
-    assert_eq!(tool.input_schema["additionalProperties"], false);
     let roles = ContextContract::role_names().to_vec();
     assert_eq!(properties["role"]["enum"], json!(roles));
 }
@@ -87,11 +97,11 @@ fn arguments_are_refused_in_the_same_words() {
     for local in [true, false] {
         s.step(json!({"do": "call", "name": "no_such", "arguments": {}, "local": local}));
     }
-    for tool in CATALOGUE.iter().filter(|tool| tool.local_only) {
+    for tool in shared().filter(|tool| tool.local_only) {
         s.step(remote(&tool.name, json!({"unknown": 1})));
     }
     let results = run("arguments", s);
-    let denied = CATALOGUE.iter().filter(|tool| tool.local_only).count();
+    let denied = shared().filter(|tool| tool.local_only).count();
     let count = |wanted: &str| results.iter().filter(|r| code(r) == wanted).count();
     assert_eq!(count("PERMISSION_DENIED"), denied);
     assert_eq!(count("UNKNOWN_OPERATION"), 2);

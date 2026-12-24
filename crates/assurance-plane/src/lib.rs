@@ -20,6 +20,7 @@ pub mod knowledge;
 pub mod knowledge_import;
 pub mod measure;
 pub mod plane;
+pub mod questions;
 pub mod record;
 pub mod symbols;
 pub mod verification;

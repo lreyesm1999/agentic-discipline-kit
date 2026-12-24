@@ -26,15 +26,15 @@ use std::sync::Arc;
 
 const ROLE: &str = "backend-implementer";
 
-struct Project {
-    _scratch: Scratch,
-    root: PathBuf,
-    plane: Plane,
-    world: Arc<World>,
+pub struct Project {
+    pub _scratch: Scratch,
+    pub root: PathBuf,
+    pub plane: Plane,
+    pub world: Arc<World>,
 }
 
 impl Project {
-    fn new(label: &str) -> Project {
+    pub fn new(label: &str) -> Project {
         let scratch = Scratch::new(label);
         let (root, _) = ready(&scratch, json!(PASSES));
         let world = json!({"now": 1_700_000_100.5, "ids": 1_000});
@@ -47,22 +47,22 @@ impl Project {
         }
     }
 
-    fn import(&mut self, nodes: &[Value], relations: &[Value]) {
+    pub fn import(&mut self, nodes: &[Value], relations: &[Value]) {
         let report = import(&mut self.plane.store, nodes, relations);
         assert_eq!(report.rejected, []);
     }
 
-    fn id(&self, node: &str) -> String {
+    pub fn id(&self, node: &str) -> String {
         id_of(&self.plane.store, node)
     }
 
     /// A task that names these imported nodes as its requirements.
-    fn task(&mut self, nodes: &[&str]) -> String {
+    pub fn task(&mut self, nodes: &[&str]) -> String {
         let ids: Vec<String> = nodes.iter().map(|node| self.id(node)).collect();
         self.task_on(json!(ids), json!([]))
     }
 
-    fn task_on(&mut self, requirements: Value, context: Value) -> String {
+    pub fn task_on(&mut self, requirements: Value, context: Value) -> String {
         let mut contract = contract(json!(["app.py"]), requirements, json!([]));
         contract["context"] = context;
         let contract = contract.as_object().expect("a contract");
@@ -70,7 +70,7 @@ impl Project {
         task["id"].as_str().expect("an id").to_owned()
     }
 
-    fn owner(&mut self, entity: Value) -> String {
+    pub fn owner(&mut self, entity: Value) -> String {
         let base = self.plane.store.knowledge_version().expect("a version");
         let entity = entity.as_object().expect("an entity").clone();
         let done = knowledge::apply(&mut self.plane.store, &[entity], base, "why", "local");
@@ -93,7 +93,7 @@ impl Project {
         }
     }
 
-    fn compile(&mut self, task: &str, extra: Value) -> Value {
+    pub fn compile(&mut self, task: &str, extra: Value) -> Value {
         self.try_compile(task, extra).expect("a context")
     }
 
@@ -154,16 +154,16 @@ fn check(context: &Value) {
     assert_eq!(context["blocked"]["total"], blocked.count());
 }
 
-fn item<'a>(context: &'a Value, id: &str) -> Option<&'a Value> {
+pub fn item<'a>(context: &'a Value, id: &str) -> Option<&'a Value> {
     let items = context["items"].as_array().expect("items");
     items.iter().find(|item| item["id"] == id)
 }
 
-fn whys(context: &Value, id: &str) -> Value {
+pub fn whys(context: &Value, id: &str) -> Value {
     item(context, id).map_or(Value::Null, |item| item["mandatory"].clone())
 }
 
-fn rule(id: &str, changes: Value) -> Value {
+pub fn rule(id: &str, changes: Value) -> Value {
     let mut row = node(
         id,
         "constraint",

@@ -121,7 +121,7 @@ pub fn id_of(store: &Store, node: &str) -> String {
         .to_owned()
 }
 
-fn codes(findings: &[Finding]) -> Vec<(&str, &str)> {
+pub fn codes(findings: &[Finding]) -> Vec<(&str, &str)> {
     findings.iter().map(|f| (f.id.as_str(), f.code)).collect()
 }
 
@@ -1229,7 +1229,7 @@ fn no_link_is_followed() {
 }
 
 /// Refuses one write to a table, counted from the start of the transaction.
-fn arm(store: &Store, table: &str, write: usize) {
+pub fn arm(store: &Store, table: &str, write: usize) {
     let trigger = |event: &str| {
         format!(
             "CREATE TEMP TRIGGER on_{event} BEFORE {event} ON main.{table} BEGIN

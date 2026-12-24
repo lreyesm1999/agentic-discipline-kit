@@ -50,6 +50,11 @@ pub trait Presenter {
     fn delivers_barred(&self, _node: &KnowledgeNode, _reason: ExclusionReason) -> bool {
         false
     }
+
+    /// Whether the owner has looked at a conflict and both sides stand. It is not reported.
+    fn is_agreed(&self, _conflict: &Contradiction) -> bool {
+        false
+    }
 }
 
 struct Plain;
@@ -210,7 +215,10 @@ pub fn select(request: &Request<'_>) -> Result<Selection, Refusal> {
 pub fn select_as(request: &Request<'_>, presenter: &dyn Presenter) -> Result<Selection, Refusal> {
     // Conflicts are looked for among all the nodes: one with an excluded node still
     // concerns the reader of the selected one.
-    let detection = detect(request.nodes, request.edges)?;
+    let mut detection = detect(request.nodes, request.edges)?;
+    detection
+        .conflicts
+        .retain(|conflict| !presenter.is_agreed(conflict));
     let nodes: BTreeMap<&str, &KnowledgeNode> =
         request.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     let marked = request.mandatory.keys().map(String::as_str);

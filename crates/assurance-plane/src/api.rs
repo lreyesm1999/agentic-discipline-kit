@@ -12,7 +12,7 @@ use crate::assurance::{migration, service};
 use crate::knowledge::{self, Query};
 use crate::plane::{Plane, audit_plan, parallel_safety};
 use crate::record::record;
-use crate::{Record, Result, StoreError, compiled_context, discovery, work, workspaces};
+use crate::{Record, Result, StoreError, compiled_context, discovery, questions, work, workspaces};
 use adk_assurance::ControlError;
 use adk_assurance::error::require;
 use adk_assurance::json::py_repr;
@@ -29,7 +29,12 @@ pub const API_VERSION: &str = "2";
 pub const NOT_PORTED: [&str; 4] = ["doctor", "work_start", "work_derive", "preflight"];
 
 /// Operations of ADK 3 that v2 does not have, described in `additions.json`.
-pub const ADDED: [&str; 1] = ["compile_context"];
+pub const ADDED: [&str; 4] = [
+    "compile_context",
+    "open_questions",
+    "propose_answer",
+    "confirm_answer",
+];
 
 /// Every operation of v2, in its order, and then the added ones.
 pub static CATALOGUE: LazyLock<Vec<Tool>> = LazyLock::new(|| {
@@ -248,6 +253,19 @@ fn dispatch(plane: &mut Plane, name: &str, args: &Arguments, local: bool) -> Res
                     .unwrap_or(Level::L2),
             },
         )?,
+        "open_questions" => questions::open(plane, args.maybe("task_id"), args.integer("limit"))?,
+        "propose_answer" => {
+            let given = questions::Proposal {
+                question_id: args.text("question_id"),
+                fingerprint: args.text("fingerprint"),
+                option: args.text("option"),
+                text: args.maybe("text"),
+                reason,
+                task_id: args.maybe("task_id"),
+            };
+            questions::propose(plane, &given, local)?
+        }
+        "confirm_answer" => questions::confirm(plane, id, reason)?,
         "get_ready_tasks" => return Ok(values(plane.ready_tasks()?)),
         "task_list" => return Ok(plane.status()?["tasks"].clone()),
         "agent_join" => plane.join(args.text("name"), &args.texts("capabilities"))?,

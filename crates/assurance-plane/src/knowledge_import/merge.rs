@@ -7,6 +7,7 @@ use super::plan::{
 use super::{Finding, MAX_STORED_FINDINGS, Report, Subject};
 use crate::contract::entity_contract;
 use crate::knowledge::target_graph;
+use crate::questions::is_settled;
 use crate::record::{list, record, text, version, with};
 use crate::{Record, Result, Store};
 use adk_assurance::json::{encode, object};
@@ -173,7 +174,22 @@ fn next(
     let mut keep = |id: &str, subject, code, detail| {
         kept.push(Finding::new(subject, id, code, detail));
     };
+    // The same content seen at another commit, or only stamped again, is not a new version.
+    let same = before.filter(|before| {
+        before["origin"]["content_hash"] == item.content["origin"]["content_hash"]
+    });
     let mut blockers: BTreeSet<&str> = item.blockers.clone();
+    // The owner answered for this text and for no other.
+    if let Some(same) = same {
+        blockers.retain(|blocker| {
+            let settled = is_settled(same, blocker);
+            if settled {
+                let detail = format!("The owner settled {blocker} for this same text");
+                keep(&item.id, item.subject, "BLOCK_SETTLED", detail);
+            }
+            !settled
+        });
+    }
     for blocker in previous("blockers")?.iter().filter_map(Value::as_str) {
         if blockers.insert(blocker) {
             let detail = format!("The export no longer says {blocker}; only the owner clears it");
@@ -200,10 +216,6 @@ fn next(
         let detail = "The export no longer has this relation";
         keep(&name, Subject::Relation, "RELATION_KEPT", detail.into());
     }
-    // The same content seen at another commit, or only stamped again, is not a new version.
-    let same = before.filter(|before| {
-        before["origin"]["content_hash"] == item.content["origin"]["content_hash"]
-    });
     Ok(with(
         same.unwrap_or(&item.content),
         [

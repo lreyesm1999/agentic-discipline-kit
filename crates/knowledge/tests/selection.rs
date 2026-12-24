@@ -3,11 +3,13 @@
 use adk_assurance::ControlError;
 use adk_assurance::json::{encode, sha256_hex};
 use adk_knowledge::contract::ContextContract;
-use adk_knowledge::contradictions::{NoticeKind, detect};
+use adk_knowledge::contradictions::{Contradiction, NoticeKind, detect};
 use adk_knowledge::delta::Delta;
 use adk_knowledge::firewall::exclusion;
 use adk_knowledge::model::{EpistemicType, KnowledgeEdge, KnowledgeNode};
-use adk_knowledge::select::{Item, Reason, Refusal, Request, Selection, select};
+use adk_knowledge::select::{
+    Item, Presenter, Reason, Refusal, Request, Selection, select, select_as,
+};
 use adk_knowledge::view::{Level, Mandatory, at_level, raw_sources, whole};
 use proptest::prelude::*;
 use proptest::sample::select as pick;
@@ -26,8 +28,8 @@ struct Case {
 }
 
 impl Case {
-    fn select(&self) -> Result<Selection, Refusal> {
-        select(&Request {
+    fn request(&self) -> Request<'_> {
+        Request {
             root: "N0",
             nodes: &self.nodes,
             edges: &self.edges,
@@ -35,7 +37,11 @@ impl Case {
             contract: &self.contract,
             budget_bytes: self.budget,
             level: self.level,
-        })
+        }
+    }
+
+    fn select(&self) -> Result<Selection, Refusal> {
+        select(&self.request())
     }
 
     fn is_mandatory(&self, id: &str) -> bool {
@@ -479,6 +485,33 @@ fn a_recorded_decision_is_reported_with_the_conflict_it_claims_to_settle() {
     assert_eq!(selection.conflicts, [conflict]);
     assert_eq!(selection.notices.len(), 1);
     assert_eq!(selection.notices[0].kind, NoticeKind::ResolutionNotAccepted);
+}
+
+/// The owner looked at the conflicts with one node.
+struct Agreed(&'static str);
+
+impl Presenter for Agreed {
+    fn is_agreed(&self, conflict: &Contradiction) -> bool {
+        conflict.node_ids.iter().any(|id| id == self.0)
+    }
+}
+
+#[test]
+fn a_conflict_the_caller_calls_agreed_is_not_reported() {
+    let says = |id: &str, value: u32| {
+        let mut node = plain(id, "requirement", id);
+        let payload = json!({"topic": "limit", "value": value});
+        node.payload = payload.as_object().expect("an object").clone();
+        node
+    };
+    let case = simple(vec![says("N0", 1), says("N1", 2), says("N2", 3)], &[]);
+    let pairs = |selection: Selection| -> Vec<[String; 2]> {
+        let conflicts = selection.conflicts.into_iter();
+        conflicts.map(|conflict| conflict.node_ids).collect()
+    };
+    assert_eq!(pairs(case.select().expect("a selection")).len(), 3);
+    let selection = select_as(&case.request(), &Agreed("N2")).expect("a selection");
+    assert_eq!(pairs(selection), [["N0", "N1"].map(str::to_owned)]);
 }
 
 #[test]
