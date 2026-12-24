@@ -4,18 +4,18 @@
 use adk_assurance::ControlError;
 use adk_assurance::authority::Authority;
 use adk_assurance::error::require;
-use adk_assurance::json::py_blank;
+use adk_assurance::json::{object as json_object, py_blank};
 use serde_json::{Map, Value};
 
 /// Payload `origin` of a statement an agent extracted from prose.
 pub const EXTRACTED: &str = "discovery_extraction";
 
 macro_rules! named {
-    ($(#[$doc:meta])* $name:ident { $($variant:ident = $text:literal),+ $(,)? }) => {
+    ($(#[$doc:meta])* $name:ident { $($(#[$note:meta])* $variant:ident = $text:literal),+ $(,)? }) => {
         $(#[$doc])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum $name {
-            $($variant),+
+            $($(#[$note])* $variant),+
         }
 
         impl $name {
@@ -33,6 +33,8 @@ macro_rules! named {
         }
     };
 }
+
+pub(crate) use named;
 
 named! {
     /// How far a statement reaches.
@@ -138,6 +140,17 @@ impl Origin {
     }
 }
 
+impl Origin {
+    pub fn to_json(&self) -> Value {
+        json_object([
+            ("repo", self.repo.as_str().into()),
+            ("commit", self.commit.as_str().into()),
+            ("node_id", self.node_id.as_str().into()),
+            ("content_hash", self.content_hash.as_str().into()),
+        ])
+    }
+}
+
 /// What ADK lets a knowledge node claim.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Standing {
@@ -161,6 +174,8 @@ pub struct KnowledgeNode {
     pub confidence: Ratio,
     pub applicability: Ratio,
     pub freshness: Freshness,
+    /// 0 to 100, as the source declares it. It only orders optional knowledge.
+    pub priority: u8,
     pub source_ids: Vec<String>,
     pub superseded_by: Option<String>,
     pub payload: Map<String, Value>,
@@ -180,14 +195,22 @@ impl KnowledgeNode {
             domain: text(record, "domain")?,
             tier: match record.get("tier") {
                 None => Tier::Project,
-                Some(_) => named(record, "tier", Tier::parse)?,
+                Some(_) => known(record, "tier", Tier::parse)?,
             },
             scope_id: optional_text(record, "scope_id")?,
-            status: named(record, "status", NodeStatus::parse)?,
-            epistemic_type: named(record, "epistemic_type", EpistemicType::parse)?,
+            status: known(record, "status", NodeStatus::parse)?,
+            epistemic_type: known(record, "epistemic_type", EpistemicType::parse)?,
             confidence: ratio(record, "confidence")?,
             applicability: ratio(record, "applicability")?,
-            freshness: named(record, "freshness", Freshness::parse)?,
+            freshness: known(record, "freshness", Freshness::parse)?,
+            priority: match record.get("priority") {
+                None => 50,
+                Some(value) => value
+                    .as_u64()
+                    .and_then(|p| u8::try_from(p).ok())
+                    .filter(|p| *p <= 100)
+                    .ok_or_else(|| invalid("priority", "an integer from 0 to 100"))?,
+            },
             source_ids: texts(record, "source_ids")?,
             superseded_by: optional_text(record, "superseded_by")?,
             payload: object(record, "payload")?,
@@ -204,6 +227,40 @@ impl KnowledgeNode {
             "task knowledge must name its scope_id",
         )?;
         Ok(node)
+    }
+
+    /// Whether the type reports what a source says, so it must name one.
+    pub fn is_sourced(&self) -> bool {
+        matches!(
+            self.kind.as_str(),
+            "evidence" | "research_finding" | "feedback_signal"
+        )
+    }
+
+    /// The whole node, as [`KnowledgeNode::from_json`] reads it.
+    pub fn to_json(&self) -> Value {
+        let mut record = json_object([
+            ("id", self.id.as_str().into()),
+            ("type", self.kind.as_str().into()),
+            ("title", self.title.as_str().into()),
+            ("statement", self.statement.as_str().into()),
+            ("domain", self.domain.as_str().into()),
+            ("tier", self.tier.as_str().into()),
+            ("scope_id", self.scope_id.clone().into()),
+            ("status", self.status.as_str().into()),
+            ("epistemic_type", self.epistemic_type.as_str().into()),
+            ("confidence", self.confidence.get().into()),
+            ("applicability", self.applicability.get().into()),
+            ("freshness", self.freshness.as_str().into()),
+            ("priority", self.priority.into()),
+            ("source_ids", self.source_ids.clone().into()),
+            ("superseded_by", self.superseded_by.clone().into()),
+            ("payload", self.payload.clone().into()),
+        ]);
+        if let Some(origin) = &self.origin {
+            record["origin"] = origin.to_json();
+        }
+        record
     }
 
     /// The authority a node enters ADK with.
@@ -250,11 +307,11 @@ impl KnowledgeEdge {
     }
 }
 
-fn invalid(key: &str, expected: &str) -> ControlError {
+pub(crate) fn invalid(key: &str, expected: &str) -> ControlError {
     ControlError::new("INVALID_KNOWLEDGE", format!("{key} must be {expected}"))
 }
 
-fn text(record: &Value, key: &str) -> Result<String, ControlError> {
+pub(crate) fn text(record: &Value, key: &str) -> Result<String, ControlError> {
     let value = record.get(key).and_then(Value::as_str);
     value.map(str::to_owned).ok_or_else(|| invalid(key, "text"))
 }
@@ -266,7 +323,7 @@ fn optional_text(record: &Value, key: &str) -> Result<Option<String>, ControlErr
     }
 }
 
-fn texts(record: &Value, key: &str) -> Result<Vec<String>, ControlError> {
+pub(crate) fn texts(record: &Value, key: &str) -> Result<Vec<String>, ControlError> {
     let Some(value) = record.get(key) else {
         return Ok(Vec::new());
     };
@@ -289,14 +346,14 @@ fn object(record: &Value, key: &str) -> Result<Map<String, Value>, ControlError>
     }
 }
 
-fn ratio(record: &Value, key: &str) -> Result<Ratio, ControlError> {
+pub(crate) fn ratio(record: &Value, key: &str) -> Result<Ratio, ControlError> {
     let value = record.get(key).and_then(Value::as_f64);
     value
         .and_then(Ratio::new)
         .ok_or_else(|| invalid(key, "a number between 0 and 1"))
 }
 
-fn named<T>(record: &Value, key: &str, parse: fn(&str) -> Option<T>) -> Result<T, ControlError> {
+fn known<T>(record: &Value, key: &str, parse: fn(&str) -> Option<T>) -> Result<T, ControlError> {
     let value = record.get(key).and_then(Value::as_str);
     value
         .and_then(parse)

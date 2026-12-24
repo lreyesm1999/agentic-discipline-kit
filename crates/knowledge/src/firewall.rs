@@ -92,11 +92,7 @@ pub fn exclusion(node: &KnowledgeNode, rules: &FirewallRules) -> Option<Exclusio
             return Some(ExclusionReason::TechnologyMismatch);
         }
     }
-    let sourced = matches!(
-        node.kind.as_str(),
-        "evidence" | "research_finding" | "feedback_signal"
-    );
-    if rules.require_provenance && sourced && node.source_ids.is_empty() {
+    if rules.require_provenance && node.is_sourced() && node.source_ids.is_empty() {
         return Some(ExclusionReason::MissingProvenance);
     }
     let declared = matches!(

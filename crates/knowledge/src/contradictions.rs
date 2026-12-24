@@ -3,10 +3,11 @@
 //! Every contradiction found stays open. Settling one is the owner's operation in the
 //! control plane, so a decision recorded in the knowledge itself is only reported.
 
+use crate::graph::Neighbours;
 use crate::model::{KnowledgeEdge, KnowledgeNode, NodeStatus};
 use crate::window::Window;
 use adk_assurance::ControlError;
-use adk_assurance::json::{py_eq, py_isspace, py_str, sha256_hex};
+use adk_assurance::json::{object, py_eq, py_isspace, py_str, sha256_hex};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -54,6 +55,23 @@ impl Contradiction {
         let digest = sha256_hex(text.as_bytes());
         format!("CONFLICT-{}", digest[..12].to_uppercase())
     }
+
+    /// The id the source gives to a decision about this conflict.
+    pub fn decision_id(&self) -> String {
+        format!("ADR-{}", self.id())
+    }
+
+    pub fn to_json(&self) -> Value {
+        object([
+            ("id", self.id().into()),
+            ("topic", self.topic.as_str().into()),
+            ("node_ids", self.node_ids.to_vec().into()),
+            ("values", self.values.clone().into()),
+            ("kind", self.kind.as_str().into()),
+            ("status", "unresolved".into()),
+            ("affected", self.affected.clone().into()),
+        ])
+    }
 }
 
 /// Something the caller must know because the conflicts alone do not show it.
@@ -71,11 +89,31 @@ pub enum NoticeKind {
     StaleNotCompared,
 }
 
+impl NoticeKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NoticeKind::MalformedWindow => "malformed_window",
+            NoticeKind::ModelReviewNotEvaluated => "model_review_not_evaluated",
+            NoticeKind::ResolutionNotAccepted => "resolution_not_accepted",
+            NoticeKind::StaleNotCompared => "stale_not_compared",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Notice {
     pub kind: NoticeKind,
     /// Ids of the nodes concerned.
     pub node_ids: Vec<String>,
+}
+
+impl Notice {
+    pub fn to_json(&self) -> Value {
+        object([
+            ("notice", self.kind.as_str().into()),
+            ("node_ids", self.node_ids.clone().into()),
+        ])
+    }
 }
 
 /// Both lists are sorted and do not depend on the input order.
@@ -104,7 +142,8 @@ pub fn detect(nodes: &[KnowledgeNode], edges: &[KnowledgeEdge]) -> Result<Detect
         .collect();
     let mut notices = BTreeSet::new();
     let mut found = Findings {
-        affected: Affected::new(&all, edges),
+        nodes: &all,
+        neighbours: Neighbours::new(|id| all.contains_key(id), edges),
         pairs: BTreeMap::new(),
     };
 
@@ -179,7 +218,7 @@ pub fn detect(nodes: &[KnowledgeNode], edges: &[KnowledgeEdge]) -> Result<Detect
 
     let conflicts: Vec<Contradiction> = found.pairs.into_values().collect();
     for conflict in &conflicts {
-        let settled = format!("ADR-{}", conflict.id());
+        let settled = conflict.decision_id();
         let decision = supported.get(settled.as_str());
         if decision.is_some_and(|d| !d.status.is_stale()) {
             notices.insert(notice(NoticeKind::ResolutionNotAccepted, [&settled]));
@@ -227,7 +266,8 @@ fn overlapping<'a>(group: &[&'a KnowledgeNode]) -> Vec<(&'a KnowledgeNode, &'a K
 }
 
 struct Findings<'a> {
-    affected: Affected<'a>,
+    nodes: &'a BTreeMap<&'a str, &'a KnowledgeNode>,
+    neighbours: Neighbours<'a>,
     pairs: BTreeMap<[String; 2], Contradiction>,
 }
 
@@ -245,53 +285,21 @@ impl Findings<'_> {
         if self.pairs.contains_key(&node_ids) {
             return;
         }
+        let [a, b] = &node_ids;
+        // Ids come out in order.
+        let near = self.neighbours.within(&[a, b], AFFECTED_DEPTH);
+        let affected = near
+            .into_keys()
+            .filter(|id| matches!(self.nodes[id].kind.as_str(), "task" | "acceptance_test"))
+            .map(str::to_owned)
+            .collect();
         let conflict = Contradiction {
             topic: topic.to_owned(),
             values,
             kind,
-            affected: self.affected.near(&node_ids),
+            affected,
             node_ids: node_ids.clone(),
         };
         self.pairs.insert(node_ids, conflict);
-    }
-}
-
-struct Affected<'a> {
-    nodes: &'a BTreeMap<&'a str, &'a KnowledgeNode>,
-    neighbours: BTreeMap<&'a str, Vec<&'a str>>,
-}
-
-impl<'a> Affected<'a> {
-    fn new(nodes: &'a BTreeMap<&'a str, &'a KnowledgeNode>, edges: &'a [KnowledgeEdge]) -> Self {
-        let mut neighbours: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-        for edge in edges {
-            let (source, target) = (edge.source.as_str(), edge.target.as_str());
-            if nodes.contains_key(source) && nodes.contains_key(target) {
-                neighbours.entry(source).or_default().push(target);
-                neighbours.entry(target).or_default().push(source);
-            }
-        }
-        Affected { nodes, neighbours }
-    }
-
-    fn near(&self, roots: &[String; 2]) -> Vec<String> {
-        // Searching from both roots at once reaches what two separate searches reach.
-        let mut seen: BTreeSet<&str> = roots.iter().map(String::as_str).collect();
-        let mut frontier: Vec<&str> = seen.iter().copied().collect();
-        for _ in 0..AFFECTED_DEPTH {
-            let mut next = Vec::new();
-            for id in frontier {
-                for &other in self.neighbours.get(id).into_iter().flatten() {
-                    if seen.insert(other) {
-                        next.push(other);
-                    }
-                }
-            }
-            frontier = next;
-        }
-        seen.into_iter()
-            .filter(|id| matches!(self.nodes[*id].kind.as_str(), "task" | "acceptance_test"))
-            .map(str::to_owned)
-            .collect()
     }
 }

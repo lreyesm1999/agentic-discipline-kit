@@ -3,13 +3,16 @@
 
 use adk_knowledge::ControlError;
 use adk_knowledge::constraints::compile;
+use adk_knowledge::contract::ContextContract;
 use adk_knowledge::contradictions::{Detection, NoticeKind, detect};
 use adk_knowledge::firewall::{FirewallRules, exclusion};
 use adk_knowledge::model::{KnowledgeEdge, KnowledgeNode, Ratio};
 use adk_knowledge::scoring::{ApplicabilityFactors, EvidenceFactors};
+use adk_knowledge::select::{Reason, Refusal, Request, select};
+use adk_knowledge::view::{Level, at_level};
 use adk_knowledge::window::Window;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -119,31 +122,78 @@ fn windows(input: &Value) -> Value {
     window("left").overlaps(&window("right")).into()
 }
 
-fn detection(input: &Value) -> Detection {
+fn graph(input: &Value) -> (Vec<KnowledgeNode>, Vec<KnowledgeEdge>) {
     let records = |key: &str| input[key].as_array().expect("a list").iter();
-    let nodes: Vec<KnowledgeNode> = records("nodes").map(node).collect();
-    let edges: Vec<KnowledgeEdge> = records("edges")
-        .map(|e| KnowledgeEdge::from_json(e).expect("a valid edge"))
-        .collect();
+    let edges = records("edges").map(|e| KnowledgeEdge::from_json(e).expect("a valid edge"));
+    (records("nodes").map(node).collect(), edges.collect())
+}
+
+fn detection(input: &Value) -> Detection {
+    let (nodes, edges) = graph(input);
     detect(&nodes, &edges).expect("unique ids")
 }
 
 fn contradictions(input: &Value) -> Value {
     let conflicts = detection(input).conflicts;
-    conflicts
-        .iter()
-        .map(|c| {
-            json!({
-                "id": c.id(),
-                "topic": c.topic,
-                "node_ids": c.node_ids,
-                "values": c.values,
-                "kind": c.kind.as_str(),
-                "status": "unresolved",
-                "affected": c.affected,
-            })
-        })
-        .collect()
+    conflicts.iter().map(|c| c.to_json()).collect()
+}
+
+/// The words of Python for the reasons both sides have.
+fn python_reason(reason: &Reason) -> String {
+    match reason {
+        Reason::Duplicate { .. } => "semantic duplicate".into(),
+        other => other.to_string(),
+    }
+}
+
+fn selection(input: &Value) -> Value {
+    let (nodes, edges) = graph(input);
+    let contract = ContextContract::from_json(&input["contract"]).expect("a valid contract");
+    let selected = select(&Request {
+        root: "T",
+        nodes: &nodes,
+        edges: &edges,
+        mandatory: &BTreeMap::new(),
+        contract: &contract,
+        budget_bytes: contract.budget_bytes(),
+        level: Level::L2,
+    });
+    let selected = match selected {
+        Ok(selected) => selected,
+        Err(Refusal::Excluded(items)) => {
+            let items = items
+                .iter()
+                .map(|(id, reason)| json!([id, reason.to_string()]));
+            return json!({"refused": items.collect::<Value>()});
+        }
+        Err(other) => panic!("{other:?}"),
+    };
+    let optional = selected.items.iter().filter(|i| i.mandatory.is_none());
+    let scores: BTreeMap<&str, Option<f64>> = optional.map(|i| (i.id.as_str(), i.score)).collect();
+    let excluded = selected.excluded.iter();
+    let mut excluded: Vec<[String; 2]> = excluded
+        .map(|(id, reason)| [id.clone(), python_reason(reason)])
+        .collect();
+    for unmet in &selected.unmet {
+        assert!(!unmet.by_budget);
+        let reason = "required type missing from reachable graph";
+        excluded.push([format!("TYPE:{}", unmet.kind), reason.into()]);
+    }
+    excluded.sort();
+    json!({
+        "scores": scores,
+        "excluded": excluded,
+        "blocking_unknowns": selected.blocking_unknowns,
+    })
+}
+
+/// Without the title and the authority, which only ADK shows.
+fn view(input: &Value) -> Value {
+    let level = Level::parse(input["level"].as_str().expect("a level")).expect("a known level");
+    let mut view = at_level(&node(&input["node"]), level);
+    let fields = view.as_object_mut().expect("an object");
+    assert!(fields.remove("title").is_some() && fields.remove("authority").is_some());
+    view
 }
 
 #[test]
@@ -154,6 +204,8 @@ fn every_vector_gives_the_recorded_result() {
     met.extend(replay("constraints", 100, constraints));
     met.extend(replay("windows", 300, windows));
     met.extend(replay("contradictions", 90, contradictions));
+    met.extend(replay("selection", 85, selection));
+    met.extend(replay("views", 14, view));
 
     // Nothing deviates without a listed reason, and no listed deviation is imaginary.
     let list = load("deviations");

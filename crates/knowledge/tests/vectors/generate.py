@@ -15,11 +15,14 @@ import random
 import subprocess
 import sys
 import tempfile
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 import agentic_intelligence
+from agentic_intelligence.compiler import ContextCompiler
 from agentic_intelligence.contradictions import ContradictionDetector, operand_fingerprint
+from agentic_intelligence.disclosure import ContextDisclosure
 from agentic_intelligence.executable_constraints import ConstraintCompiler
 from agentic_intelligence.firewall import ContextFirewall
 from agentic_intelligence.models import ContextContract, KnowledgeEdge, KnowledgeNode
@@ -97,6 +100,48 @@ DEVIATIONS = {
         False,
         "Rust refuses a node with an absent or unknown status, epistemic type or freshness, "
         "or a ratio outside 0..1. In Python the schema of the store does it, not the models.",
+    ),
+    "root-not-exempt": (
+        True,
+        "Python selects the root whatever the firewall says. Rust refuses the selection and "
+        "names the item and the reason, as for any other mandatory item.",
+    ),
+    "narrow-duplicates": (
+        True,
+        "Python drops any later node with the same words, even of another type or when the "
+        "first one was itself excluded, so the statement can vanish. Rust compares admitted "
+        "nodes of one type, domain, kind of statement and payload, and keeps the best ranked.",
+    ),
+    "out-of-reach-listed": (
+        True,
+        "Python says nothing about nodes it did not reach from the root. Rust lists them "
+        "among the excluded.",
+    ),
+    "byte-budget": (
+        False,
+        "Python decides in tokens, estimated from characters, and can leave out a mandatory "
+        "constraint. Rust decides in encoded bytes, counts the conflicts that travel along, "
+        "and refuses when mandatory content does not fit.",
+    ),
+    "score-ties": (
+        False,
+        "Python keeps equal scores in traversal order. Rust orders them by id.",
+    ),
+    "tagged-knowledge": (
+        False,
+        "Python adds unconnected nodes that share a tag with the task. Rust selects what the "
+        "edges reach or the caller marks; matching tags is left to the caller.",
+    ),
+    "view-per-item": (
+        False,
+        "Python levels choose which types of item a whole pack shows. Rust levels choose how "
+        "much of each optional item is shown, so nothing selected is hidden. Views also carry "
+        "the title and the authority ADK gives the node.",
+    ),
+    "source-rows": (
+        False,
+        "Python adds the URI and licence of each source at L3. Rust gives source ids and the "
+        "exact origin; the caller holds the source nodes.",
     ),
     "duplicate-ids": (
         False,
@@ -622,6 +667,195 @@ def contradiction_cases() -> list[dict]:
     return cases
 
 
+# --- selection and views ---------------------------------------------------------------
+
+
+def with_store(nodes: list[dict], edges: list[dict], use: Any) -> Any:
+    with tempfile.TemporaryDirectory() as folder:
+        store = KnowledgeStore(Path(folder) / "state.db")
+        try:
+            store.import_nodes(KnowledgeNode(**record) for record in nodes)
+            store.import_edges(KnowledgeEdge(**record) for record in edges)
+            return use(store)
+        finally:
+            store.close()
+
+
+def compiled(nodes: list[dict], edges: list[dict], contract: dict) -> dict:
+    pack = with_store(
+        nodes,
+        edges,
+        lambda store: ContextCompiler(store).compile("T", ContextContract(**contract)),
+    )
+    return {
+        "scores": {i.node.id: i.score for i in pack.items if i.node.id != "T"},
+        "excluded": sorted([item["id"], item["reason"]] for item in pack.excluded),
+        "blocking_unknowns": pack.blocking_unknowns,
+    }
+
+
+def selection_cases() -> list[dict]:
+    roles = [json.loads(text) for text in role_contracts().values()]
+    cases = []
+
+    def task(**changes: Any) -> dict:
+        return node("T", "task", status="approved", confidence=0.9, **changes)
+
+    def rule(node_id: str, words: str, **changes: Any) -> dict:
+        return node(node_id, changes.pop("kind", "requirement"), statement=words, **changes)
+
+    def add(
+        name: str,
+        nodes: list[dict],
+        edges: list[dict],
+        deviation: str = "",
+        rust: Any = None,
+        **changes: Any,
+    ) -> None:
+        # The budget is ample: the two sides measure it differently.
+        contract = asdict(ContextContract(max_tokens=1_000_000)) | changes
+        given = {"nodes": nodes, "edges": edges, "contract": contract}
+        if callable(rust):
+            rust = rust(contract)
+        cases.append(case(name, given, compiled(nodes, edges, contract), deviation, rust))
+
+    def linked(*ids: str) -> list[dict]:
+        return [edge("T", node_id, "uses") for node_id in ids]
+
+    add("the root alone", [task()], [], required_types=["requirement", "task"])
+    asks = task(payload={"required_context_types": ["risk", "note"]})
+    add("types the task asks for", [asks, node("A", "risk")], linked("A"))
+    path = [task(), node("A"), node("B"), node("C"), node("D")]
+    steps = [edge("A", "T", "uses"), edge("A", "B", "uses"), edge("C", "B", "uses")]
+    far = {**steps[0], "source": "C", "target": "D"}
+    for depth in (3, 4):
+        reached = compiled(path[:4], steps, asdict(ContextContract()))
+        row = ["D", "out of reach of the root"]
+        listed = {**reached, "excluded": [*reached["excluded"], row]}
+        extra = ("out-of-reach-listed", listed) if depth == 3 else ()
+        add(f"four steps, depth {depth}", path, [*steps, far], *extra, max_depth=depth)
+    same = [task(), rule("A", "Refunds take  ten days"), rule("B", " refunds TAKE\tten days ")]
+    add("the same words", same, linked("A", "B"))
+    for name, first in (
+        ("the same words, another type", rule("A", "Refunds take ten days", kind="risk")),
+        ("the same words, excluded first", rule("A", "Refunds take ten days", freshness="stale")),
+    ):
+        apart = [task(), first, rule("B", "Another text")]
+        add(
+            name,
+            [task(), first, same[2]],
+            linked("A", "B"),
+            "narrow-duplicates",
+            lambda contract, apart=apart: compiled(apart, linked("A", "B"), contract),
+        )
+    refused = {"refused": [["T", "status=contradicted"]]}
+    broken = [{**task(), "status": "contradicted"}, node("A")]
+    add("a contradicted root", broken, linked("A"), "root-not-exempt", refused)
+
+    rivals = [rule(i, f"Limit {i}", payload={"topic": "limit", "value": i}) for i in ("A", "B")]
+    conflict = detect(rivals, [])[0]["id"]
+    payload = {
+        "conflict_id": conflict,
+        "chosen_node_id": "A",
+        "decided_by": "example",
+        "reason": "synthetic",
+        "decision_authority": "explicit_user_answer",
+        "operand_hashes": {record["id"]: fingerprint(record) for record in rivals},
+    }
+    name = f"ADR-{conflict}"
+    changes = {"status": "approved", "epistemic_type": "user_decision"}
+    decided = [task(), *rivals, node(name, "decision", payload=payload, **changes)]
+    plain = [task(), *rivals, node(name, "decision", **changes)]
+    add(
+        "a recorded decision",
+        decided,
+        linked("A", "B", name),
+        "resolution-not-accepted",
+        lambda contract: compiled(plain, linked("A", "B", name), contract),
+    )
+
+    pick = random.Random(313)
+    kinds = [
+        "constraint",
+        "requirement",
+        "business_rule",
+        "invariant",
+        "acceptance_test",
+        "decision",
+        "risk",
+        "pattern",
+        "anti_pattern",
+        "evidence",
+        "research_finding",
+        "note",
+        "raw_source",
+    ]
+    for index in range(80):
+        role = roles[index % len(roles)]
+        nodes, edges = [task()], []
+        for number in range(pick.randint(1, 10)):
+            nodes.append(
+                node(
+                    f"N{number}",
+                    pick.choice(kinds),
+                    status=pick.choice(["approved", "discovered", "contradicted", "ambiguous"]),
+                    epistemic_type=pick.choice(EPISTEMIC),
+                    confidence=round(1 - pick.random() ** 2, 3),
+                    applicability=round(1 - pick.random() ** 3, 3),
+                    freshness=pick.choice(["high", "high", "low", "stale"]),
+                    priority=pick.randint(0, 100),
+                    source_ids=pick.choice([[], ["SOURCE-1"]]),
+                )
+            )
+            ends = [nodes[-1]["id"], pick.choice(nodes[:-1])["id"]]
+            pick.shuffle(ends)
+            edges.append(edge(*ends, "uses"))
+        add(
+            f"{role['name']} {index}",
+            nodes,
+            edges,
+            **{
+                key: value
+                for key, value in role.items()
+                if key not in ("name", "max_tokens", "max_depth")
+            },
+            max_depth=12,
+            include_blocking_unknowns=pick.random() < 0.7,
+        )
+    return cases
+
+
+def view_cases() -> list[dict]:
+    cases = []
+    found = {"evidence_locations": {"SOURCE-1": "section:3"}, "locator": "p. 4", "other": 1}
+    for kind in ("requirement", "risk", "evidence", "research_finding", "feedback_signal"):
+        for payload in ({}, found):
+            shown = node("A", kind, source_ids=["SOURCE-1"], payload=payload)
+            nodes = [node("T", "task"), shown]
+            edges = [edge("T", "A", "uses")]
+
+            def rows(store: KnowledgeStore, level: str) -> dict | None:
+                pack = ContextCompiler(store).compile("T", ContextContract())
+                view = ContextDisclosure(store).render(pack, level)
+                parts = ("domain_context", "task_context", "evidence")
+                items = [item for part in parts for item in view.get(part, [])]
+                return next((item for item in items if item["id"] == "A"), None)
+
+            for level in ("L2", "L3"):
+                python = with_store(nodes, edges, lambda store, at=level: rows(store, at))
+                # Python hides evidence at L2, see view-per-item.
+                if python is not None:
+                    name = f"{kind} at {level}, {len(payload)} payload fields"
+                    cases.append(case(name, {"node": shown, "level": level}, python))
+    return cases
+
+
+def role_contracts() -> dict[str, str]:
+    """The role contracts of the source, exactly as they are."""
+    folder = Path(agentic_intelligence.__file__).resolve().parent / "contracts"
+    return {path.name: path.read_text(encoding="utf-8") for path in sorted(folder.glob("*.json"))}
+
+
 def render(kind: str, field: str, items: list[Any]) -> str:
     header = {
         "format": "adk-knowledge-vectors/1",
@@ -653,10 +887,15 @@ def main() -> int:
         ("constraints", constraint_cases),
         ("windows", window_cases),
         ("contradictions", contradiction_cases),
+        ("selection", selection_cases),
+        ("views", view_cases),
     ):
         cases = build()
         files[f"{kind}.json"] = render(kind, "cases", cases)
         print(f"{kind}: {len(cases)} cases")
+    contracts = FOLDER.parents[1] / "contracts"
+    contracts.mkdir(exist_ok=True)
+    files |= {f"../../contracts/{name}": text for name, text in role_contracts().items()}
     different = []
     for name, text in files.items():
         path = FOLDER / name

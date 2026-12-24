@@ -9,10 +9,15 @@
 //! see [`model::KnowledgeNode::standing`].
 
 pub mod constraints;
+pub mod contract;
 pub mod contradictions;
+pub mod delta;
 pub mod firewall;
+mod graph;
 pub mod model;
 pub mod scoring;
+pub mod select;
+pub mod view;
 pub mod window;
 
 pub use adk_assurance::ControlError;
