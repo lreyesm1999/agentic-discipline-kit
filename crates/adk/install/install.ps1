@@ -10,10 +10,39 @@ if ($digest -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $binary -A
     throw 'The packaged ADK executable did not match its SHA-256 checksum.'
 }
 
-$operation = if ($Uninstall) { 'uninstall' } else { 'install' }
 $directory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BinDir)
-& $binary $operation --bin-dir $directory
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$destination = Join-Path $directory 'adk.exe'
+$existing = Get-Item -LiteralPath $destination -Force -ErrorAction SilentlyContinue
+if ($existing) {
+    # Only the exact executable of this package is ever kept or removed.
+    if ($existing.PSIsContainer -or
+        ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $digest) {
+        throw 'The destination belongs to another installation; choose a different directory or use its original package.'
+    }
+    if ($Uninstall) {
+        Remove-Item -LiteralPath $destination
+        Write-Host "Removed $destination"
+    } else {
+        Write-Host "Already installed at $destination"
+    }
+} elseif ($Uninstall) {
+    Write-Host "No installation at $destination"
+} else {
+    [void][IO.Directory]::CreateDirectory($directory)
+    $staged = Join-Path $directory ('.adk-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [IO.File]::Copy($binary, $staged)
+        if ((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ne $digest) {
+            throw 'The copy of the ADK executable was incomplete.'
+        }
+        # A move never leaves half a file, and fails if something took the name meanwhile.
+        [IO.File]::Move($staged, $destination)
+    } finally {
+        [IO.File]::Delete($staged)
+    }
+    Write-Host "Installed $destination"
+}
 
 if (-not $Uninstall) {
     if (($env:Path -split ';') -notcontains $directory) {

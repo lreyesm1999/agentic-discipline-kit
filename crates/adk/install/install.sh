@@ -20,6 +20,11 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
+case "$bin_dir" in
+    /*) ;;
+    *) bin_dir="$PWD/$bin_dir" ;;
+esac
+
 binary="$package_dir/adk"
 expected=$(cat "$package_dir/adk.sha256")
 if command -v sha256sum >/dev/null 2>&1; then
@@ -33,7 +38,33 @@ if [ "${#expected}" -ne 64 ] || [ "$actual" != "$expected" ]; then
     exit 1
 fi
 
-"$binary" "$operation" --bin-dir "$bin_dir"
+destination="$bin_dir/adk"
+if [ -e "$destination" ] || [ -L "$destination" ]; then
+    # Only the exact executable of this package is ever kept or removed.
+    if [ -L "$destination" ] || [ ! -f "$destination" ] || ! cmp -s -- "$binary" "$destination"; then
+        echo 'The destination belongs to another installation; choose a different directory or use its original package.' >&2
+        exit 1
+    fi
+    if [ "$operation" = uninstall ]; then
+        rm -- "$destination"
+        printf 'Removed %s\n' "$destination"
+    else
+        printf 'Already installed at %s\n' "$destination"
+    fi
+elif [ "$operation" = uninstall ]; then
+    printf 'No installation at %s\n' "$destination"
+else
+    mkdir -p -- "$bin_dir"
+    staged=$(mktemp "$bin_dir/.adk-XXXXXX")
+    trap 'rm -f -- "$staged"' EXIT
+    trap 'exit 1' HUP INT TERM
+    cp -- "$binary" "$staged"
+    chmod 755 "$staged"
+    cmp -s -- "$binary" "$staged"
+    # A link never leaves half a file, and fails if something took the name meanwhile.
+    ln -- "$staged" "$destination"
+    printf 'Installed %s\n' "$destination"
+fi
 if [ "$operation" = install ]; then
     printf 'Open the demo: "%s/adk" ui --demo\n' "$bin_dir"
 fi
