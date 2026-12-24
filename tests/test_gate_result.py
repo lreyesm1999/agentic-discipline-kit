@@ -155,6 +155,7 @@ def test_string_commands_are_split_and_run_without_a_shell(
             {
                 "cwd": tmp_path,
                 "shell": False,
+                "stdin": subprocess.DEVNULL,
                 "encoding": "utf-8",
                 "errors": "replace",
                 "capture_output": True,
@@ -238,3 +239,26 @@ def test_missing_executable_is_required_by_default(
         "stderr": "",
         "error": "no tool",
     }
+
+
+def test_a_gate_cannot_read_the_input_of_the_program_that_runs_it(tmp_path: Path) -> None:
+    """The MCP server hears its client on stdin: a gate reading there would take messages."""
+    source = Path(quality.__file__).parents[1]
+    program = f"""
+import sys
+sys.path.insert(0, {str(source)!r})
+from agentic_discipline.quality import run_gate
+read = [sys.executable, "-c", "import sys; print(repr(sys.stdin.read()))"]
+print(run_gate({{"name": "read", "command": read, "timeout_seconds": 30}}).stdout.strip())
+print(sys.stdin.read())
+"""
+    result = subprocess.run(
+        _script(program),
+        input="a message",
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        timeout=60,
+        check=True,
+    )
+    assert result.stdout.splitlines() == ["''", "a message"]
