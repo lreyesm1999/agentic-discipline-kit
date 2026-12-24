@@ -1,0 +1,21 @@
+{
+  "timestamp": "2026-12-04T19:21:30.418679+00:00",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+  "architecture": "x86_64",
+  "version": "adk 3.0.0-alpha.1",
+  "fixture": "two synthetic observations, local SQLite",
+  "first_import": {
+    "duplicates": 0,
+    "inserted": 2
+  },
+  "replay": {
+    "duplicates": 2,
+    "inserted": 0
+  },
+  "exported_events": 2,
+  "status_warmups": 5,
+  "status_samples": 40,
+  "status_p50_ms": 0.65,
+  "status_p95_ms": 0.752,
+  "binary_bytes": 3493400
+}

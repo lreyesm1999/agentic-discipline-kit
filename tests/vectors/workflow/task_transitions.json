@@ -1,0 +1,144 @@
+{
+  "format": "adk-vectors/1",
+  "suite": "workflow.task_transitions",
+  "kind": "task_transitions",
+  "source": "src/agentic_discipline/control/contracts.py TRANSITIONS; control/plane.py Plane.transition, Plane.ready",
+  "description": "The v2 task lifecycle. 'transitions' is the allowed-successor table, which the runtime must equal exactly. Each case puts one task in 'from' and applies an operation: 'transition' is the owner's disposition (only CANCELLED or SUPERSEDED, with a non-blank reason, when the table allows it and no verifier is running); 'ready' re-admits a task, from a fixed set of source states that is not the table (READY to READY is accepted) and only when readiness is not blocked. Expected is the resulting state or the refusal code.",
+  "states": [
+    "PLANNED",
+    "READY",
+    "CLAIMED",
+    "RUNNING",
+    "BLOCKED",
+    "VERIFYING",
+    "FAILED",
+    "COMPLETED",
+    "NEEDS_REVALIDATION",
+    "CANCELLED",
+    "SUPERSEDED"
+  ],
+  "terminal": [
+    "CANCELLED",
+    "SUPERSEDED"
+  ],
+  "transitions": {
+    "PLANNED": [
+      "READY",
+      "BLOCKED",
+      "CANCELLED",
+      "SUPERSEDED"
+    ],
+    "READY": [
+      "CLAIMED",
+      "BLOCKED",
+      "CANCELLED",
+      "SUPERSEDED"
+    ],
+    "CLAIMED": [
+      "RUNNING",
+      "READY",
+      "BLOCKED",
+      "CANCELLED",
+      "SUPERSEDED"
+    ],
+    "RUNNING": [
+      "VERIFYING",
+      "READY",
+      "BLOCKED",
+      "FAILED",
+      "CANCELLED",
+      "SUPERSEDED"
+    ],
+    "BLOCKED": [
+      "READY",
+      "CANCELLED",
+      "SUPERSEDED"
+    ],
+    "VERIFYING": [
+      "COMPLETED",
+      "FAILED",
+      "READY",
+      "BLOCKED",
+      "CANCELLED",
+      "SUPERSEDED"
+    ],
+    "FAILED": [
+      "READY",
+      "CANCELLED",
+      "SUPERSEDED"
+    ],
+    "COMPLETED": [
+      "NEEDS_REVALIDATION",
+      "SUPERSEDED"
+    ],
+    "NEEDS_REVALIDATION": [
+      "READY",
+      "BLOCKED",
+      "CANCELLED",
+      "SUPERSEDED"
+    ],
+    "CANCELLED": [],
+    "SUPERSEDED": []
+  },
+  "cases": [
+    {"id": "dispose-planned-to-cancelled", "input": {"operation": "transition", "from": "PLANNED", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"state": "CANCELLED"}},
+    {"id": "dispose-planned-to-superseded", "input": {"operation": "transition", "from": "PLANNED", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"state": "SUPERSEDED"}},
+    {"id": "dispose-planned-to-ready", "input": {"operation": "transition", "from": "PLANNED", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-planned-to-completed", "input": {"operation": "transition", "from": "PLANNED", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-ready-to-cancelled", "input": {"operation": "transition", "from": "READY", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"state": "CANCELLED"}},
+    {"id": "dispose-ready-to-superseded", "input": {"operation": "transition", "from": "READY", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"state": "SUPERSEDED"}},
+    {"id": "dispose-ready-to-ready", "input": {"operation": "transition", "from": "READY", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-ready-to-completed", "input": {"operation": "transition", "from": "READY", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-claimed-to-cancelled", "input": {"operation": "transition", "from": "CLAIMED", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"state": "CANCELLED"}},
+    {"id": "dispose-claimed-to-superseded", "input": {"operation": "transition", "from": "CLAIMED", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"state": "SUPERSEDED"}},
+    {"id": "dispose-claimed-to-ready", "input": {"operation": "transition", "from": "CLAIMED", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-claimed-to-completed", "input": {"operation": "transition", "from": "CLAIMED", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-running-to-cancelled", "input": {"operation": "transition", "from": "RUNNING", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"state": "CANCELLED"}},
+    {"id": "dispose-running-to-superseded", "input": {"operation": "transition", "from": "RUNNING", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"state": "SUPERSEDED"}},
+    {"id": "dispose-running-to-ready", "input": {"operation": "transition", "from": "RUNNING", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-running-to-completed", "input": {"operation": "transition", "from": "RUNNING", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-blocked-to-cancelled", "input": {"operation": "transition", "from": "BLOCKED", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"state": "CANCELLED"}},
+    {"id": "dispose-blocked-to-superseded", "input": {"operation": "transition", "from": "BLOCKED", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"state": "SUPERSEDED"}},
+    {"id": "dispose-blocked-to-ready", "input": {"operation": "transition", "from": "BLOCKED", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-blocked-to-completed", "input": {"operation": "transition", "from": "BLOCKED", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-verifying-to-cancelled", "input": {"operation": "transition", "from": "VERIFYING", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"state": "CANCELLED"}},
+    {"id": "dispose-verifying-to-superseded", "input": {"operation": "transition", "from": "VERIFYING", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"state": "SUPERSEDED"}},
+    {"id": "dispose-verifying-to-ready", "input": {"operation": "transition", "from": "VERIFYING", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-verifying-to-completed", "input": {"operation": "transition", "from": "VERIFYING", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-failed-to-cancelled", "input": {"operation": "transition", "from": "FAILED", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"state": "CANCELLED"}},
+    {"id": "dispose-failed-to-superseded", "input": {"operation": "transition", "from": "FAILED", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"state": "SUPERSEDED"}},
+    {"id": "dispose-failed-to-ready", "input": {"operation": "transition", "from": "FAILED", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-failed-to-completed", "input": {"operation": "transition", "from": "FAILED", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-completed-to-cancelled", "input": {"operation": "transition", "from": "COMPLETED", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-completed-to-superseded", "input": {"operation": "transition", "from": "COMPLETED", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"state": "SUPERSEDED"}},
+    {"id": "dispose-completed-to-ready", "input": {"operation": "transition", "from": "COMPLETED", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-completed-to-completed", "input": {"operation": "transition", "from": "COMPLETED", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-needs_revalidation-to-cancelled", "input": {"operation": "transition", "from": "NEEDS_REVALIDATION", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"state": "CANCELLED"}},
+    {"id": "dispose-needs_revalidation-to-superseded", "input": {"operation": "transition", "from": "NEEDS_REVALIDATION", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"state": "SUPERSEDED"}},
+    {"id": "dispose-needs_revalidation-to-ready", "input": {"operation": "transition", "from": "NEEDS_REVALIDATION", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-needs_revalidation-to-completed", "input": {"operation": "transition", "from": "NEEDS_REVALIDATION", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-cancelled-to-cancelled", "input": {"operation": "transition", "from": "CANCELLED", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-cancelled-to-superseded", "input": {"operation": "transition", "from": "CANCELLED", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-cancelled-to-ready", "input": {"operation": "transition", "from": "CANCELLED", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-cancelled-to-completed", "input": {"operation": "transition", "from": "CANCELLED", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-superseded-to-cancelled", "input": {"operation": "transition", "from": "SUPERSEDED", "to": "CANCELLED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-superseded-to-superseded", "input": {"operation": "transition", "from": "SUPERSEDED", "to": "SUPERSEDED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-superseded-to-ready", "input": {"operation": "transition", "from": "SUPERSEDED", "to": "READY", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "dispose-superseded-to-completed", "input": {"operation": "transition", "from": "SUPERSEDED", "to": "COMPLETED", "reason": "owner decision"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "cancel-without-reason", "input": {"operation": "transition", "from": "PLANNED", "to": "CANCELLED", "reason": "  "}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "cancel-while-verifier-active", "input": {"operation": "transition", "from": "RUNNING", "to": "CANCELLED", "reason": "owner decision", "active_run": true}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "ready-from-planned", "input": {"operation": "ready", "from": "PLANNED"}, "expected": {"state": "READY"}},
+    {"id": "ready-from-ready", "input": {"operation": "ready", "from": "READY"}, "expected": {"state": "READY"}},
+    {"id": "ready-from-claimed", "input": {"operation": "ready", "from": "CLAIMED"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "ready-from-running", "input": {"operation": "ready", "from": "RUNNING"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "ready-from-blocked", "input": {"operation": "ready", "from": "BLOCKED"}, "expected": {"state": "READY"}},
+    {"id": "ready-from-verifying", "input": {"operation": "ready", "from": "VERIFYING"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "ready-from-failed", "input": {"operation": "ready", "from": "FAILED"}, "expected": {"state": "READY"}},
+    {"id": "ready-from-completed", "input": {"operation": "ready", "from": "COMPLETED"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "ready-from-needs_revalidation", "input": {"operation": "ready", "from": "NEEDS_REVALIDATION"}, "expected": {"state": "READY"}},
+    {"id": "ready-from-cancelled", "input": {"operation": "ready", "from": "CANCELLED"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "ready-from-superseded", "input": {"operation": "ready", "from": "SUPERSEDED"}, "expected": {"error": "INVALID_TRANSITION"}},
+    {"id": "ready-with-human-blocker", "input": {"operation": "ready", "from": "BLOCKED", "blocker": "Which retention period?"}, "expected": {"error": "NOT_READY"}},
+    {"id": "ready-with-unapproved-command", "input": {"operation": "ready", "from": "PLANNED", "approve_command": false}, "expected": {"error": "NOT_READY"}}
+  ]
+}

@@ -1,0 +1,918 @@
+{
+ "schema_version": 1,
+ "repository": "SkillMesh",
+ "pin": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+ "generated_by": "skills.py + sim.py (git show/ls-tree/log at pin, difflib ratio)",
+ "redaction": "source labels of private projects replaced by private-project-redacted",
+ "packages": [
+  {
+   "id": "api-design",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "f40d061b6d9d0a875d3aca7fdb13f36b780d7952",
+   "first_commit": "b472937 2026-08-02T14:15:16-05:00",
+   "commits": 7,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "api-documentation-generator",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted",
+    "private-project-redacted",
+    "private-project-redacted"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "bb1e42b2059b26c7b1e10de27855e5f90e92c437",
+   "first_commit": "4900d59 2026-08-06T18:22:34-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "api-patterns",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+   ],
+   "files": 16,
+   "executable_files": [
+    "skills/api-patterns/scripts/api_validator.py",
+    "skills/api-patterns/scripts/tests/test_api_validator.py"
+   ],
+   "tree": "485574eb2e1d1c9c96696e2544d58a9ec91ab12c",
+   "first_commit": "4900d59 2026-08-06T18:22:34-05:00",
+   "commits": 5,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "architecture",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "765f020279001df0c49b179e0737865fffe5237b",
+   "first_commit": "da8e275 2026-08-02T12:04:27-05:00",
+   "commits": 7,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "backend",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "49d211a9a75ab1ca84263d53d969f2deae884e75",
+   "first_commit": "da8e275 2026-08-02T12:04:27-05:00",
+   "commits": 5,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "code-review",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "f4aee76dc5a4fb9f4d4328e930ba55e89f7cc2ea",
+   "first_commit": "0c666f7 2026-08-02T16:13:39-05:00",
+   "commits": 6,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "codebase-design",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "ecb5a51073fefeaa0b8d70ce442c47685766195a",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.105,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "coding-standards",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "514110f2d07ed9b2d9df636a2b2d55df529427c1",
+   "first_commit": "b472937 2026-08-02T14:15:16-05:00",
+   "commits": 7,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "completion-verification",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-05",
+    "private-audit-06",
+    "private-audit-07"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "f6a2dabccdf5e9c65f92b4a66a428727b20547ad",
+   "first_commit": "0c666f7 2026-08-02T16:13:39-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "context-efficiency",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "73731b56e0de204c3e3f16070c42cc31d04fbd0d",
+   "first_commit": "a3e1a02 2026-08-28T07:09:19-05:00",
+   "commits": 2,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "decision-interview",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 4,
+   "executable_files": [],
+   "tree": "727ef78e30efced35496c7f1f8889fd1952449b0",
+   "first_commit": "07a936f 2026-08-28T16:10:06-05:00",
+   "commits": 1,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "design-evidence-loop",
+   "version": "1.2.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+   ],
+   "files": 6,
+   "executable_files": [],
+   "tree": "e2995fcfc705ea5681b398bad10202c9db757e15",
+   "first_commit": "4f3e499 2026-08-15T22:28:22-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "disciplined-delivery",
+   "version": "1.2.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "lreyesm1999/agentic-discipline-kit"
+   ],
+   "files": 8,
+   "executable_files": [],
+   "tree": "a136904504ddeeee34c0060f4f1a9b394894c027",
+   "first_commit": "07a936f 2026-08-28T16:10:06-05:00",
+   "commits": 2,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "documentation",
+   "version": "1.1.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01"
+   ],
+   "files": 4,
+   "executable_files": [],
+   "tree": "013026b46852bd68a81854fac104e2afde1cb921",
+   "first_commit": "da8e275 2026-08-02T12:04:27-05:00",
+   "commits": 5,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "domain-modeling",
+   "version": "2.1.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "c0c1f79c68b48103c9e693c47b15a3c6d63a5adf",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.151,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "engineering-simplicity",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 4,
+   "executable_files": [],
+   "tree": "234cd9fc311c7c51a9efac5a3da985082240b543",
+   "first_commit": "07a936f 2026-08-28T16:10:06-05:00",
+   "commits": 1,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "evolution-hygiene",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "5a44033d7de16a00384bd6164d2b3c49305a0070",
+   "first_commit": "3b5ee01 2026-08-29T12:40:01-05:00",
+   "commits": 1,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "feature-delivery",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "e61ef1317fc49fea548538e5206d9a2262c7d320",
+   "first_commit": "a8bfcae 2026-08-02T14:36:55-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "frontend",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "6b7eb19c40a8c153eba3faee25a81c8838a5b505",
+   "first_commit": "da8e275 2026-08-02T12:04:27-05:00",
+   "commits": 5,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "git-worktrees",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-06",
+    "private-audit-07"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "271a4ca813348fbd9abfe3a09b78bc6c037cc499",
+   "first_commit": "0c666f7 2026-08-02T16:13:39-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "graph-first-discovery",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "dd7bfdc276711219f0cb0d533ec0eea23b7523f7",
+   "first_commit": "a3e1a02 2026-08-28T07:09:19-05:00",
+   "commits": 2,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "handoff",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "1bf82ab6721d0515b2d998f9ea0b68e0b034f52d",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.178,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "headroom-runtime",
+   "version": "1.1.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "headroomlabs-ai/headroom"
+   ],
+   "files": 4,
+   "executable_files": [],
+   "tree": "e4585cb502bfb28138c910cdd8fc48c3ef2bd19d",
+   "first_commit": "a3e1a02 2026-08-28T07:09:19-05:00",
+   "commits": 2,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "i18n-localization",
+   "version": "1.1.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 5,
+   "executable_files": [
+    "skills/i18n-localization/scripts/i18n_checker.py",
+    "skills/i18n-localization/scripts/tests/test_i18n_checker.py"
+   ],
+   "tree": "8b0953d8f531962ffc94cd404d6d8dc9b1f07b38",
+   "first_commit": "b472937 2026-08-02T14:15:16-05:00",
+   "commits": 7,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "mermaid-expert",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted",
+    "private-project-redacted",
+    "private-project-redacted"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "d0519d9ed45ecb36180625fdafb57f8382296297",
+   "first_commit": "4900d59 2026-08-06T18:22:34-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "nextjs-app-router",
+   "version": "1.1.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 5,
+   "executable_files": [],
+   "tree": "bb22f963b3ab66233b14417eef124e8769c838ab",
+   "first_commit": "a8bfcae 2026-08-02T14:36:55-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "planning",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "44175593c1bdb798ba236e1eb67d64fbda6ae8f6",
+   "first_commit": "b472937 2026-08-02T14:15:16-05:00",
+   "commits": 8,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "prisma-data-modeling",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "abbc982fac95aae86e1bbafdbc5c23bb31703932",
+   "first_commit": "a8bfcae 2026-08-02T14:36:55-05:00",
+   "commits": 6,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "prisma-ddd-expert",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted",
+    "private-project-redacted"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "a6e319ee1aa5e4c3afbaf1d083b5ab6101722c48",
+   "first_commit": "4900d59 2026-08-06T18:22:34-05:00",
+   "commits": 5,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "prisma-postgres-workflow",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "132037ac4a307a39b31eed8cecc7a332227f366a",
+   "first_commit": "4900d59 2026-08-06T18:22:34-05:00",
+   "commits": 5,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "prototype",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "1fb6880e7af7dfcb770ba2513bd7387566f778b2",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.207,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "quality-assurance",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "b32d96a52d5723cc1b12d652b9de790b855da0a3",
+   "first_commit": "a8bfcae 2026-08-02T14:36:55-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "reference-to-threejs",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "055dc60dbe39a37dee8222cb183e7877655c7355",
+   "first_commit": "4f3e499 2026-08-15T22:28:22-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "research",
+   "version": "2.1.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 4,
+   "executable_files": [],
+   "tree": "ad69ec60e0679f9b402ff444944880e52a59b5eb",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.278,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "resolving-merge-conflicts",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "ca13025aa0b85f026221080f7c793807f06b7fd0",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.322,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "security",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "97559f472fc9da10868cbaaef9ebfc30846e183d",
+   "first_commit": "da8e275 2026-08-02T12:04:27-05:00",
+   "commits": 5,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "systematic-debugging",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "fdb86427f50c9cc324d9185089e1f352082f067e",
+   "first_commit": "0c666f7 2026-08-02T16:13:39-05:00",
+   "commits": 7,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "teach",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "683ed8589c3e14e3d1410cc34b43fff11f42aee7",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.072,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "test-driven-development",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "3f313e294c1e88c39264fb418156db0078328e73",
+   "first_commit": "0c666f7 2026-08-02T16:13:39-05:00",
+   "commits": 7,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "testing",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-03"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "5b39e0fc9eb68d8adcae4f3c3d488d7e193fe56d",
+   "first_commit": "da8e275 2026-08-02T12:04:27-05:00",
+   "commits": 5,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "to-questionnaire",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "afc25d001299c3f88cba69e62baa1248c14d0923",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.2,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "to-spec",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "6e048b42bd0cfeca6ff4552093fa408f592d7383",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.137,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "to-tickets",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "270903acdbb6247aa156e4cfefc04bcb549e7515",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.131,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "triage",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "680946c48ee087147dc373ac89d29face63aecd4",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.086,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "ui-design",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "d471cedafbdcf4467dd4472bbd179b1e9f90b8b9",
+   "first_commit": "b472937 2026-08-02T14:15:16-05:00",
+   "commits": 7,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "ui-experience-forge",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+   ],
+   "files": 5,
+   "executable_files": [],
+   "tree": "e8a96f8349d0729226581cb2b5cd91083c6aaa6e",
+   "first_commit": "4f3e499 2026-08-15T22:28:22-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "verification-engineering",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "ebcebb6de7a315a59b1fa8c28fd12e4c539dbc26",
+   "first_commit": "3b5ee01 2026-08-29T12:40:01-05:00",
+   "commits": 1,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "wait-what",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "83506054dce830771f6d91b4ac0d61f5c516cd0a",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.3,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "wayfinder",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "989c8e1a7b4bbedfcde3e8fdd51db0b20396d090",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 4,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.072,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "web-performance",
+   "version": "1.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-audit-01",
+    "private-audit-02"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "41f60eecfa5bd855a1f9ffc1e8e01e1babf014e1",
+   "first_commit": "b472937 2026-08-02T14:15:16-05:00",
+   "commits": 7,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "wizard",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "0203838894257c3f74e74ebba4f6a6fa59e021b5",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.151,
+   "upstream_license_in_vendored_tree": true
+  },
+  {
+   "id": "workflow-bootstrap",
+   "version": "1.1.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "36aaa0a29317887c6727ddbca440a4627ebffabb",
+   "first_commit": "07a936f 2026-08-28T16:10:06-05:00",
+   "commits": 1,
+   "vendoring_commits_in_history": []
+  },
+  {
+   "id": "writing-for-agents",
+   "version": "2.0.0",
+   "license_manifest": null,
+   "license_frontmatter": false,
+   "sourceRepositories": [
+    "skillmesh-original-synthesis"
+   ],
+   "files": 3,
+   "executable_files": [],
+   "tree": "72d280d8b58ae6ede1a6571ff56c42a0ffb98263",
+   "first_commit": "bfce8d1 2026-08-07T16:19:38-05:00",
+   "commits": 3,
+   "vendoring_commits_in_history": [
+    "bfce8d1"
+   ],
+   "skill_md_similarity_vs_vendored": 0.056,
+   "upstream_license_in_vendored_tree": true
+  }
+ ]
+}

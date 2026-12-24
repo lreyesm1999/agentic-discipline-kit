@@ -1,0 +1,92 @@
+{
+  "format": "adk-vectors/1",
+  "suite": "authority.documented_order",
+  "kind": "documented_order",
+  "source": "AGENTS.md",
+  "description": "The authority order and the workflow chain as AGENTS.md states them. The v2 runtime does not enforce either list in code; these vectors pin the text a v3 port must honour, and the precedence verdict derived from it (a lower level may not silently override a higher one).",
+  "sections": {
+    "authority": {
+      "heading": "## Authority order",
+      "items": [
+        "Explicit human-approved business intent",
+        "Protected specification",
+        "Acceptance contract",
+        "Architecture policy",
+        "Security policy",
+        "Quality policy",
+        "Repository conventions",
+        "Implementation convenience"
+      ]
+    },
+    "workflow": {
+      "heading": "## Workflow state machine",
+      "items": [
+        "IDEA",
+        "INTAKE_CAPTURED",
+        "SPECIFIED",
+        "ACCEPTANCE_DEFINED",
+        "ACCEPTANCE_COMPILED",
+        "PLANNED",
+        "RISK_CLASSIFIED",
+        "RED",
+        "IMPLEMENTING",
+        "GREEN",
+        "PROPERTY_VERIFIED",
+        "REFACTORED",
+        "CRAP_VERIFIED",
+        "QUALITY_VERIFIED",
+        "MUTATION_VERIFIED",
+        "ARCHITECTURE_VERIFIED",
+        "SECURITY_VERIFIED",
+        "INTEGRITY_VERIFIED",
+        "INDEPENDENTLY_REVIEWED",
+        "QA_VERIFIED",
+        "EVIDENCE_FINALIZED",
+        "RELEASE_READY",
+        "RETROSPECTIVE_RECORDED"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "intent-overrides-convenience",
+      "input": {"section": "authority", "challenger": "Explicit human-approved business intent", "incumbent": "Implementation convenience"},
+      "expected": {"may_override": true}
+    },
+    {
+      "id": "convenience-cannot-override-intent",
+      "input": {"section": "authority", "challenger": "Implementation convenience", "incumbent": "Explicit human-approved business intent"},
+      "expected": {"may_override": false}
+    },
+    {
+      "id": "specification-overrides-acceptance",
+      "input": {"section": "authority", "challenger": "Protected specification", "incumbent": "Acceptance contract"},
+      "expected": {"may_override": true}
+    },
+    {
+      "id": "acceptance-cannot-override-specification",
+      "input": {"section": "authority", "challenger": "Acceptance contract", "incumbent": "Protected specification"},
+      "expected": {"may_override": false}
+    },
+    {
+      "id": "security-overrides-quality",
+      "input": {"section": "authority", "challenger": "Security policy", "incumbent": "Quality policy"},
+      "expected": {"may_override": true}
+    },
+    {
+      "id": "quality-cannot-override-architecture",
+      "input": {"section": "authority", "challenger": "Quality policy", "incumbent": "Architecture policy"},
+      "expected": {"may_override": false}
+    },
+    {
+      "id": "conventions-cannot-override-security",
+      "input": {"section": "authority", "challenger": "Repository conventions", "incumbent": "Security policy"},
+      "expected": {"may_override": false}
+    },
+    {
+      "id": "same-level-is-not-an-override",
+      "input": {"section": "authority", "challenger": "Architecture policy", "incumbent": "Architecture policy"},
+      "expected": {"may_override": false}
+    }
+  ]
+}

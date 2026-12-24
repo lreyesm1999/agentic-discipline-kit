@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-04",
+  "features": [
+    {
+      "id": "CAP-01",
+      "repo": "ADK",
+      "capability": "authoritative control plane and task contracts",
+      "disposition": "KEEP",
+      "evidence": "control/plane.py|control/store.py",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-02",
+      "repo": "ADK",
+      "capability": "risk classifications, traceability and acceptance IR",
+      "disposition": "MIGRATE",
+      "evidence": "risk.py|requirements.py|acceptance.py",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-03",
+      "repo": "ADK",
+      "capability": "proof planning, debt, resolution, evidence freshness and completion",
+      "disposition": "MIGRATE",
+      "evidence": "control/assurance|control/verification.py",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-04",
+      "repo": "ADK",
+      "capability": "checkpoints, leases, workspaces and work lifecycle",
+      "disposition": "MIGRATE",
+      "evidence": "control/workspaces.py|control/work.py",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-05",
+      "repo": "ADK",
+      "capability": "protected files, integrity audit, execution and differential mutation",
+      "disposition": "MIGRATE",
+      "evidence": "integrity.py|quality.py|verifier",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-06",
+      "repo": "ADK",
+      "capability": "legacy CLI, API and MCP until equivalence",
+      "disposition": "KEEP",
+      "evidence": "control/api.py|control/cli.py|control/mcp.py",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-07",
+      "repo": "ADK",
+      "capability": "independent review workflow and regression coverage",
+      "disposition": "MIGRATE",
+      "evidence": "skills/17-independent-review|tests/control/test_review_regressions.py",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-08",
+      "repo": "ADK",
+      "capability": "index, knowledge, context and Intelligence bridge",
+      "disposition": "CONSOLIDATE",
+      "evidence": "control/knowledge.py|control/intelligence.py",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-09",
+      "repo": "Intelligence",
+      "capability": "knowledge, context, firewall, contradictions, impact and provenance",
+      "disposition": "REDESIGN",
+      "evidence": "license and local static analysis",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-10",
+      "repo": "Intelligence",
+      "capability": "question ranking, budgets and handoff",
+      "disposition": "REDESIGN",
+      "evidence": "license and local static analysis",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-11",
+      "repo": "Intelligence",
+      "capability": "live research and LLM adapters, provisional classification",
+      "disposition": "NOT_IMPLEMENTED",
+      "evidence": "on-disk provider implementation not located",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-12",
+      "repo": "SkillMesh",
+      "capability": "one canonical registry, provenance and opt-in activation",
+      "disposition": "CONSOLIDATE",
+      "evidence": "manifest, registry, alias and preset formats",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-13",
+      "repo": "SkillMesh",
+      "capability": "resolution, versions, dependencies, overrides, checks and synchronization",
+      "disposition": "MIGRATE",
+      "evidence": "transaction planning and registry tests",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-14",
+      "repo": "SkillMesh",
+      "capability": "one governance state machine",
+      "disposition": "CONSOLIDATE",
+      "evidence": "discipline, evolution and verifier surfaces",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-15",
+      "repo": "LatticeLog",
+      "capability": "independent Rust logging engine",
+      "disposition": "KEEP",
+      "evidence": "scanner library, format and tools",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-16",
+      "repo": "LatticeLog",
+      "capability": "optional storage adapter, indexing, recovery, retention and compaction",
+      "disposition": "EXPERIMENTAL",
+      "evidence": "server-pilot source and GoldenFiles fixtures",
+      "validation": "static audit; see validation report for separately executed checks"
+    },
+    {
+      "id": "CAP-17",
+      "repo": "LatticeLog",
+      "capability": "protocol and packaging patterns",
+      "disposition": "REDESIGN",
+      "evidence": "server, console, MCP and OTLP exports",
+      "validation": "static audit; see validation report for separately executed checks"
+    }
+  ]
+}

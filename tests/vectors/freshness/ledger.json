@@ -1,0 +1,59 @@
+{
+  "format": "adk-vectors/1",
+  "suite": "freshness.ledger",
+  "kind": "ledger",
+  "source": "src/agentic_discipline/evidence.py append_evidence, verify_ledger",
+  "description": "An evidence ledger is a hash chain of JSON lines. Each case appends the listed records (tool, command, exit code, artifact text; 'appended_statuses' is the status each append derives from its exit code), applies the mutations, and verifies the ledger with or without artifact checks. 'errors' lists the expected error messages in order; a ledger with no records never passes.",
+  "cases": [
+    {
+      "id": "intact-chain-passes",
+      "input": {"records": [{"tool": "pytest", "command": "pytest -q", "exit_code": 0, "artifact": "ok\n"}, {"tool": "ruff", "command": "ruff check .", "exit_code": 0, "artifact": "clean\n"}], "mutations": [], "check_artifacts": true},
+      "expected": {"appended_statuses": ["PASS", "PASS"], "status": "PASS", "records": 2, "errors": []}
+    },
+    {
+      "id": "empty-ledger-fails",
+      "input": {"records": [], "mutations": [], "check_artifacts": false},
+      "expected": {"appended_statuses": [], "status": "FAIL", "records": 0, "errors": ["ledger contains no evidence records"]}
+    },
+    {
+      "id": "artifact-changed-after-recording",
+      "input": {"records": [{"tool": "pytest", "command": "pytest -q", "exit_code": 0, "artifact": "ok\n"}], "mutations": [{"rewrite_artifact": 1, "text": "forged\n"}], "check_artifacts": true},
+      "expected": {"appended_statuses": ["PASS"], "status": "FAIL", "records": 1, "errors": ["record 1: artifact hash does not match"]}
+    },
+    {
+      "id": "artifact-change-unseen-without-artifact-check",
+      "input": {"records": [{"tool": "pytest", "command": "pytest -q", "exit_code": 0, "artifact": "ok\n"}], "mutations": [{"rewrite_artifact": 1, "text": "forged\n"}], "check_artifacts": false},
+      "expected": {"appended_statuses": ["PASS"], "status": "PASS", "records": 1, "errors": []}
+    },
+    {
+      "id": "artifact-deleted",
+      "input": {"records": [{"tool": "pytest", "command": "pytest -q", "exit_code": 0, "artifact": "ok\n"}], "mutations": [{"delete_artifact": 1}], "check_artifacts": true},
+      "expected": {"appended_statuses": ["PASS"], "status": "FAIL", "records": 1, "errors": ["record 1: artifact not found: <artifact 1>"]}
+    },
+    {
+      "id": "status-edited-in-place",
+      "input": {"records": [{"tool": "pytest", "command": "pytest -q", "exit_code": 1, "artifact": "1 failed\n"}], "mutations": [{"edit_record": 1, "field": "status", "value": "PASS"}], "check_artifacts": false},
+      "expected": {"appended_statuses": ["FAIL"], "status": "FAIL", "records": 1, "errors": ["record 1: record hash does not match"]}
+    },
+    {
+      "id": "exit-code-edited-in-place",
+      "input": {"records": [{"tool": "pytest", "command": "pytest -q", "exit_code": 1, "artifact": "1 failed\n"}, {"tool": "ruff", "command": "ruff check .", "exit_code": 0, "artifact": "clean\n"}], "mutations": [{"edit_record": 1, "field": "exit_code", "value": 0}], "check_artifacts": false},
+      "expected": {"appended_statuses": ["FAIL", "PASS"], "status": "FAIL", "records": 2, "errors": ["record 1: record hash does not match"]}
+    },
+    {
+      "id": "first-record-removed",
+      "input": {"records": [{"tool": "pytest", "command": "pytest -q", "exit_code": 0, "artifact": "ok\n"}, {"tool": "ruff", "command": "ruff check .", "exit_code": 0, "artifact": "clean\n"}], "mutations": [{"drop_record": 1}], "check_artifacts": false},
+      "expected": {"appended_statuses": ["PASS", "PASS"], "status": "FAIL", "records": 1, "errors": ["record 1: invalid sequence 2", "record 1: previous hash does not match"]}
+    },
+    {
+      "id": "records-reordered",
+      "input": {"records": [{"tool": "pytest", "command": "pytest -q", "exit_code": 0, "artifact": "ok\n"}, {"tool": "ruff", "command": "ruff check .", "exit_code": 0, "artifact": "clean\n"}], "mutations": [{"swap_records": [1, 2]}], "check_artifacts": false},
+      "expected": {"appended_statuses": ["PASS", "PASS"], "status": "FAIL", "records": 2, "errors": ["record 1: invalid sequence 2", "record 1: previous hash does not match", "record 2: invalid sequence 1", "record 2: previous hash does not match"]}
+    },
+    {
+      "id": "required-field-removed",
+      "input": {"records": [{"tool": "pytest", "command": "pytest -q", "exit_code": 0, "artifact": "ok\n"}], "mutations": [{"remove_field": 1, "field": "timestamp_utc"}], "check_artifacts": false},
+      "expected": {"appended_statuses": ["PASS"], "status": "FAIL", "records": 1, "errors": ["record 1: missing fields timestamp_utc"]}
+    }
+  ]
+}

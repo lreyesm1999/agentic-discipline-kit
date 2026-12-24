@@ -1,0 +1,90 @@
+{
+ "schema_version": 1,
+ "repository": "SkillMesh",
+ "pin": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+ "ledger": "docs/external-sources.json",
+ "license_source": "GitHub REST repos/{owner}/{repo} .license.spdx_id (current default branch, not the reviewed revision)",
+ "consulted_on": "2026-12-05",
+ "sources": [
+  {
+   "id": "taste-skill",
+   "url": "https://github.com/leonxlnx/taste-skill",
+   "repo": "leonxlnx/taste-skill",
+   "license_github": "MIT",
+   "rev": "ccbc15639c97057cbfcf32ecebc38ef716e4bb37",
+   "appliedIn": 2
+  },
+  {
+   "id": "impeccable",
+   "url": "https://github.com/pbakaus/impeccable",
+   "repo": "pbakaus/impeccable",
+   "license_github": "Apache-2.0",
+   "rev": "b0594c72d18006b5865c70eb3a97e8b04064e600",
+   "appliedIn": 2
+  },
+  {
+   "id": "playwright-agent-cli",
+   "url": "https://playwright.dev/agent-cli/introduction",
+   "repo": null,
+   "license_github": null,
+   "rev": null,
+   "appliedIn": 2
+  },
+  {
+   "id": "awesome-design-md",
+   "url": "https://github.com/VoltAgent/awesome-design-md",
+   "repo": "VoltAgent/awesome-design-md",
+   "license_github": "MIT",
+   "rev": "8147538b4226ae41e2487a9179e3bcc1f68e8554",
+   "appliedIn": 2
+  },
+  {
+   "id": "img2threejs",
+   "url": "https://github.com/img2threejs/img2threejs",
+   "repo": "img2threejs/img2threejs",
+   "license_github": "Apache-2.0",
+   "rev": "9fbd0ca5bbcc3b13bebe712745d6784d33db0b85",
+   "appliedIn": 2
+  },
+  {
+   "id": "ui-ux-pro-max",
+   "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+   "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+   "license_github": "MIT",
+   "rev": "a38d04c3d5c298c851dbe5e6ee1965ee3de42cb5",
+   "appliedIn": 3
+  },
+  {
+   "id": "mattpocock-skills",
+   "url": "https://github.com/mattpocock/skills",
+   "repo": "mattpocock/skills",
+   "license_github": "MIT",
+   "rev": "6654f6b60cd9d5be8b54c6fafe44346dabeb3b76",
+   "appliedIn": 9
+  },
+  {
+   "id": "ponytail",
+   "url": "https://github.com/DietrichGebert/ponytail",
+   "repo": "DietrichGebert/ponytail",
+   "license_github": "MIT",
+   "rev": "2ed6c52c9d7e5e56942508591085fd45dea277d3",
+   "appliedIn": 3
+  },
+  {
+   "id": "headroom",
+   "url": "https://github.com/headroomlabs-ai/headroom",
+   "repo": "headroomlabs-ai/headroom",
+   "license_github": "Apache-2.0",
+   "rev": "213b37158fb9fa7287d7d5884c7df43800821995",
+   "appliedIn": 3
+  },
+  {
+   "id": "agentic-discipline-kit",
+   "url": "https://github.com/lreyesm1999/agentic-discipline-kit",
+   "repo": "lreyesm1999/agentic-discipline-kit",
+   "license_github": "MIT",
+   "rev": "a8024e1877ed5a80fdf9ed72e859f264a74b3ec4",
+   "appliedIn": 6
+  }
+ ]
+}

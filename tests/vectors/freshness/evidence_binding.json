@@ -1,0 +1,148 @@
+{
+  "format": "adk-vectors/1",
+  "suite": "freshness.evidence_binding",
+  "kind": "evidence_binding",
+  "source": "src/agentic_discipline/control/verification.py fresh, completion_proof; control/assurance/resolver.py artifact_intact",
+  "description": "Evidence is fresh only when the binding it recorded equals the binding measured now and its stored artifact still hashes to the recorded SHA-256. 'predicate' cases give the recorded and current bindings and artifact bytes directly (null artifact = missing file; artifact_hash 'sha256(recorded_artifact)' means the hash of the recorded text as UTF-8). 'lifecycle' cases run a real task to a passing verification in an adopted project, apply the listed mutations, then report two verdicts: 'completion_proof' is the 2.0 proof predicate alone, 'completion' is the full completion of the task (checkpoint taken before verification). The 2.0 predicate trusts the evidence row's result; only the full completion, through the assurance gate, compares it with the hashed artefact the run wrote (case evidence-row-forged-to-pass).",
+  "cases": [
+    {
+      "id": "identical-binding-and-intact-artifact",
+      "input": {"predicate": {
+        "recorded_binding": {"files": {"app.py": "aa"}, "policy": "p1"},
+        "current_binding": {"files": {"app.py": "aa"}, "policy": "p1"},
+        "recorded_artifact": "{\"result\": \"PASS\"}",
+        "artifact_hash": "sha256(recorded_artifact)",
+        "current_artifact": "{\"result\": \"PASS\"}"
+      }},
+      "expected": {"fresh": true}
+    },
+    {
+      "id": "file-fingerprint-changed",
+      "input": {"predicate": {
+        "recorded_binding": {"files": {"app.py": "aa"}, "policy": "p1"},
+        "current_binding": {"files": {"app.py": "bb"}, "policy": "p1"},
+        "recorded_artifact": "{\"result\": \"PASS\"}",
+        "artifact_hash": "sha256(recorded_artifact)",
+        "current_artifact": "{\"result\": \"PASS\"}"
+      }},
+      "expected": {"fresh": false}
+    },
+    {
+      "id": "file-added-to-binding",
+      "input": {"predicate": {
+        "recorded_binding": {"files": {"app.py": "aa"}},
+        "current_binding": {"files": {"app.py": "aa", "new.py": "cc"}},
+        "recorded_artifact": "x",
+        "artifact_hash": "sha256(recorded_artifact)",
+        "current_artifact": "x"
+      }},
+      "expected": {"fresh": false}
+    },
+    {
+      "id": "policy-digest-changed",
+      "input": {"predicate": {
+        "recorded_binding": {"files": {}, "policy": "p1"},
+        "current_binding": {"files": {}, "policy": "p2"},
+        "recorded_artifact": "x",
+        "artifact_hash": "sha256(recorded_artifact)",
+        "current_artifact": "x"
+      }},
+      "expected": {"fresh": false}
+    },
+    {
+      "id": "binding-key-order-is-irrelevant",
+      "input": {"predicate": {
+        "recorded_binding": {"policy": "p1", "files": {"b.py": "2", "a.py": "1"}},
+        "current_binding": {"files": {"a.py": "1", "b.py": "2"}, "policy": "p1"},
+        "recorded_artifact": "x",
+        "artifact_hash": "sha256(recorded_artifact)",
+        "current_artifact": "x"
+      }},
+      "expected": {"fresh": true}
+    },
+    {
+      "id": "artifact-tampered",
+      "input": {"predicate": {
+        "recorded_binding": {"files": {}},
+        "current_binding": {"files": {}},
+        "recorded_artifact": "{\"result\": \"FAIL\"}",
+        "artifact_hash": "sha256(recorded_artifact)",
+        "current_artifact": "{\"result\": \"PASS\"}"
+      }},
+      "expected": {"fresh": false}
+    },
+    {
+      "id": "artifact-missing",
+      "input": {"predicate": {
+        "recorded_binding": {"files": {}},
+        "current_binding": {"files": {}},
+        "recorded_artifact": "x",
+        "artifact_hash": "sha256(recorded_artifact)",
+        "current_artifact": null
+      }},
+      "expected": {"fresh": false}
+    },
+    {
+      "id": "recorded-hash-does-not-match-artifact",
+      "input": {"predicate": {
+        "recorded_binding": {"files": {}},
+        "current_binding": {"files": {}},
+        "recorded_artifact": "x",
+        "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "current_artifact": "x"
+      }},
+      "expected": {"fresh": false}
+    },
+
+    {
+      "id": "untouched-passing-proof-is-accepted",
+      "input": {"lifecycle": {"verifier_passes": true, "mutations": []}},
+      "expected": {"verification": "PASS", "completion_proof": "ACCEPTED", "completion": {"state": "COMPLETED"}}
+    },
+    {
+      "id": "failing-verifier-is-not-proof",
+      "input": {"lifecycle": {"verifier_passes": false, "mutations": []}},
+      "expected": {"verification": "FAIL", "completion_proof": {"error": "STALE_OR_FAILED_EVIDENCE"}, "completion": {"error": "INVALID_TRANSITION"}}
+    },
+    {
+      "id": "scope-file-edited-after-proof",
+      "input": {"lifecycle": {"verifier_passes": true, "mutations": [{"write": "app.py", "text": "value = 1  # edited\n"}]}},
+      "expected": {"verification": "PASS", "completion_proof": {"error": "STALE_OR_FAILED_EVIDENCE"}, "completion": {"error": "STALE_OR_FAILED_EVIDENCE"}}
+    },
+    {
+      "id": "file-outside-scope-edited-after-proof",
+      "input": {"lifecycle": {"verifier_passes": true, "mutations": [{"write": "notes.txt", "text": "unrelated\n"}]}},
+      "expected": {"verification": "PASS", "completion_proof": {"error": "STALE_OR_FAILED_EVIDENCE"}, "completion": {"error": "STALE_OR_FAILED_EVIDENCE"}}
+    },
+    {
+      "id": "protected-file-edited-after-proof",
+      "input": {"lifecycle": {"verifier_passes": true, "mutations": [{"write": "specs/feature.md", "text": "# changed intent\n"}]}},
+      "expected": {"verification": "PASS", "completion_proof": {"error": "STALE_OR_FAILED_EVIDENCE"}, "completion": {"error": "STALE_OR_FAILED_EVIDENCE"}}
+    },
+    {
+      "id": "evidence-artifact-tampered",
+      "input": {"lifecycle": {"verifier_passes": true, "mutations": [{"tamper_artifact": true}]}},
+      "expected": {"verification": "PASS", "completion_proof": {"error": "STALE_OR_FAILED_EVIDENCE"}, "completion": {"error": "STALE_OR_FAILED_EVIDENCE"}}
+    },
+    {
+      "id": "evidence-artifact-deleted",
+      "input": {"lifecycle": {"verifier_passes": true, "mutations": [{"delete_artifact": true}]}},
+      "expected": {"verification": "PASS", "completion_proof": {"error": "STALE_OR_FAILED_EVIDENCE"}, "completion": {"error": "STALE_OR_FAILED_EVIDENCE"}}
+    },
+    {
+      "id": "evidence-row-marked-stale",
+      "input": {"lifecycle": {"verifier_passes": true, "mutations": [{"mark_stale": true}]}},
+      "expected": {"verification": "PASS", "completion_proof": {"error": "STALE_OR_FAILED_EVIDENCE"}, "completion": {"error": "STALE_OR_FAILED_EVIDENCE"}}
+    },
+    {
+      "id": "evidence-row-forged-to-pass",
+      "input": {"lifecycle": {"verifier_passes": false, "mutations": [{"set_result": "PASS"}, {"set_task_state": "VERIFYING"}]}},
+      "expected": {"verification": "FAIL", "completion_proof": "ACCEPTED", "completion": {"error": "PROOF_DEBT"}}
+    },
+    {
+      "id": "acceptance-changed-after-proof",
+      "input": {"lifecycle": {"verifier_passes": true, "mutations": [{"set_task_acceptance": ["Value is two"]}]}},
+      "expected": {"verification": "PASS", "completion_proof": {"error": "STALE_OR_FAILED_EVIDENCE"}, "completion": {"error": "STALE_OR_FAILED_EVIDENCE"}}
+    }
+  ]
+}

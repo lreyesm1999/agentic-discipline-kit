@@ -1,0 +1,530 @@
+{
+  "schema_version": 1,
+  "tasks": [
+    {
+      "id": "ADK3-001",
+      "phase": 0,
+      "objective": "Research competitors, agent surfaces and studies",
+      "scope": "Research competitors, agent surfaces and studies",
+      "dependencies": [],
+      "risk": "LOW",
+      "requirements": [
+        "Master prompt §3"
+      ],
+      "acceptance": [
+        "Research dossiers with verifiable primary references and known gaps"
+      ],
+      "verifiers": [
+        "source links and metadata review"
+      ],
+      "evidence": [
+        "docs/research",
+        "docs/research/GAP_CLOSURE.md",
+        "docs/execution/evidence/ADK3-001-002.md"
+      ],
+      "status": "IMPLEMENTED",
+      "blockers": [],
+      "next_action": "Run the priority competitors locally to compare permissions, retention and recovery"
+    },
+    {
+      "id": "ADK3-002",
+      "phase": 0,
+      "objective": "Audit the four source repositories and their licenses",
+      "scope": "Audit the four source repositories and their licenses",
+      "dependencies": [],
+      "risk": "STANDARD",
+      "requirements": [
+        "Master prompt §4",
+        "Master prompt §23",
+        "Master prompt §28"
+      ],
+      "acceptance": [
+        "Pinned source inventory, preservation guarantees and license constraints"
+      ],
+      "verifiers": [
+        "static inspection and license review"
+      ],
+      "evidence": [
+        "docs/migration",
+        "docs/migration/SOURCE_PROVENANCE.md",
+        "docs/migration/LATTICELOG_QUALIFICATION.md",
+        "docs/execution/evidence/ADK3-001-002.md"
+      ],
+      "status": "IMPLEMENTED",
+      "blockers": [
+        "Signature verification pending"
+      ],
+      "next_action": "Verify commit signatures of the pinned sources"
+    },
+    {
+      "id": "ADK3-003",
+      "phase": 0,
+      "objective": "Characterize the legacy runtime",
+      "scope": "Characterize the legacy runtime",
+      "dependencies": [
+        "ADK3-002"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Master prompt §24"
+      ],
+      "acceptance": [
+        "Reproducible v2 public-interface and invariant verdicts"
+      ],
+      "verifiers": [
+        "pytest and differential fixture inventory"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md",
+        "tests/vectors",
+        "docs/execution/evidence/ADK3-003.md"
+      ],
+      "status": "TESTED",
+      "blockers": [],
+      "next_action": "Use the portable vectors as the ADK3-210 regression oracle"
+    },
+    {
+      "id": "ADK3-004",
+      "phase": 0,
+      "objective": "Approve architecture and establish measurement baseline",
+      "scope": "Approve architecture and establish measurement baseline",
+      "dependencies": [
+        "ADK3-001",
+        "ADK3-002"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Master prompt §7",
+        "Master prompt §8",
+        "Master prompt §21",
+        "Master prompt §29"
+      ],
+      "acceptance": [
+        "Architecture, privacy model, event semantics and recorded baseline"
+      ],
+      "verifiers": [
+        "legacy benchmark and architecture/schema review"
+      ],
+      "evidence": [
+        "docs/execution/MASTER_PLAN.md",
+        "docs/execution/DECISION_LOG.md"
+      ],
+      "status": "IMPLEMENTED",
+      "blockers": [
+        "The paired baseline (4 runs per arm) is recorded but inconclusive; showing the 2% target needs far more runs"
+      ],
+      "next_action": "Repeat the paired baseline with enough runs to resolve a 2% difference, or accept the recorded baseline"
+    },
+    {
+      "id": "ADK3-110",
+      "phase": 1,
+      "objective": "Build the local Observer core",
+      "scope": "Build the local Observer core",
+      "dependencies": [
+        "ADK3-001",
+        "ADK3-002",
+        "ADK3-003",
+        "ADK3-004"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Master prompt §6",
+        "Master prompt §7",
+        "Master prompt §8",
+        "Master prompt §10",
+        "Master prompt §22",
+        "Master prompt §23"
+      ],
+      "acceptance": [
+        "Idempotent setup and ingest; bounded persistence; JSONL replay"
+      ],
+      "verifiers": [
+        "Cargo check, unit and recovery tests"
+      ],
+      "evidence": [
+        "docs/execution/evidence/observer-demo.json",
+        "docs/execution/evidence/RUNS.json"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [
+        "Broader recovery qualification and sustained-ingest measurements remain for phase acceptance"
+      ],
+      "next_action": "Validate real adapters and measure the behavior under continuous ingestion"
+    },
+    {
+      "id": "ADK3-111",
+      "phase": 1,
+      "objective": "Canonical counter semantics and replay",
+      "scope": "Canonical counter semantics and replay",
+      "dependencies": [
+        "ADK3-110"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Retain exact ordered deltas, report missing baselines and conflicting identities, preserve v1 readings."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md",
+        "docs/execution/evidence/ADK3-111-112.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Observe a real Codex rollout whose cumulative total decreases"
+    },
+    {
+      "id": "ADK3-112",
+      "phase": 1,
+      "objective": "Bounded storage, export and recovery",
+      "scope": "Bounded storage, export and recovery",
+      "dependencies": [
+        "ADK3-111"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Stream all retained records, keep cursor and event writes atomic, qualify storage growth and backup recovery."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md",
+        "docs/execution/evidence/ADK3-111-112.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Run the storage tests on native Windows and against a real full disk"
+    },
+    {
+      "id": "ADK3-120",
+      "phase": 1,
+      "objective": "Validate Codex and Claude Code observation",
+      "scope": "Validate Codex and Claude Code observation",
+      "dependencies": [
+        "ADK3-130"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Master prompt §8",
+        "Master prompt §9",
+        "Master prompt §10"
+      ],
+      "acceptance": [
+        "Versioned real integrations; default privacy and graceful degradation"
+      ],
+      "verifiers": [
+        "real session capture, compatibility fixtures and no-write check"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Measure overhead and sustained following of active sessions in ADK3-140 and ADK3-141"
+    },
+    {
+      "id": "ADK3-121",
+      "phase": 1,
+      "objective": "Opt-in Codex rollout observation",
+      "scope": "Opt-in Codex rollout observation",
+      "dependencies": [
+        "ADK3-120"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Use a selected read-only rollout, persist approved observations, and compare cumulative usage with a completed real turn."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "TESTED",
+      "blockers": [],
+      "next_action": "Verify each new Codex release past 0.173.x before widening the accepted range"
+    },
+    {
+      "id": "ADK3-122",
+      "phase": 1,
+      "objective": "Claude Code and adapter compatibility",
+      "scope": "Claude Code and adapter compatibility",
+      "dependencies": [
+        "ADK3-121"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Verify real sources, opt-in privacy, normalized measurements and independent source semantics."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Qualify sustained following of active Claude Code sessions and verify releases past 2.1.x"
+    },
+    {
+      "id": "ADK3-130",
+      "phase": 1,
+      "objective": "Build the embedded dashboard and local Windows and Linux packages",
+      "scope": "Build and validate the local dashboard and per-user x64 packages",
+      "dependencies": [
+        "ADK3-110"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Master prompt §19",
+        "Master prompt §20",
+        "Master prompt §23"
+      ],
+      "acceptance": [
+        "Local authenticated demo, verified package checksums, install and uninstall tests"
+      ],
+      "verifiers": [
+        "CLI integration suite, visual browser check, Windows and Linux installer smoke tests"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md",
+        "docs/execution/evidence/RUNS.json"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Continue the console and projections in ADK3-131 and ADK3-132"
+    },
+    {
+      "id": "ADK3-131",
+      "phase": 1,
+      "objective": "Design system and Observer console",
+      "scope": "Design system and Observer console",
+      "dependencies": [
+        "ADK3-130"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Connect six browser views to real local APIs and cover navigation, themes, history, empty views and connection recovery."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md",
+        "docs/execution/evidence/ADK3-131.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Check the console with a real screen reader and translate the 404 page"
+    },
+    {
+      "id": "ADK3-132",
+      "phase": 1,
+      "objective": "Session analysis and health projections",
+      "scope": "Session analysis and health projections",
+      "dependencies": [
+        "ADK3-131"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Add scoped session exploration with time, resources and health when the source can establish attribution."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/evidence/ADK3-132.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [
+        "Codex and Claude Code emit no turn or tool durations, so their active time stays unknown"
+      ],
+      "next_action": "Derive turn and tool intervals once a source emits start and end events, and check the view with a real screen reader"
+    },
+    {
+      "id": "ADK3-140",
+      "phase": 1,
+      "objective": "Qualify runtime overhead and remaining native packages",
+      "scope": "Measure live-session overhead and verify package behavior on additional targets",
+      "dependencies": [
+        "ADK3-120",
+        "ADK3-130"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Master prompt §20",
+        "Master prompt §21"
+      ],
+      "acceptance": [
+        "Report observed CPU, memory and process latency against the baseline and verify native package behavior per target"
+      ],
+      "verifiers": [
+        "paired agent session benchmark and native installer smoke tests"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [
+        "A native macOS runner is pending"
+      ],
+      "next_action": "Measure the release build on native macOS"
+    },
+    {
+      "id": "ADK3-141",
+      "phase": 1,
+      "objective": "Rust verification and sustained-use qualification",
+      "scope": "Rust verification and sustained-use qualification",
+      "dependencies": [
+        "ADK3-140"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Live Observer continuation",
+        "UI/UX Master Specification"
+      ],
+      "acceptance": [
+        "Run Rust checks in CI and measure long-running adapters, loss, latency, resources and the console."
+      ],
+      "verifiers": [
+        "Scoped Rust, browser or controlled runtime checks"
+      ],
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
+      "blockers": [],
+      "next_action": "Repeat the sustained run with Codex sessions active"
+    },
+    {
+      "id": "ADK3-210",
+      "phase": 2,
+      "objective": "Migrate authoritative assurance and MCP",
+      "scope": "Migrate authoritative assurance and MCP",
+      "dependencies": [
+        "ADK3-140",
+        "ADK3-003"
+      ],
+      "risk": "HIGH",
+      "requirements": [
+        "Master prompt §11",
+        "Master prompt §22",
+        "Master prompt §24"
+      ],
+      "acceptance": [
+        "No regression in states, evidence binding, protected authority or contracts"
+      ],
+      "verifiers": [
+        "differential, fault, recovery and MCP conformance tests"
+      ],
+      "evidence": [],
+      "status": "PLANNED",
+      "blockers": [],
+      "next_action": "Port domain state transitions against v2"
+    },
+    {
+      "id": "ADK3-310",
+      "phase": 3,
+      "objective": "Consolidate knowledge, context and skills",
+      "scope": "Consolidate knowledge, context and skills",
+      "dependencies": [
+        "ADK3-210"
+      ],
+      "risk": "HIGH",
+      "requirements": [
+        "Master prompt §12",
+        "Master prompt §13",
+        "Master prompt §14"
+      ],
+      "acceptance": [
+        "Licensed inputs, provenance, safe skill install and context budgets"
+      ],
+      "verifiers": [
+        "license review, fixture compatibility, rollback and paired tests"
+      ],
+      "evidence": [],
+      "status": "PLANNED",
+      "blockers": [],
+      "next_action": "Start after ADK3-210 is merged: bring Intelligence into ADK under MIT per the owner decision of 2026-12-05, preserving its history and provenance"
+    },
+    {
+      "id": "ADK3-410",
+      "phase": 4,
+      "objective": "Measure engineering efficiency",
+      "scope": "Measure engineering efficiency",
+      "dependencies": [
+        "ADK3-310"
+      ],
+      "risk": "STANDARD",
+      "requirements": [
+        "Master prompt §15",
+        "Master prompt §16",
+        "Master prompt §21"
+      ],
+      "acceptance": [
+        "Reproducible evaluations include quality, timing, tokens and uncertainty"
+      ],
+      "verifiers": [
+        "paired benchmark runs and verifier outputs"
+      ],
+      "evidence": [],
+      "status": "PLANNED",
+      "blockers": [],
+      "next_action": "Run baseline and intervention arms"
+    },
+    {
+      "id": "ADK3-510",
+      "phase": 5,
+      "objective": "Qualify advanced governance where justified",
+      "scope": "Qualify advanced governance where justified",
+      "dependencies": [
+        "ADK3-410"
+      ],
+      "risk": "HIGH",
+      "requirements": [
+        "Master prompt §6",
+        "Master prompt §17",
+        "Master prompt §18",
+        "Master prompt §23"
+      ],
+      "acceptance": [
+        "Document benefit, permissions, failure modes and mediated scope"
+      ],
+      "verifiers": [
+        "independent review and black-box QA"
+      ],
+      "evidence": [],
+      "status": "PLANNED",
+      "blockers": [
+        "Earlier phases must demonstrate value"
+      ],
+      "next_action": "Evaluate each proposal against measured needs"
+    }
+  ]
+}
