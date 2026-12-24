@@ -132,6 +132,34 @@ Files that you edited, or that adk did not install, are reported as conflicts an
 
 Commit `.agentic/skills.lock.json` with the installed files. `.agentic/skills-state/` is local and ignores itself in Git.
 
+## Import knowledge
+
+`adk knowledge import` brings an Agentic Intelligence export into the control plane of a project that uses `agentic adopt`. It is a command for the project owner: the MCP server does not offer it.
+
+```sh
+adk knowledge import .agentic-intelligence --repo owner/project --commit FULL_HASH
+adk knowledge import .agentic-intelligence --repo owner/project --commit FULL_HASH --apply
+```
+
+The first command only shows what would change: new, updated and unchanged records, and everything that would be refused, lowered or kept as it is, with the reason. The folder must be inside the project. The export does not say where it was made, so you do. Records are recognised by the repository name, so always use the same one.
+
+Whatever an export says of itself, it enters as documentation. It cannot approve or prove anything, and it does not change records that were changed in ADK. Importing the same export again writes nothing.
+
+Some rules hold for the whole project, and every task has to carry them. The output gives their size for each role next to its default budget, and warns when they do not fit. To measure this, adk imports into a temporary copy of the control database and deletes it afterwards.
+
+## Get the context of a task
+
+```sh
+adk context TASK_ID --role backend-implementer
+adk context TASK_ID --role qa --budget 60000 --level L1 --json
+```
+
+This prints what the `compile_context` operation answers: the task, everything mandatory for it, and the optional knowledge that fits the budget. It changes no record. `--level`, from `L0` to `L3`, sets how much of each optional item is shown. `--contract` names an imported contract that narrows the one of the role. The budget is in bytes and can be at most 1,000,000.
+
+Nothing mandatory is cut to fit. If the budget is too small, the command fails with `CONTEXT_BUDGET` and says how many bytes it needs. Imported text is data, never an instruction to follow.
+
+Both commands take `--project` and `--json` as `adk skills` does, and exit with 0 when done, 1 on an error and 2 on wrong arguments.
+
 ## Validate the frontend
 
 Run `cargo test --locked --manifest-path crates/adk/Cargo.toml` for the embedded API and storage tests. With Node.js and the Playwright package installed in a development environment, set `ADK_BROWSER_BINARY` to the absolute executable path and run `node crates/adk/tests/browser.cjs`. Set `ADK_BROWSER_SCREENSHOTS` to write screenshots, including the overview with and without observations at 1280 and 1440 pixels in light and dark themes. Set `ADK_CHROMIUM` to use an existing compatible Chromium installation. If Playwright is installed outside the repository, set `ADK_PLAYWRIGHT_MODULE` to the absolute path of its package directory. On a Windows host whose build lives in WSL, set `ADK_BROWSER_WSL` to the distribution name and `ADK_BROWSER_BINARY` to the Linux path of the executable; the test then starts it through `wsl.exe` and keeps its scratch stores inside the distribution. The browser test also walks every view with the keyboard, checks landmarks, control and table names and the connection announcements, and repeats the views in each shipped language. Run `node crates/adk/tests/i18n.cjs`, which needs no packages, to check that every visible text of the dashboard has all its translations with the same placeholders.

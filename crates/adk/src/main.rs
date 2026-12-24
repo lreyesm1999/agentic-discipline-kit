@@ -1,7 +1,10 @@
 mod claude;
 mod codex;
+mod context;
 mod event;
+mod knowledge;
 mod project;
+mod report;
 mod scan;
 mod skills;
 mod store;
@@ -98,6 +101,10 @@ enum Command {
     },
     /// Find, install and remove skills: optional guidance texts for coding agents.
     Skills(skills::Skills),
+    /// Bring knowledge from outside into the project's control plane.
+    Knowledge(knowledge::Knowledge),
+    /// Print the context a task needs, chosen by relevance under a budget. Read only.
+    Context(context::Context),
 }
 
 // The skill engine makes JSON objects keep the order in which they are written. The
@@ -200,6 +207,8 @@ fn run(cli: Cli) -> Result<ExitCode> {
             web::serve(database, port, demo, no_open)?;
         }
         Command::Skills(skills) => return Ok(skills::run(&skills)),
+        Command::Knowledge(knowledge) => return Ok(knowledge::run(&knowledge)),
+        Command::Context(context) => return Ok(context::run(&context)),
     }
     Ok(ExitCode::SUCCESS)
 }

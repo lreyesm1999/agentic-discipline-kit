@@ -1,12 +1,11 @@
 //! `adk skills`: the command line of the skill engine.
 //!
 //! A command that would change a project prints its plan, and carries it out only with
-//! `--apply`. Text from a manifest may come from anyone, so nothing is printed without
-//! passing through [`printable`] or [`printable_json`].
+//! `--apply`. Text from a manifest may come from anyone; [`Report`] makes it printable.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -23,15 +22,11 @@ use clap::{Args, Subcommand};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use crate::report::{CONFLICT, Common, Report};
+
 include!(concat!(env!("OUT_DIR"), "/registry.rs"));
 
 const LICENSE: &str = include_str!("../../../LICENSE");
-
-const FAILED: u8 = 1;
-/// Files or skills conflict, or installed files are not as they were left.
-const CONFLICT: u8 = 3;
-const NOT_APPROVED: u8 = 4;
-const RECOVERY_NEEDED: u8 = 5;
 
 #[derive(Args)]
 #[command(after_help = "\
@@ -39,12 +34,8 @@ Exit codes: 0 done, or a plan that can be applied; 1 error; 2 wrong arguments; 3
 or installed files that were edited or are missing; 4 external content not approved; \
 5 an interrupted operation, run `adk skills recover`.")]
 pub struct Skills {
-    /// The project to work on.
-    #[arg(long, global = true, value_name = "DIR", default_value = ".")]
-    project: PathBuf,
-    /// Print one JSON object instead of text.
-    #[arg(long, global = true)]
-    json: bool,
+    #[command(flatten)]
+    common: Common,
     #[command(subcommand)]
     command: Command,
 }
@@ -143,143 +134,10 @@ enum Command {
     },
 }
 
-/// What a command prints: a JSON object, or lines that may hold untrusted text.
-#[derive(Default)]
-struct Report {
-    value: Value,
-    lines: Vec<String>,
-    /// Why the plan was not carried out, or cannot be.
-    error: Option<SkillError>,
-    code: u8,
-}
-
-impl Report {
-    fn new(command: &str) -> Self {
-        Self {
-            value: json!({"format": 1, "command": command}),
-            ..Self::default()
-        }
-    }
-
-    fn line(&mut self, line: impl Into<String>) {
-        self.lines.push(line.into());
-    }
-
-    fn list(&mut self, title: &str, items: &[String]) {
-        if !items.is_empty() {
-            self.line(format!("{title}: {}", items.join(", ")));
-        }
-    }
-
-    fn fail(&mut self, error: SkillError) {
-        self.code = code(&error);
-        self.value["error"] = json!({
-            "code": error.code, "message": error.message, "hint": hint(error.code),
-        });
-        self.error = Some(error);
-    }
-}
-
 pub fn run(skills: &Skills) -> ExitCode {
-    let report = execute(&skills.command, &skills.project).unwrap_or_else(|error| {
-        let mut report = Report::new(name(&skills.command));
-        report.fail(error);
-        report
-    });
-    match print(&report, skills.json) {
-        Ok(()) => ExitCode::from(report.code),
-        Err(error) => {
-            eprintln!("adk: {error}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
-fn print(report: &Report, json: bool) -> io::Result<()> {
-    let mut output = io::stdout().lock();
-    if json {
-        return writeln!(output, "{}", printable_json(&report.value));
-    }
-    for line in &report.lines {
-        writeln!(output, "{}", printable(line))?;
-    }
-    if let Some(error) = &report.error {
-        eprintln!("adk: {}", printable(&error.to_string()));
-        if let Some(hint) = hint(error.code) {
-            eprintln!("{hint}");
-        }
-    }
-    Ok(())
-}
-
-/// Characters that move the cursor, change colours, hide text or reorder it.
-fn is_unprintable(character: char) -> bool {
-    character.is_control()
-        || matches!(character,
-            '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}'
-            | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'
-            | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
-}
-
-/// `text` on one line, with every unprintable character spelled out.
-fn printable(text: &str) -> String {
-    let mut clean = String::with_capacity(text.len());
-    for character in text.chars() {
-        if is_unprintable(character) {
-            clean.extend(character.escape_unicode());
-        } else {
-            clean.push(character);
-        }
-    }
-    clean
-}
-
-/// JSON may go to a terminal too. Outside ASCII, characters only occur inside strings.
-fn printable_json(value: &Value) -> String {
-    let mut clean = String::new();
-    for character in value.to_string().chars() {
-        if is_unprintable(character) {
-            for unit in character.encode_utf16(&mut [0; 2]) {
-                clean.push_str(&format!("\\u{unit:04x}"));
-            }
-        } else {
-            clean.push(character);
-        }
-    }
-    clean
-}
-
-fn code(error: &SkillError) -> u8 {
-    match error.code {
-        "PLAN_HAS_CONFLICTS" | "SKILL_CONFLICT" | "RECOVERY_BLOCKED" => CONFLICT,
-        "NOT_APPROVED" => NOT_APPROVED,
-        "RECOVERY_NEEDED" => RECOVERY_NEEDED,
-        _ => FAILED,
-    }
-}
-
-fn hint(code: &str) -> Option<&'static str> {
-    Some(match code {
-        "RECOVERY_NEEDED" => {
-            "An operation on this project is still running or was cut short, so its files may be \
-             half changed. If no other adk is running, run `adk skills recover`: it goes back to \
-             the state before that operation or, if all its changes were made, completes it."
-        }
-        "RECOVERY_BLOCKED" => {
-            "Someone changed those files after the interruption, and nothing was touched. Move \
-             them out of the project and run `adk skills recover` again."
-        }
-        "NOT_APPROVED" => {
-            "Read the files of the skills, then repeat the command with --approve and the \
-             approval digest of the plan. If a file changes, so does the digest."
-        }
-        "NO_DESTINATION" => "Say where with --agent or --destination.",
-        "PLAN_HAS_CONFLICTS" => {
-            "Those files are not adk's to replace. Move, delete or restore them and try again."
-        }
-        "STALE_PLAN" => "The project changed while planning. Try again.",
-        "BUSY" => "Wait until it ends and try again.",
-        _ => return None,
+    let command = &skills.command;
+    skills.common.answer(name(command), |report, project| {
+        execute(report, command, project)
     })
 }
 
@@ -298,19 +156,10 @@ fn name(command: &Command) -> &'static str {
     }
 }
 
-fn execute(command: &Command, project: &Path) -> Result<Report, SkillError> {
-    if !project.is_dir() {
-        return Err(SkillError::new(
-            "UNREADABLE",
-            format!("{} is not a directory", project.display()),
-        ));
-    }
-    let project = &std::path::absolute(project)
-        .map_err(|error| SkillError::new("UNREADABLE", error.to_string()))?;
-    let mut report = Report::new(name(command));
+fn execute(report: &mut Report, command: &Command, project: &Path) -> Result<(), SkillError> {
     match command {
-        Command::List { words, from } => list(&mut report, project, words, &Registry::open(from)?)?,
-        Command::Show { skill, from } => show(&mut report, project, skill, &Registry::open(from)?)?,
+        Command::List { words, from } => list(report, project, words, &Registry::open(from)?)?,
+        Command::Show { skill, from } => show(report, project, skill, &Registry::open(from)?)?,
         Command::Install {
             skills,
             agents,
@@ -330,14 +179,14 @@ fn execute(command: &Command, project: &Path) -> Result<Report, SkillError> {
             wanted.destinations.extend(explicit);
             let plan = wanted.plan(project, &registry, installed.as_ref(), apply)?;
             describe(
-                &mut report,
+                report,
                 project,
                 Some(&registry),
                 &plan,
                 installed.as_ref(),
                 &named,
             );
-            carry_out(&mut report, project, &plan, apply.apply);
+            carry_out(report, project, &plan, apply.apply);
         }
         Command::Update { from, apply } => {
             let registry = Registry::open(from)?;
@@ -346,23 +195,23 @@ fn execute(command: &Command, project: &Path) -> Result<Report, SkillError> {
             let plan = wanted.plan(project, &registry, installed.as_ref(), apply)?;
             let named = wanted.skills;
             describe(
-                &mut report,
+                report,
                 project,
                 Some(&registry),
                 &plan,
                 installed.as_ref(),
                 &named,
             );
-            carry_out(&mut report, project, &plan, apply.apply);
+            carry_out(report, project, &plan, apply.apply);
         }
         Command::Uninstall {
             skills,
             all: _,
             from,
             apply,
-        } => uninstall(&mut report, project, skills, from, apply)?,
-        Command::Status { from } => status(&mut report, project, from)?,
-        Command::Rollback { apply } => rollback(&mut report, project, *apply)?,
+        } => uninstall(report, project, skills, from, apply)?,
+        Command::Status { from } => status(report, project, from)?,
+        Command::Rollback { apply } => rollback(report, project, *apply)?,
         Command::Recover => {
             let (result, line) = match recover(project)? {
                 Recovery::Nothing => ("nothing", "Nothing was interrupted."),
@@ -382,9 +231,9 @@ fn execute(command: &Command, project: &Path) -> Result<Report, SkillError> {
             forget_history(project)?;
             report.line("There is no previous state to return to now.");
         }
-        Command::Licenses { from } => licenses(&mut report, &Registry::open(from)?)?,
+        Command::Licenses { from } => licenses(report, &Registry::open(from)?)?,
     }
-    Ok(report)
+    Ok(())
 }
 
 /// A catalogue on disk.
@@ -1059,17 +908,6 @@ fn licenses(report: &mut Report, registry: &Registry) -> Result<(), SkillError> 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn unprintable_characters_are_spelled_out() {
-        let hostile = "a\u{1b}[2J\r\n\t\u{7f}\u{9b}\u{202e}\u{200b}\u{e0041}é漢";
-        let clean = r"a\u{1b}[2J\u{d}\u{a}\u{9}\u{7f}\u{9b}\u{202e}\u{200b}\u{e0041}é漢";
-        assert_eq!(printable(hostile), clean);
-        let value = json!({ hostile: [hostile] });
-        let printed = printable_json(&value);
-        assert!(!printed.chars().any(is_unprintable), "{printed}");
-        assert_eq!(serde_json::from_str::<Value>(&printed).unwrap(), value);
-    }
 
     #[test]
     fn the_embedded_catalogue_is_sorted_and_has_its_notice() {
