@@ -35,7 +35,8 @@ impl Project {
         let directory = TempDir::new().unwrap();
         let state = directory.path().join(".agentic/control/state.db");
         let mut store = Store::open(state, true).unwrap();
-        let policy = record(json!({"allowed_commands": [["true"]], "max_lease_seconds": 60}));
+        let policy =
+            record(json!({"allowed_commands": [["cargo", "test"]], "max_lease_seconds": 60}));
         let written = store.transaction(|store| store.put("policy", &policy, None, "local"));
         written.unwrap();
         store.close().unwrap();
@@ -60,7 +61,7 @@ impl Project {
             "objective": "Verify value", "scope": ["app.py"], "out_of_scope": ["deployment"],
             "requirements": requirements, "acceptance": ["Value is one"], "dependencies": [],
             "boundaries": ["value API"], "context": [],
-            "verification": [{"kind": "unit", "command": ["true"], "acceptance": [0]}],
+            "verification": [{"kind": "unit", "command": ["cargo", "test"], "acceptance": [0]}],
             "required_evidence": ["unit"], "rollback": "Revert app.py",
             "definition_of_done": "Current proof and checkpoint", "risk": "LOW",
             "budget": {
