@@ -143,7 +143,7 @@ pub fn apply(
 }
 
 /// The graph a relation's target has to belong to, when it is constrained.
-fn target_graph(relation: &str) -> Option<&'static str> {
+pub(crate) fn target_graph(relation: &str) -> Option<&'static str> {
     match relation {
         "implemented_by" => Some("code"),
         "verified_by" | "evidenced_by" => Some("evidence"),

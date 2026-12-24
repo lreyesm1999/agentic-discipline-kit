@@ -16,6 +16,7 @@ pub mod discovery;
 pub mod gate;
 pub mod intelligence;
 pub mod knowledge;
+pub mod knowledge_import;
 pub mod measure;
 pub mod plane;
 pub mod record;

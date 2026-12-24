@@ -526,7 +526,7 @@ fn answer(result: Result<Value>) -> Value {
     }
 }
 
-fn tables(store: &Store) -> Value {
+pub fn tables(store: &Store) -> Value {
     let mut all = Record::new();
     for table in ["meta", "records", "revisions", "edges", "events"] {
         let mut statement = store

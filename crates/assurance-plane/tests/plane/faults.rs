@@ -115,7 +115,7 @@ fn a_workspace_that_disappears_under_its_verifier_proves_nothing() {
 }
 
 /// An adopted project with one task ready to be claimed, and its identifier.
-fn ready(scratch: &Scratch, command: Value) -> (PathBuf, String) {
+pub fn ready(scratch: &Scratch, command: Value) -> (PathBuf, String) {
     let mut s = Builder::default();
     let unit = verifier("unit", command, json!([0]));
     Held::planned(&mut s, work(json!(["app.py"]), "LOW", json!([unit])));
