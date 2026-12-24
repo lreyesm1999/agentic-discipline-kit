@@ -89,12 +89,12 @@ El oráculo exige Python ≥ 3.11 con `src/` y `jsonschema`; si no arranca, el t
 v2 y su SQLite (`.agentic/control/state.db`) siguen siendo la autoridad: ningún comando usa todavía el store Rust. Plan para que siga siendo reversible:
 
 1. **Hecho (segundo corte).** El adaptador lee y escribe **el mismo esquema y el mismo JSON** con `rusqlite`. Las pruebas cruzadas comprueban que v2 lee, audita (`PASS`) y extiende una base escrita por Rust, y al revés, con tablas idénticas byte a byte. No hay migración: el archivo es el mismo.
-2. Modo sombra: Rust calcula sus veredictos junto a v2 sin escribir y se registran las discrepancias; solo con cero discrepancias se le da la autoridad a Rust.
+2. **Herramienta hecha.** Modo sombra: `scripts/assurance_shadow.py` hace a v2 y a `adk-mcp` las mismas preguntas de solo lectura sobre el mismo store y registra las discrepancias, sin escribir. Solo con cero discrepancias se le da la autoridad a Rust, y eso lo decide el titular.
 3. Volver a v2 = dejar de usar el binario Rust. No hay migración de datos que deshacer mientras el esquema sea el de v2.
 
 ## Qué falta de ADK3-210
 
-Almacenamiento, medición, servicios, motor, indexado y MCP están portados (`assurance-store`, `assurance-plane`, `adk-mcp`). Quedan en Python `doctor`, `preflight`, `work_start` y `work_derive`, que dependen de su instalación. Falta el modo sombra antes de dar autoridad a Rust.
+Almacenamiento, medición, servicios, motor, indexado y MCP están portados (`assurance-store`, `assurance-plane`, `adk-mcp`). Quedan en Python `doctor`, `preflight`, `work_start` y `work_derive`, que dependen de su instalación. El modo sombra se ejecutó sobre una copia de este proyecto; falta usarlo durante un tiempo sobre trabajo real antes de dar autoridad a Rust.
 
 **Verificadores pedidos por la tarea.**
 - Cubiertos en el store: escrituras interrumpidas, store bloqueado, escritores concurrentes, manipulación, reapertura tras caída y transacción abandonada.
