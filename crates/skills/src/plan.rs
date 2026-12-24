@@ -2,19 +2,22 @@
 //!
 //! The plan holds all that executing it needs: the bytes to write, the state each target
 //! was in, and the lockfile to store at the end. Paths are relative to the project and
-//! already checked, but the disk can change after planning: whoever executes a plan must
-//! look at every target again and compare it with `before`.
+//! already checked, but the disk can change after planning, so [`crate::apply`] looks at
+//! every target again and compares it with `before`.
 //!
-//! Installing a skill never turns it on. No manifest can ask for that, so a plan has
-//! nothing to say about activation.
+//! Installing a skill never turns it on. No manifest can ask for that, but a file for an
+//! agent can, and then the plan says so in a warning.
 
+use crate::apply::missing_directories;
 use crate::catalog::Catalog;
 use crate::disk::{Found, Obstacle, read_below, read_optional};
 use crate::error::SkillError;
 use crate::hash::{content_hash, raw_hash};
+use crate::journal::refuse_interrupted;
 use crate::lock::{LOCK_PATH, LockedSkill, Lockfile, ManagedFile, Source};
 use crate::manifest::Manifest;
 use crate::paths::{check_collisions, destination_path, relative_path};
+use crate::write::parents;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -39,6 +42,9 @@ pub struct InstallRequest {
     /// Project directory with `<id>.md` or `<id>/SKILL.md`, appended to the entrypoint.
     pub overrides: Option<String>,
     pub source: Source,
+    /// For a source outside ADK: the [`InstallPlan::approval_digest`] of a plan that a
+    /// person reviewed. If anything in the content changes, so does the digest.
+    pub approval: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +60,12 @@ pub struct InstallPlan {
     pub lock: Lockfile,
     /// The exact lockfile bytes found when planning, if there were any.
     pub prior_lock: Option<Vec<u8>>,
+    /// Directories to create, outermost first.
+    pub create_directories: Vec<String>,
+    /// Directories we created earlier, to remove if left empty, innermost first.
+    pub remove_directories: Vec<String>,
+    /// As given in the request.
+    pub approval: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,16 +88,19 @@ pub enum Action {
     Remove,
     /// To be removed, but already gone.
     Missing,
+    /// Stop managing a file that was adopted, and leave it where it is.
+    Release,
 }
 
 impl Action {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Add,
         Self::Update,
         Self::Unchanged,
         Self::Adopt,
         Self::Remove,
         Self::Missing,
+        Self::Release,
     ];
 
     pub fn name(self) -> &'static str {
@@ -96,6 +111,7 @@ impl Action {
             Self::Adopt => "adopt",
             Self::Remove => "remove",
             Self::Missing => "missing",
+            Self::Release => "release",
         }
     }
 }
@@ -136,6 +152,7 @@ pub struct PlannedRemoval {
     pub file: String,
     pub path: String,
     pub action: Action,
+    /// `None` when nothing was there, or when the file is released without looking.
     pub before: Option<Before>,
 }
 
@@ -170,12 +187,52 @@ impl Conflict {
         };
         format!("{what} detected: {}", self.path)
     }
+
+    pub(crate) fn to_value(&self) -> Value {
+        json!({"skill": self.skill, "path": self.path, "message": self.message()})
+    }
 }
 
 impl InstallPlan {
     /// Whether nothing stands in the way of executing the plan.
     pub fn is_clean(&self) -> bool {
         self.conflicts.is_empty()
+    }
+
+    /// Whether the plan brings in content from outside ADK.
+    pub fn needs_approval(&self) -> bool {
+        let brings = |write: &PlannedWrite| write.action != Action::Unchanged;
+        !self.lock.source.is_bundled() && self.writes.iter().any(brings)
+    }
+
+    /// Identifies the source and the exact bytes of every file of every planned skill.
+    pub fn approval_digest(&self) -> String {
+        let mut lines = vec![self.lock.source.to_value().to_string()];
+        let files: BTreeSet<(&str, &str, String)> = self
+            .writes
+            .iter()
+            .map(|write| {
+                let hash = raw_hash(&write.content);
+                (write.skill.as_str(), write.file.as_str(), hash)
+            })
+            .collect();
+        lines.extend(
+            files
+                .iter()
+                .map(|(skill, file, hash)| format!("{skill}/{file} {hash}")),
+        );
+        raw_hash(lines.join("\n").as_bytes())
+    }
+
+    /// The lockfile bytes once the plan is carried out: none without skills, and the
+    /// present ones if they already say the same.
+    pub(crate) fn lock_after(&self) -> Option<Vec<u8>> {
+        if self.lock.skills.is_empty() {
+            return None;
+        }
+        let prior = self.prior_lock.as_ref();
+        let same = prior.filter(|bytes| Lockfile::parse(bytes).as_ref() == Ok(&self.lock));
+        Some(same.cloned().unwrap_or_else(|| self.lock.to_bytes()))
     }
 
     /// The dry-run report. File contents are left out.
@@ -199,14 +256,12 @@ impl InstallPlan {
                 json!({"skill": skill, "path": path, "action": action.name()})
             })
             .collect();
-        let conflicts: Vec<Value> = self
-            .conflicts
-            .iter()
-            .map(|c| json!({"skill": c.skill, "path": c.path, "message": c.message()}))
-            .collect();
+        let conflicts: Vec<Value> = self.conflicts.iter().map(Conflict::to_value).collect();
         json!({
             "clean": self.is_clean(),
             "external": !self.lock.source.is_bundled(),
+            "needs_approval": self.needs_approval(),
+            "approval_digest": self.approval_digest(),
             "summary": summary,
             "skills": skills,
             "files": files,
@@ -279,24 +334,17 @@ pub fn plan_install(
         .map(|raw| catalog.canonical_skill(raw))
         .collect::<Result<BTreeSet<_>, _>>()?;
     let resolution = catalog.resolve(&request.skills)?;
-    let prior_lock = read_optional(project, LOCK_PATH)?;
-    let prior = prior_lock.as_deref().map(Lockfile::parse).transpose()?;
-
-    let mut planner = Planner {
-        project,
-        managed: prior
-            .iter()
-            .flat_map(Lockfile::managed_files)
-            .map(|file| (file.path, file.hash.to_string()))
-            .collect(),
-        writes: Vec::new(),
-        removals: Vec::new(),
-        conflicts: Vec::new(),
-    };
+    let mut planner = Planner::new(project)?;
+    let mut warnings: Vec<String> = resolution
+        .one_sided_conflicts
+        .iter()
+        .map(|(one, other)| format!("{one} declares a conflict with {other}"))
+        .collect();
     let mut lock = Lockfile {
         source: request.source.clone(),
         preset,
         skills: BTreeMap::new(),
+        created_directories: BTreeSet::new(),
     };
     for skill in &resolution.skills {
         let destinations: Vec<String> = roots
@@ -307,6 +355,12 @@ pub fn plan_install(
         for file in &skill.files {
             let content = installed_content(project, registry, overrides.as_deref(), skill, file)?;
             files.insert(file.clone(), content_hash(&content));
+            if starts_on_its_own(file, &content) {
+                let id = &skill.id;
+                warnings.push(format!(
+                    "{id} asks agents to start it on their own ({file})"
+                ));
+            }
             for destination in &destinations {
                 planner.write(&skill.id, file, format!("{destination}/{file}"), &content)?;
             }
@@ -316,15 +370,11 @@ pub fn plan_install(
             destinations,
             dependencies: skill.dependencies.clone(),
             files,
+            adopted: BTreeSet::new(),
         };
         lock.skills.insert(skill.id.clone(), locked);
     }
-    let targets = lock.managed_files();
-    check_collisions(targets.iter().map(|file| file.path.as_str()))?;
-    if let Some(prior) = &prior {
-        planner.remove_leftovers(prior, &targets)?;
-    }
-
+    let plan = planner.finish(lock)?;
     Ok(InstallPlan {
         skills: resolution
             .skills
@@ -335,29 +385,98 @@ pub fn plan_install(
                 requested: requested.contains(&skill.id),
             })
             .collect(),
-        warnings: resolution
-            .one_sided_conflicts
-            .iter()
-            .map(|(one, other)| format!("{one} declares a conflict with {other}"))
-            .collect(),
-        writes: planner.writes,
-        removals: planner.removals,
-        conflicts: planner.conflicts,
-        lock,
-        prior_lock,
+        warnings,
+        approval: request.approval.clone(),
+        ..plan
+    })
+}
+
+/// Plan the removal of every skill. Writes nothing. To remove only some, plan the
+/// installation of the others.
+pub fn plan_uninstall(project: &Path) -> Result<InstallPlan, SkillError> {
+    let planner = Planner::new(project)?;
+    let source = planner.prior.as_ref().map(|prior| prior.source.clone());
+    planner.finish(Lockfile {
+        source: source.unwrap_or_else(Source::bundled),
+        preset: None,
+        skills: BTreeMap::new(),
+        created_directories: BTreeSet::new(),
     })
 }
 
 struct Planner<'a> {
     project: &'a Path,
-    /// Content hash of every file the current lockfile claims, by path.
-    managed: BTreeMap<String, String>,
+    prior_lock: Option<Vec<u8>>,
+    prior: Option<Lockfile>,
+    /// Content hash of every file the current lockfile claims, by path, and whether it
+    /// was adopted.
+    managed: BTreeMap<String, (String, bool)>,
     writes: Vec<PlannedWrite>,
     removals: Vec<PlannedRemoval>,
     conflicts: Vec<Conflict>,
 }
 
-impl Planner<'_> {
+impl<'a> Planner<'a> {
+    fn new(project: &'a Path) -> Result<Self, SkillError> {
+        refuse_interrupted(project)?;
+        let prior_lock = read_optional(project, LOCK_PATH)?;
+        let prior = prior_lock.as_deref().map(Lockfile::parse).transpose()?;
+        let managed = prior.iter().flat_map(Lockfile::managed_files);
+        Ok(Self {
+            project,
+            managed: managed
+                .map(|file| (file.path, (file.hash.to_string(), file.adopted)))
+                .collect(),
+            prior_lock,
+            prior,
+            writes: Vec::new(),
+            removals: Vec::new(),
+            conflicts: Vec::new(),
+        })
+    }
+
+    /// Everything that follows from the writes and the skills in `lock`.
+    fn finish(mut self, mut lock: Lockfile) -> Result<InstallPlan, SkillError> {
+        for write in &self.writes {
+            // A file stays adopted until it is gone and we write it ourselves.
+            let was = self.managed.get(&write.path).is_some_and(|(_, was)| *was);
+            if write.action == Action::Adopt || (was && write.action != Action::Add) {
+                let skill = lock.skills.get_mut(&write.skill);
+                skill.map(|skill| skill.adopted.insert(write.path.clone()));
+            }
+        }
+        let targets = lock.managed_files();
+        check_collisions(targets.iter().map(|file| file.path.as_str()))?;
+        let prior = self.prior.take();
+        if let Some(prior) = &prior {
+            self.remove_leftovers(prior, &targets)?;
+        }
+
+        let paths = || targets.iter().map(|file| file.path.as_str());
+        let needed: BTreeSet<&str> = paths().flat_map(parents).collect();
+        let create_directories = missing_directories(self.project, paths())?;
+        let created = prior.map(|prior| prior.created_directories);
+        let (kept, unneeded): (BTreeSet<String>, BTreeSet<String>) = created
+            .into_iter()
+            .flatten()
+            .partition(|directory| needed.contains(directory.as_str()));
+        lock.created_directories = kept;
+        lock.created_directories
+            .extend(create_directories.iter().cloned());
+        Ok(InstallPlan {
+            skills: Vec::new(),
+            writes: self.writes,
+            removals: self.removals,
+            conflicts: self.conflicts,
+            warnings: Vec::new(),
+            lock,
+            prior_lock: self.prior_lock,
+            create_directories,
+            remove_directories: unneeded.into_iter().rev().collect(),
+            approval: None,
+        })
+    }
+
     fn write(
         &mut self,
         skill: &str,
@@ -366,7 +485,7 @@ impl Planner<'_> {
         content: &[u8],
     ) -> Result<(), SkillError> {
         let wanted = content_hash(content);
-        let managed = self.managed.get(&path);
+        let managed = self.managed.get(&path).map(|(hash, _)| hash);
         let (action, before) = match read_below(self.project, &path)? {
             Found::Blocked(obstacle) => {
                 self.conflict(ConflictKind::Obstacle(obstacle), skill, path);
@@ -423,6 +542,16 @@ impl Planner<'_> {
                     continue;
                 }
                 None => {}
+            }
+            if old.adopted {
+                self.removals.push(PlannedRemoval {
+                    skill: old.skill.into(),
+                    file: old.file.into(),
+                    path: old.path,
+                    action: Action::Release,
+                    before: None,
+                });
+                continue;
             }
             let (action, before) = match read_below(self.project, &old.path)? {
                 Found::Missing => (Action::Missing, None),
@@ -491,6 +620,24 @@ fn installed_content(
         content.extend(text);
     }
     Ok(content)
+}
+
+/// Whether a YAML file for an agent lets it start the skill unasked. This is a search in
+/// each line, not a parser: any value but `false` counts.
+fn starts_on_its_own(file: &str, content: &[u8]) -> bool {
+    const KEY: &str = "allow_implicit_invocation";
+    let name = file.to_ascii_lowercase();
+    if !name.ends_with(".yaml") && !name.ends_with(".yml") {
+        return false;
+    }
+    String::from_utf8_lossy(content).lines().any(|line| {
+        let line = line.split('#').next().unwrap_or("");
+        line.split_once(KEY).is_some_and(|(_, rest)| {
+            let value = rest.trim_start_matches(['"', '\'', ' ', '\t', ':']);
+            let end = value.find(|c: char| !c.is_ascii_alphanumeric());
+            !value[..end.unwrap_or(value.len())].eq_ignore_ascii_case("false")
+        })
+    })
 }
 
 /// Read one declared file of a package and hold it to the hash the package promises.

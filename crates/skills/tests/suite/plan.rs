@@ -14,6 +14,7 @@ fn request(skills: &[&str]) -> InstallRequest {
         destinations: vec![AT.into()],
         overrides: None,
         source: Source::bundled(),
+        approval: None,
     }
 }
 
@@ -108,7 +109,7 @@ fn the_report_counts_actions_and_names_conflicts() {
         report["summary"],
         json!({
             "conflicts": 1, "add": 3, "update": 0, "unchanged": 0, "adopt": 1,
-            "remove": 0, "missing": 0,
+            "remove": 0, "missing": 0, "release": 0,
         })
     );
     assert_eq!(

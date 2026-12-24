@@ -45,7 +45,11 @@ impl Tree {
                     pending.push(path.clone());
                     found.insert(path, None);
                 } else {
-                    let content = fs::read(&path).unwrap();
+                    // Windows does not let anyone read a locked file, not even an empty one.
+                    let content = match path.metadata().unwrap().len() {
+                        0 => Vec::new(),
+                        _ => fs::read(&path).unwrap(),
+                    };
                     found.insert(path, Some(content));
                 }
             }
@@ -69,15 +73,6 @@ pub fn bytes(content: &Value) -> Vec<u8> {
     (0..hex.len())
         .step_by(2)
         .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap())
-        .collect()
-}
-
-pub fn strings(value: &Value) -> Vec<String> {
-    value
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|item| item.as_str().unwrap().to_string())
         .collect()
 }
 

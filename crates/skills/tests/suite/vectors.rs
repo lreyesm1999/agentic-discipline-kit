@@ -1,7 +1,7 @@
 //! The recorded answers of SkillMesh 1.1.0 (`tests/vectors/generate.mjs`), compared with
 //! this crate. Where the original overflowed its stack, a cycle must be reported.
 
-use crate::disk::{Tree, bytes, manifest, strings};
+use crate::disk::{Tree, bytes, manifest};
 use adk_skills::audit::{AuditOptions, Budgets, ProjectContext, audit_context};
 use adk_skills::catalog::{Aliases, Catalog, Preset};
 use adk_skills::hash::content_hash;
@@ -17,6 +17,15 @@ fn section(name: &str) -> Vec<Value> {
     let cases = vectors[name].as_array().unwrap().clone();
     assert!(!cases.is_empty());
     cases
+}
+
+fn strings(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|item| item.as_str().unwrap().to_string())
+        .collect()
 }
 
 fn aliases(value: &Value) -> Aliases {
@@ -171,6 +180,7 @@ fn plans() {
             .unwrap(),
             overrides: config["overridesDirectory"].as_str().map(String::from),
             source: Source::bundled(),
+            approval: None,
         };
         let catalog = Catalog::load(registry.path()).unwrap();
         let plan = match plan_install(project.path(), registry.path(), &catalog, &request) {
@@ -197,7 +207,11 @@ fn plans() {
         for (_, skill) in locked.as_object_mut().unwrap() {
             skill.as_object_mut().unwrap().remove("destination");
         }
-        assert_eq!(plan.lock.to_value()["skills"], locked, "{name}");
+        let mut ours = plan.lock.to_value()["skills"].clone();
+        for (_, skill) in ours.as_object_mut().unwrap() {
+            skill.as_object_mut().unwrap().remove("adopted");
+        }
+        assert_eq!(ours, locked, "{name}");
 
         let planned: Vec<Value> = plan
             .writes

@@ -3,13 +3,18 @@
 //! The format is SkillMesh's without tool versions or a timestamp, so the same inputs
 //! give the same bytes. A SkillMesh 1.1.0 lockfile can be read too. The file lives in the
 //! project and anyone can edit it, so its paths are checked like those of a package.
+//!
+//! Two optional fields are ours: the files that were adopted rather than written, and the
+//! directories that were created. Without them, as in a SkillMesh lockfile, every file
+//! counts as written and no directory as created.
 
 use crate::error::SkillError;
 use crate::fields::{Fields, is_version};
 use crate::hash::is_hash;
 use crate::paths::{check_collisions, check_id, destination_path, package_path};
+use crate::write::parents;
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Where the lockfile lives in a project.
 pub const LOCK_PATH: &str = ".agentic/skills.lock.json";
@@ -86,6 +91,9 @@ pub struct LockedSkill {
     pub dependencies: Vec<String>,
     /// Content hash of each installed file, by path inside the skill.
     pub files: BTreeMap<String, String>,
+    /// Paths from the project root of the files that were already there, with the right
+    /// content, when the skill was installed. They are never deleted.
+    pub adopted: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,6 +101,8 @@ pub struct Lockfile {
     pub source: Source,
     pub preset: Option<String>,
     pub skills: BTreeMap<String, LockedSkill>,
+    /// Directories that did not exist before, to be removed once they are empty.
+    pub created_directories: BTreeSet<String>,
 }
 
 /// One file the lockfile claims for ADK.
@@ -103,6 +113,7 @@ pub struct ManagedFile<'a> {
     /// Path from the project root.
     pub path: String,
     pub hash: &'a str,
+    pub adopted: bool,
 }
 
 impl Lockfile {
@@ -115,6 +126,7 @@ impl Lockfile {
             "source",
             "preset",
             "skills",
+            "createdDirectories",
             "skillmeshVersion",
             "cliVersion",
             "resolvedAt",
@@ -135,9 +147,18 @@ impl Lockfile {
             source: Source::parse(fields.required("source")?)?,
             preset: fields.optional_text("preset")?,
             skills,
+            created_directories: fields
+                .optional_list("createdDirectories")?
+                .into_iter()
+                .collect(),
         };
         let managed = lock.managed_files();
         check_collisions(managed.iter().map(|file| file.path.as_str()))?;
+        let above: BTreeSet<&str> = managed.iter().flat_map(|f| parents(&f.path)).collect();
+        let mut created = lock.created_directories.iter();
+        if !created.all(|directory| above.contains(directory.as_str())) {
+            return Err(fields.error("createdDirectories", "must hold managed files"));
+        }
         Ok(lock)
     }
 
@@ -147,10 +168,12 @@ impl Lockfile {
         for (id, skill) in &self.skills {
             for destination in &skill.destinations {
                 for (file, hash) in &skill.files {
+                    let path = format!("{destination}/{file}");
                     managed.push(ManagedFile {
                         skill: id,
                         file,
-                        path: format!("{destination}/{file}"),
+                        adopted: skill.adopted.contains(&path),
+                        path,
                         hash,
                     });
                 }
@@ -162,21 +185,25 @@ impl Lockfile {
     pub fn to_value(&self) -> Value {
         let mut skills = Map::new();
         for (id, skill) in &self.skills {
-            skills.insert(
-                id.clone(),
-                json!({
-                    "version": skill.version,
-                    "destinations": skill.destinations,
-                    "dependencies": skill.dependencies,
-                    "files": skill.files,
-                }),
-            );
+            let mut value = json!({
+                "version": skill.version,
+                "destinations": skill.destinations,
+                "dependencies": skill.dependencies,
+                "files": skill.files,
+            });
+            if !skill.adopted.is_empty() {
+                value["adopted"] = json!(skill.adopted);
+            }
+            skills.insert(id.clone(), value);
         }
         let mut value = json!({"lockfileVersion": 1, "source": self.source.to_value()});
         if let Some(preset) = &self.preset {
             value["preset"] = json!(preset);
         }
         value["skills"] = Value::Object(skills);
+        if !self.created_directories.is_empty() {
+            value["createdDirectories"] = json!(self.created_directories);
+        }
         value
     }
 
@@ -195,6 +222,7 @@ impl LockedSkill {
             "destinations",
             "dependencies",
             "files",
+            "adopted",
         ])?;
         let version = fields.text("version")?;
         if !is_version(&version) {
@@ -230,11 +258,23 @@ impl LockedSkill {
         for dependency in &dependencies {
             check_id(dependency)?;
         }
+        let adopted: BTreeSet<String> = fields.optional_list("adopted")?.into_iter().collect();
+        let is_ours = |path: &String| {
+            destinations.iter().any(|destination| {
+                let file = path.strip_prefix(destination.as_str());
+                let file = file.and_then(|rest| rest.strip_prefix('/'));
+                file.is_some_and(|file| files.contains_key(file))
+            })
+        };
+        if !adopted.iter().all(is_ours) {
+            return Err(fields.error("adopted", "must name files of this skill"));
+        }
         Ok(Self {
             version,
             destinations,
             dependencies,
             files,
+            adopted,
         })
     }
 }
@@ -278,6 +318,32 @@ mod tests {
                 ".y/demo/b/c.md"
             ]
         );
+    }
+
+    #[test]
+    fn our_own_fields_are_kept_and_checked() {
+        let mut value = sample();
+        value["createdDirectories"] = json!([".x", ".x/skills/demo/b"]);
+        value["skills"]["demo"]["adopted"] = json!([".y/demo/SKILL.md"]);
+        let lock = parse(&value).unwrap();
+        assert_eq!(lock.to_value(), value);
+        let managed = lock.managed_files();
+        let adopted: Vec<&str> = managed
+            .iter()
+            .filter(|file| file.adopted)
+            .map(|file| file.path.as_str())
+            .collect();
+        assert_eq!(adopted, [".y/demo/SKILL.md"]);
+        for (pointer, wrong) in [
+            ("/createdDirectories", json!(["src"])),
+            ("/skills/demo/adopted", json!(["src/main.rs"])),
+            ("/skills/demo/adopted", json!([".y/demo/other.md"])),
+            ("/skills/demo/adopted", json!([".y/demo"])),
+        ] {
+            let mut edited = value.clone();
+            *edited.pointer_mut(pointer).unwrap() = wrong.clone();
+            assert_eq!(parse(&edited).unwrap_err().code, "INVALID_LOCK", "{wrong}");
+        }
     }
 
     #[test]

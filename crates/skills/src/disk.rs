@@ -1,6 +1,7 @@
 //! Reading below a root without following links.
 
 use crate::error::SkillError;
+use crate::faults::point;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -24,32 +25,42 @@ pub enum Obstacle {
     NotAFile,
 }
 
-/// Look at `path`, a normalised relative path, below `root`. Every component is examined
-/// on its own, since asking for the whole path would silently follow a linked directory.
+/// Look at `path`, a normalised relative path, below `root`.
 pub fn read_below(root: &Path, path: &str) -> Result<Found, SkillError> {
+    match examine(root, path)? {
+        Err(obstacle) => Ok(Found::Blocked(obstacle)),
+        Ok(false) => Ok(Found::Missing),
+        Ok(true) => fs::read(root.join(path))
+            .map(Found::File)
+            .map_err(|error| unreadable(path, &error)),
+    }
+}
+
+/// Whether there is a file at `path`, without reading it. Every component is examined on
+/// its own, since asking for the whole path would silently follow a linked directory.
+pub(crate) fn examine(root: &Path, path: &str) -> Result<Result<bool, Obstacle>, SkillError> {
+    point().map_err(|error| unreadable(path, &error))?;
     let mut full = root.to_path_buf();
     let mut parts = path.split('/').peekable();
     while let Some(part) = parts.next() {
         full.push(part);
         let kind = match fs::symlink_metadata(&full) {
             Ok(metadata) => metadata.file_type(),
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Found::Missing),
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Ok(false)),
             Err(error) => return Err(unreadable(path, &error)),
         };
         if kind.is_symlink() {
-            return Ok(Found::Blocked(Obstacle::Link));
+            return Ok(Err(Obstacle::Link));
         }
         if parts.peek().is_some() {
             if !kind.is_dir() {
-                return Ok(Found::Blocked(Obstacle::FileInTheWay));
+                return Ok(Err(Obstacle::FileInTheWay));
             }
         } else if !kind.is_file() {
-            return Ok(Found::Blocked(Obstacle::NotAFile));
+            return Ok(Err(Obstacle::NotAFile));
         }
     }
-    fs::read(&full)
-        .map(Found::File)
-        .map_err(|error| unreadable(path, &error))
+    Ok(Ok(true))
 }
 
 /// [`read_below`] for files this crate needs: anything but a file or its absence is an error.

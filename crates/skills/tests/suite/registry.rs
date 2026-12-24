@@ -29,6 +29,7 @@ fn every_catalogue_skill_can_be_planned() {
         destinations: vec![".agents/skills".into()],
         overrides: None,
         source: Source::bundled(),
+        approval: None,
     };
     let plan = plan_install(project.path(), &registry, &catalog, &request).unwrap();
     assert!(plan.is_clean() && plan.warnings.is_empty());
