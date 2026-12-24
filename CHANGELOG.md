@@ -18,6 +18,10 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - **`SHA256SUMS` on every release**, covering each asset, written by the release workflow.
 
 ### Fixed
+- **A verifier can no longer take the messages of an agent.** Commands run by the MCP server
+  inherited its stdin, so one that reads it (`cat`, a tool that prompts) swallowed the client's
+  next requests, which were never answered, or hung until its time ran out. Gates now run with
+  no input. A gate that read the caller's stdin from the command line gets none either.
 - **The Linux standalone executables start on Ubuntu 22.04, Debian 12 and RHEL 8/9.** They
   were built on the runner's Ubuntu 24.04, so the bundled `libpython3.12.so` needed
   `GLIBC_2.38` and `npx agentic-discipline` failed there with `version 'GLIBC_2.38' not

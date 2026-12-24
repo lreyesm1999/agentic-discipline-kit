@@ -101,6 +101,8 @@ def run_gate(gate: dict[str, Any], cwd: Path | None = None) -> GateResult:
             command,
             cwd=cwd,
             shell=False,
+            # Under the MCP server, stdin is the channel an agent speaks through.
+            stdin=subprocess.DEVNULL,
             # A tool's output is only reported; an undecodable byte must not end the gate.
             encoding="utf-8",
             errors="replace",

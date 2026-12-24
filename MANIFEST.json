@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-24T16:29:56.719176+00:00",
+  "generated_at_utc": "2026-12-24T18:27:20.819258+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -105,8 +105,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "76074235ff0b04518e2d8b428bdab58e45449d7c2d2e6a82d6f77eb049f24abe",
-      "bytes": 29296
+      "sha256": "9c5be9bf07e3e716ee32e91a33e54ae3207c5089c955520eb81adaed8d640ee8",
+      "bytes": 29668
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -1965,8 +1965,8 @@
     },
     {
       "path": "src/agentic_discipline/quality.py",
-      "sha256": "88a6ba81bb8f959dcd2b1ab7814a4e1024902b2b5739bbdaba1a172667956bcc",
-      "bytes": 5935
+      "sha256": "826ef10b78f89e49f3c751a01132abdd4dd2f3c5755ad71387556fb32c21d6d3",
+      "bytes": 6055
     },
     {
       "path": "src/agentic_discipline/readiness.py",
@@ -2600,8 +2600,8 @@
     },
     {
       "path": "tests/test_gate_result.py",
-      "sha256": "5fd198dc699eba7ceb3a0977950fc9d47bc72859db4ccb0ef74b2db47de4f121",
-      "bytes": 7848
+      "sha256": "3b9858acd459357aa0c3d2bbbb597bb1bb3e8c5f08c715e9bcf1296a0f6ca53c",
+      "bytes": 8694
     },
     {
       "path": "tests/test_generated_config.py",
