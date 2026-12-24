@@ -9,5 +9,6 @@ mod common;
 mod differential;
 mod discovery;
 mod engine;
+mod faults;
 mod operations;
 mod random;

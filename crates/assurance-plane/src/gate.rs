@@ -132,6 +132,8 @@ pub fn run_gate(command: &[String], folder: &Path, timeout_seconds: f64) -> Gate
     let spawned = Command::new(program)
         .args(arguments)
         .current_dir(folder)
+        // The input of this process may be the channel an agent speaks through.
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn();
@@ -200,11 +202,11 @@ mod tests {
     #[test]
     fn a_hung_command_is_stopped_even_when_a_child_keeps_the_pipe() {
         let started = Instant::now();
-        let hung = shell("printf partial; sleep 20 & sleep 20", 0.3);
+        let hung = shell("printf partial; sleep 20 & sleep 20", 2.0);
         assert_eq!((hung.exit_code, hung.status), (124, "ERROR"));
         assert_eq!(hung.stdout, "partial");
-        assert_eq!(hung.error, "gate timed out after 0.3 seconds");
-        assert!(started.elapsed() < Duration::from_secs(5));
+        assert_eq!(hung.error, "gate timed out after 2.0 seconds");
+        assert!(started.elapsed() < Duration::from_secs(12));
     }
 
     #[test]

@@ -107,6 +107,11 @@ impl World {
     fn now(&self) -> f64 {
         *self.now.lock().expect("clock")
     }
+
+    /// What `open` needs to go on from here, so much later.
+    pub fn advanced(&self, seconds: f64) -> Value {
+        json!({"now": self.now() + seconds, "ids": self.ids.load(Ordering::SeqCst)})
+    }
 }
 
 pub fn open(root: &Path, seeded: &Value) -> (Plane, Arc<World>) {

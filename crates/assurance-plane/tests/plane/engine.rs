@@ -12,7 +12,7 @@ pub const PASSES: [&str; 2] = ["git", "--version"];
 pub const FAILS: [&str; 3] = ["git", "rev-parse", "--no-such-thing^{x}"];
 
 /// A git command that runs a line of shell.
-fn shell(line: &str) -> Value {
+pub fn shell(line: &str) -> Value {
     json!(["git", "-c", format!("alias.x=!{line}"), "x"])
 }
 
@@ -309,7 +309,8 @@ fn time_and_missing_tools_reach_no_verdict() {
         "LOW",
         json!([
             verifier("unit", json!(["adk-no-such-program"]), json!([0])),
-            verifier("static", shell("printf partial; sleep 2"), json!([0])),
+            // Silent: how much it says before the end depends on how busy the machine is.
+            verifier("static", shell("sleep 3"), json!([0])),
         ]),
     );
     data["budget"]["max_runtime"] = 1.into();
