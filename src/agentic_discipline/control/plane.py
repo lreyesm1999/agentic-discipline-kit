@@ -13,6 +13,8 @@ from typing import Any
 
 from ..evidence import sha256_file
 from .contracts import (
+    ACCEPTANCE_NOTE,
+    REQUEST_NOTE,
     TRANSITIONS,
     ControlError,
     digest,
@@ -739,7 +741,9 @@ class Plane:
         for reference in task["context"]:
             matches = [e for e in active if e["id"] == reference or e["source_ref"] == reference]
             require(
-                matches, "MISSING_CONTEXT", f"Required context is missing or stale: {reference}"
+                matches or reference.startswith((REQUEST_NOTE, ACCEPTANCE_NOTE)),
+                "MISSING_CONTEXT",
+                f"Required context is missing or stale: {reference}",
             )
             references.extend(matches)
         protected_decisions = [
