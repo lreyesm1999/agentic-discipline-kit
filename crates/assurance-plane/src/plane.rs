@@ -1,10 +1,12 @@
 //! `plane.py`: the services shared by the command line and MCP. Tasks, sessions, leases,
 //! checkpoints and the context an agent resumes from.
 
+use crate::assurance::service;
 use crate::contract::task_contract;
+use crate::gate::run_gate;
 use crate::measure::{fingerprint, git, is_link, line_counts, link_fingerprint, resolve};
 use crate::record::{field, flag, integer, list, malformed, record, text, texts, version, with};
-use crate::verification::{self, artifact, invalidate, proof_current};
+use crate::verification::{self, Gate, artifact, invalidate, proof_current};
 use crate::{intelligence, knowledge};
 use adk_assurance::ControlError;
 use adk_assurance::error::require;
@@ -69,6 +71,8 @@ fn token_urlsafe() -> std::io::Result<String> {
 pub struct Plane {
     pub env: Env,
     pub store: Store,
+    /// How verifiers are run; `gate::run_gate` unless a test replaces it.
+    pub gate: Box<Gate>,
     tokens: Tokens,
 }
 
@@ -313,7 +317,7 @@ fn lease_lifetime(store: &Store, seconds: i64) -> Result<()> {
 }
 
 /// Python's `max(items, key=...)`: the first of the largest.
-fn latest(records: Vec<Record>, key: impl Fn(&Record) -> Value) -> Option<Record> {
+pub(crate) fn latest(records: Vec<Record>, key: impl Fn(&Record) -> Value) -> Option<Record> {
     records.into_iter().reduce(|best, item| {
         if py_number_cmp(&key(&item), &key(&best)) == Ordering::Greater {
             item
@@ -462,6 +466,7 @@ impl Plane {
         Ok(Plane {
             env,
             store,
+            gate: Box::new(run_gate),
             tokens: tokens.unwrap_or_else(|| Box::new(token_urlsafe)),
         })
     }
@@ -1004,6 +1009,27 @@ impl Plane {
     pub fn completion_proof(&self, task_id: &str) -> Result<Vec<String>> {
         let task = self.store.get(task_id, Some("task"))?;
         verification::completion_proof(&self.env, &self.store, &task)
+    }
+
+    /// `verification.verify`: every declared verifier, or only the ones in `specs`.
+    pub fn verify(
+        &mut self,
+        task_id: &str,
+        session: &str,
+        specs: Option<&BTreeSet<String>>,
+    ) -> Result<Record> {
+        let (store, gate) = (&mut self.store, self.gate.as_mut());
+        verification::verify(&self.env, store, gate, task_id, session, specs)
+    }
+
+    /// `service.verify`: what the outstanding obligations need, going deeper if they do.
+    pub fn assure(&mut self, task_id: &str, session: &str, rounds: i64) -> Result<Record> {
+        let (store, gate) = (&mut self.store, self.gate.as_mut());
+        service::verify(&self.env, store, gate, task_id, session, rounds)
+    }
+
+    pub fn complete(&mut self, task_id: &str, session: &str) -> Result<Record> {
+        verification::complete(&self.env, &mut self.store, task_id, session)
     }
 
     pub fn record_claim(&mut self, data: &Record) -> Result<Record> {

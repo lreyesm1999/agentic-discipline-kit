@@ -283,6 +283,16 @@ impl Store {
         self.schema_version
     }
 
+    /// Turns the assurance schema on or off (`migration._set_version`).
+    pub fn set_schema_version(&mut self, version: i64) -> Result<()> {
+        self.connection.execute(
+            "UPDATE meta SET value=? WHERE key='schema_version'",
+            [version.to_string()],
+        )?;
+        self.schema_version = version;
+        Ok(())
+    }
+
     /// The underlying connection, for read-only inspection.
     pub fn connection(&self) -> &Connection {
         &self.connection

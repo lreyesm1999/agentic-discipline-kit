@@ -12,6 +12,7 @@ the text "missing" when that step has no such value.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import secrets
@@ -24,18 +25,29 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from agentic_discipline.control import discovery, knowledge, plane, store, verification
+from agentic_discipline.common import AgenticError
+from agentic_discipline.control import (
+    discovery,
+    knowledge,
+    plane,
+    store,
+    verification,
+    workspaces,
+)
 from agentic_discipline.control.api import call
+from agentic_discipline.control.assurance import migration, service
 from agentic_discipline.control.contracts import ControlError, digest
 from agentic_discipline.control.intelligence import intelligence_snapshot
-from agentic_discipline.control.workspaces import parallel_safety
 from agentic_discipline.evidence import sha256_file
+from agentic_discipline.quality import GateResult, run_gate
 
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "oracle",
     "GIT_AUTHOR_EMAIL": "oracle@example.invalid",
     "GIT_COMMITTER_NAME": "oracle",
     "GIT_COMMITTER_EMAIL": "oracle@example.invalid",
+    "GIT_AUTHOR_DATE": "1700000000 +0000",
+    "GIT_COMMITTER_DATE": "1700000000 +0000",
 }
 
 
@@ -46,6 +58,8 @@ class World:
         self.now = now
         self.ids = 0
         self.tokens = 0
+        # How long every verifier takes by this clock, whatever it really took.
+        self.verifier_seconds = 0.25
 
     def uid(self, prefix: str) -> str:
         self.ids += 1
@@ -54,6 +68,11 @@ class World:
     def token(self, _size: int) -> str:
         self.tokens += 1
         return f"session-{self.tokens}"
+
+    def run_gate(self, gate: dict[str, Any], cwd: Path) -> GateResult:
+        result = run_gate(gate, cwd=cwd)
+        self.now += self.verifier_seconds
+        return dataclasses.replace(result, duration_seconds=self.verifier_seconds)
 
 
 @contextmanager
@@ -83,6 +102,11 @@ def deterministic(world: World) -> Iterator[None]:
         (knowledge, "uid", world.uid),
         (verification, "time", clock),
         (verification, "uid", world.uid),
+        (verification, "run_gate", world.run_gate),
+        (service, "time", clock),
+        (service, "uid", world.uid),
+        (migration, "time", clock),
+        (workspaces, "uid", world.uid),
     ]
     originals = [(module, name, getattr(module, name)) for module, name, _ in replaced]
     for module, name, value in replaced:
@@ -116,6 +140,9 @@ def prepare(root: Path, files: dict[str, str]) -> None:
     for name, text in files.items():
         write(root, name, text)
     git(root, "init", "-q", "-b", "main")
+    # A rebase that v2 starts by itself needs an identity too.
+    git(root, "config", "user.name", "oracle")
+    git(root, "config", "user.email", "oracle@example.invalid")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "baseline")
     plane.adopt(root)
@@ -194,6 +221,24 @@ class Script:
                 },
             )
 
+    def folder(self, step: dict[str, Any]) -> Path:
+        """The project, or with `in` the workspace of that task."""
+        if "in" not in step:
+            return self.plane.root
+        workspace = self.plane.store.get(step["in"], "task").get("workspace_id") or "missing"
+        return Path(self.plane.store.get(workspace, "workspace")["path"])
+
+    def verify(self, step: dict[str, Any]) -> Any:
+        """Every verifier of the task, or those at the positions in `verifiers`."""
+        specs = None
+        if step["verifiers"] is not None:
+            declared = self.task(step)["verification"]
+            specs = [digest(declared[index]) for index in step["verifiers"]]
+        return verification.verify(self.plane, step["task"], step["session"], specs)
+
+    def verifier_seconds(self, step: dict[str, Any]) -> None:
+        self.world.verifier_seconds = step["seconds"]
+
     def symlink(self, step: dict[str, Any]) -> None:
         (self.plane.root / step["path"]).symlink_to(step["target"])
 
@@ -209,13 +254,13 @@ class Script:
         return {
             "files": measured,
             "links": discovery.link_fingerprint(root),
-            "lines": discovery.line_counts(root, measured),
+            "lines": discovery.line_counts(root, list(measured)),
         }
 
     def run(self, step: dict[str, Any]) -> Any:
         current, graph = self.plane, self.plane.knowledge
         actions: dict[str, Callable[[], Any]] = {
-            "write": lambda: write(current.root, step["path"], step["text"]),
+            "write": lambda: write(self.folder(step), step["path"], step["text"]),
             "remove": lambda: self.remove(step),
             "symlink": lambda: self.symlink(step),
             "advance": lambda: self.advance(step),
@@ -240,7 +285,7 @@ class Script:
             "approve_command": lambda: current.approve_command(step["command"]),
             "create_task": lambda: current.create_task(step["contract"]),
             "audit_plan": lambda: current.audit_plan(step["contract"]),
-            "parallel_safety": lambda: parallel_safety(step["left"], step["right"]),
+            "parallel_safety": lambda: workspaces.parallel_safety(step["left"], step["right"]),
             "readiness": lambda: current.readiness(step["task"]),
             "ready": lambda: current.ready(step["task"]),
             "resolve_blocker": lambda: current.resolve_blocker(step["task"], step["decision"]),
@@ -253,6 +298,38 @@ class Script:
             "context": lambda: current.context(step["task"], step["budget"]),
             "resume": lambda: current.resume(step["task"], step["session"], step["budget"]),
             "status": current.status,
+            "git": lambda: git(self.folder(step), *step["arguments"]),
+            "verifier_seconds": lambda: self.verifier_seconds(step),
+            "verify": lambda: self.verify(step),
+            "complete": lambda: verification.complete(current, step["task"], step["session"]),
+            "schema": lambda: migration._set_version(current, step["version"]),
+            "migration_plan": lambda: migration.plan(current),
+            "migrate": lambda: migration.migrate(current),
+            "rollback": lambda: migration.rollback(current, step["id"], step["reason"]),
+            "registry": lambda: service.registry(current),
+            "register_verifier": lambda: service.register_verifier(current, step["data"]),
+            "compile": lambda: service.compile_plan(current, step["task"], phase=step["phase"]),
+            "assure": lambda: service.verify(
+                current, step["task"], step["session"], rounds=step["rounds"]
+            ),
+            "assurance_status": lambda: service.status(current, step["task"]),
+            "debt": lambda: service.debt_report(current, step["task"]),
+            "explain": lambda: service.explain(current, step["id"]),
+            "waive": lambda: service.waive(
+                current, step["id"], step["reason"], step["authorization"]
+            ),
+            "resolve_human": lambda: service.resolve_human(
+                current, step["id"], step["decision"], accepted=step["accepted"]
+            ),
+            "integrity": lambda: service.integrity(current),
+            "plan_view": lambda: service.plan_view(current, step["task"]),
+            "create_workspace": lambda: workspaces.create_workspace(current, step["task"]),
+            "integration_gate": lambda: workspaces.integration_gate(
+                current, step["task"], step["session"]
+            ),
+            "cleanup": lambda: workspaces.cleanup(current, step["task"]),
+            "refresh": lambda: workspaces.refresh_workspace(current, step["task"]),
+            "merge": lambda: workspaces.merge_workspace(current, step["task"], step["session"]),
             "invalidate": lambda: verification.invalidate(current),
             "ready_tasks": lambda: call(current, "get_ready_tasks", {}, local=True)["data"],
             "changed_paths": lambda: verification.changed_paths(current, self.task(step)),
@@ -274,7 +351,10 @@ def answer_step(script: Script, step: dict[str, Any]) -> dict[str, Any]:
         return {"error": error.code, "message": str(error)}
     except sqlite3.Error:
         return {"error": "SQLITE"}
-    except OSError:
+    except KeyError:
+        # v2 reads a field the record does not have.
+        return {"error": "MALFORMED"}
+    except (OSError, AgenticError, subprocess.CalledProcessError):
         return {"error": "OS"}
 
 

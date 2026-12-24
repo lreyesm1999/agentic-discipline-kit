@@ -9,13 +9,16 @@
 //! v2 passes the open plane around; here the paths ([`Env`]) and the store are separate
 //! arguments, because a transaction holds the store exclusively.
 
+pub mod assurance;
 pub mod contract;
+pub mod gate;
 pub mod intelligence;
 pub mod knowledge;
 pub mod measure;
 pub mod plane;
 pub mod record;
 pub mod verification;
+pub mod workspaces;
 
 pub use adk_assurance_store::{Record, Result, Store, StoreError};
 pub use plane::{Env, Plane};

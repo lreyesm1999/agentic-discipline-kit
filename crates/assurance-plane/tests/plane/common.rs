@@ -2,13 +2,18 @@
 //! `scripts/assurance_plane_oracle.py` (`Script`) also runs.
 
 use adk_assurance::json::{digest, encode, sha256_hex};
+use adk_assurance_plane::assurance::compiler::Phase;
+use adk_assurance_plane::assurance::registry::Registry;
+use adk_assurance_plane::assurance::{migration, service};
+use adk_assurance_plane::gate::run_gate;
 use adk_assurance_plane::knowledge::{self, Query};
 use adk_assurance_plane::plane::{audit_plan, parallel_safety};
 use adk_assurance_plane::record::{list, text, version, with};
 use adk_assurance_plane::{Plane, Record, Result, Store, StoreError};
-use adk_assurance_plane::{intelligence, measure, verification};
+use adk_assurance_plane::{intelligence, measure, verification, workspaces};
 use rusqlite::types::ValueRef;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -86,6 +91,7 @@ pub struct World {
     now: Mutex<f64>,
     ids: AtomicU64,
     tokens: AtomicU64,
+    verifier_seconds: Mutex<f64>,
 }
 
 impl World {
@@ -106,9 +112,10 @@ pub fn open(root: &Path, seeded: &Value) -> (Plane, Arc<World>) {
         now: Mutex::new(seeded["now"].as_f64().expect("clock")),
         ids: AtomicU64::new(seeded["ids"].as_u64().expect("ids")),
         tokens: AtomicU64::new(0),
+        verifier_seconds: Mutex::new(0.25),
     });
     let (clock, ids, tokens) = (world.clone(), world.clone(), world.clone());
-    let plane = Plane::open_with(
+    let mut plane = Plane::open_with(
         root,
         Some(Box::new(move || clock.now())),
         Some(Box::new(move |prefix: &str| ids.uid(prefix))),
@@ -118,6 +125,13 @@ pub fn open(root: &Path, seeded: &Value) -> (Plane, Arc<World>) {
         })),
     )
     .expect("the adopted project opens");
+    let timed = world.clone();
+    plane.gate = Box::new(move |command, folder, limit| {
+        let mut result = run_gate(command, folder, limit);
+        result.duration_seconds = *timed.verifier_seconds.lock().expect("seconds");
+        *timed.now.lock().expect("clock") += result.duration_seconds;
+        result
+    });
     (plane, world)
 }
 
@@ -235,6 +249,34 @@ fn symlink(target: &str, path: &Path) -> std::io::Result<()> {
     std::os::windows::fs::symlink_file(target, path)
 }
 
+fn git(folder: &Path, arguments: &[String]) -> std::io::Result<()> {
+    let mut command = Command::new("git");
+    command.args(["-c", "commit.gpgsign=false"]).args(arguments);
+    for role in ["AUTHOR", "COMMITTER"] {
+        command
+            .env(format!("GIT_{role}_NAME"), "oracle")
+            .env(format!("GIT_{role}_EMAIL"), "oracle@example.invalid")
+            .env(format!("GIT_{role}_DATE"), "1700000000 +0000");
+    }
+    let output = command.current_dir(folder).output()?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let message = String::from_utf8_lossy(&output.stderr).into_owned();
+    Err(std::io::Error::other(message))
+}
+
+/// The project, or with `in` the workspace of that task.
+fn folder(plane: &Plane, step: &Step) -> Result<PathBuf> {
+    if step.0["in"].is_null() {
+        return Ok(plane.env.root.clone());
+    }
+    let task = plane.store.get(step.text("in"), Some("task"))?;
+    let workspace = task["workspace_id"].as_str().unwrap_or("missing");
+    let workspace = plane.store.get(workspace, Some("workspace"))?;
+    Ok(text(&workspace, "path")?.into())
+}
+
 fn records(records: Vec<Record>) -> Value {
     records.into_iter().map(Value::Object).collect()
 }
@@ -245,7 +287,7 @@ fn run(plane: &mut Plane, world: &World, step: &Step) -> Result<Value> {
     let root = plane.env.root.clone();
     let answer: Record = match step.text("do") {
         "write" => {
-            let path = root.join(step.text("path"));
+            let path = folder(plane, step)?.join(step.text("path"));
             std::fs::create_dir_all(path.parent().expect("a parent"))?;
             std::fs::write(path, step.text("text"))?;
             return Ok(Value::Null);
@@ -347,6 +389,73 @@ fn run(plane: &mut Plane, world: &World, step: &Step) -> Result<Value> {
         "context" => plane.context(task_id, step.number("budget"))?,
         "resume" => plane.resume(task_id, session, step.number("budget"))?,
         "status" => plane.status()?,
+        "git" => {
+            git(&folder(plane, step)?, &step.texts("arguments"))?;
+            return Ok(Value::Null);
+        }
+        "verifier_seconds" => {
+            *world.verifier_seconds.lock().expect("seconds") =
+                step.0["seconds"].as_f64().expect("seconds");
+            return Ok(Value::Null);
+        }
+        "verify" => {
+            let mut specs = None;
+            if let Some(positions) = step.0["verifiers"].as_array() {
+                let task = task(plane)?;
+                let declared = list(&task, "verification")?;
+                let digests: BTreeSet<String> = positions
+                    .iter()
+                    .map(|at| digest(&declared[at.as_u64().expect("a position") as usize]))
+                    .collect();
+                specs = Some(digests);
+            }
+            plane.verify(task_id, session, specs.as_ref())?
+        }
+        "complete" => plane.complete(task_id, session)?,
+        "schema" => {
+            let version = step.text("version").parse().expect("a version");
+            plane.store.set_schema_version(version)?;
+            return Ok(Value::Null);
+        }
+        "migration_plan" => migration::plan(&plane.store)?,
+        "migrate" => migration::migrate(&plane.env, &mut plane.store)?,
+        "rollback" => migration::rollback(&mut plane.store, step.text("id"), step.text("reason"))?,
+        "registry" => Registry::of(&plane.store)?.view()?,
+        "register_verifier" => service::register_verifier(&mut plane.store, &step.data("data"))?,
+        "compile" => {
+            let phase = match step.text("phase") {
+                "INITIAL" => Phase::Initial,
+                _ => Phase::Reconciled,
+            };
+            service::compile_plan(&plane.env, &mut plane.store, task_id, phase)?
+        }
+        "assure" => plane.assure(task_id, session, step.number("rounds"))?,
+        "assurance_status" => service::status(&plane.env, &plane.store, step.0["task"].as_str())?,
+        "debt" => service::debt_report(&plane.env, &plane.store, step.0["task"].as_str())?,
+        "explain" => service::explain(&plane.env, &plane.store, step.text("id"))?,
+        "waive" => service::waive(
+            &plane.env,
+            &mut plane.store,
+            step.text("id"),
+            step.text("reason"),
+            step.text("authorization"),
+        )?,
+        "resolve_human" => service::resolve_human(
+            &plane.env,
+            &mut plane.store,
+            step.text("id"),
+            step.text("decision"),
+            step.0["accepted"] == true,
+        )?,
+        "integrity" => service::integrity(&plane.env, &plane.store)?,
+        "plan_view" => service::plan_view(&plane.store, task_id)?,
+        "create_workspace" => workspaces::create(&plane.env, &mut plane.store, task_id)?,
+        "integration_gate" => {
+            workspaces::integration_gate(&plane.env, &mut plane.store, task_id, session)?
+        }
+        "cleanup" => workspaces::cleanup(&plane.env, &mut plane.store, task_id)?,
+        "refresh" => workspaces::refresh(&plane.env, &mut plane.store, task_id)?,
+        "merge" => workspaces::merge(&plane.env, &mut plane.store, task_id, session)?,
         "invalidate" => plane.invalidate()?,
         "ready_tasks" => return Ok(records(plane.ready_tasks()?)),
         "changed_paths" => {
@@ -378,7 +487,10 @@ fn answer(result: Result<Value>) -> Value {
         Err(StoreError::Control(error)) => json!({"error": error.code, "message": error.message}),
         Err(StoreError::Sqlite(_)) => json!({"error": "SQLITE"}),
         Err(StoreError::Io(_)) => json!({"error": "OS"}),
-        Err(StoreError::Json(error)) => json!({"malformed": error.to_string()}),
+        Err(StoreError::Json(error)) => {
+            eprintln!("malformed: {error}");
+            json!({"error": "MALFORMED"})
+        }
     }
 }
 

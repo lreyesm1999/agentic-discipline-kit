@@ -63,7 +63,7 @@ pub fn progress(next: &str) -> Value {
     })
 }
 
-fn run(name: &str, script: Builder) -> Vec<Value> {
+pub fn run(name: &str, script: Builder) -> Vec<Value> {
     let scratch = Scratch::new(name);
     let case = Case {
         name: name.into(),
@@ -71,10 +71,18 @@ fn run(name: &str, script: Builder) -> Vec<Value> {
         files: project(),
         script: script.0,
     };
-    compare(&[case]).remove(0)
+    let steps = case.script.clone();
+    let results = compare(&[case]).remove(0);
+    for (index, (step, result)) in steps.iter().zip(&results).enumerate() {
+        // Shown when the test fails: which steps were refused, and why.
+        if !result["error"].is_null() {
+            println!("{index} {}: {result}", step["do"]);
+        }
+    }
+    results
 }
 
-fn code(result: &Value) -> &str {
+pub fn code(result: &Value) -> &str {
     result["error"].as_str().unwrap_or("OK")
 }
 

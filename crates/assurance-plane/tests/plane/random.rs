@@ -2,6 +2,7 @@
 
 use crate::common::{Builder, Case, Scratch, compare, entity, id, session, setting};
 use crate::differential::{UNIT, claim, contract, knowledge_entity, progress, project};
+use crate::engine::{FAILS, HOLDS, Held, PASSES, obligation, verifier, work};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -225,25 +226,234 @@ impl Script {
     }
 }
 
+/// Random work on one or two tasks through the obligation engine.
+struct Engine {
+    rng: Rng,
+    steps: Builder,
+    tasks: Vec<Held>,
+    plans: Vec<usize>,
+    migrations: Vec<Value>,
+}
+
+const SURFACES: [&str; 8] = [
+    "app.py",
+    "src/auth/login.py",
+    "src/billing/Price.py",
+    "db/migrations/1.sql",
+    "api/route.py",
+    "docs/guide.md",
+    "core/hash.py",
+    "policies/quality.md",
+];
+
+const KINDS: [&str; 12] = [
+    "unit",
+    "integration",
+    "regression",
+    "property",
+    "contract",
+    "migration",
+    "security",
+    "static",
+    "mutation",
+    "adversarial",
+    "human",
+    "homemade",
+];
+
+impl Engine {
+    fn script(seed: u64) -> Vec<Value> {
+        let mut engine = Engine {
+            rng: Rng(seed),
+            steps: Builder::default(),
+            tasks: Vec::new(),
+            plans: Vec::new(),
+            migrations: vec!["missing".into()],
+        };
+        let mut file = knowledge_entity("code", "app.py", "verified");
+        file["type"] = "file".into();
+        file["source_ref"] = "app.py".into();
+        let requirement = knowledge_entity("requirement", "Stays", "human");
+        let graph = engine
+            .steps
+            .step(json!({"do": "apply", "behind": 0, "reason": "seed",
+            "changes": [file, requirement]}));
+        engine
+            .steps
+            .step(json!({"do": "link", "source": entity(graph, 1),
+            "target": entity(graph, 0), "relation": "depends_on"}));
+        engine.task();
+        for _ in 0..30 {
+            engine.step();
+        }
+        for view in ["assurance_status", "debt"] {
+            engine.steps.step(json!({"do": view, "task": null}));
+        }
+        engine.steps.step(json!({"do": "integrity"}));
+        engine.steps.0
+    }
+
+    fn task(&mut self) {
+        let risk = self.rng.pick(&["LOW", "STANDARD", "HIGH", "CRITICAL"]);
+        let mut verifiers = Vec::new();
+        for _ in 0..=self.rng.below(4) {
+            let command = self.rng.pick(&[
+                json!(HOLDS),
+                json!(HOLDS),
+                json!(PASSES),
+                json!(PASSES),
+                json!(FAILS),
+            ]);
+            verifiers.push(verifier(self.rng.pick(&KINDS), command, json!([0])));
+        }
+        let scope = self
+            .rng
+            .pick(&[json!(["."]), json!(["app.py", "src", "api"])]);
+        let mut data = work(scope, risk, verifiers.into());
+        data["budget"]["max_retries"] = self.rng.pick(&[1, 4, 9]).into();
+        let isolated = self.rng.below(4) == 0;
+        let held = Held::planned(&mut self.steps, data);
+        if isolated {
+            held.call(&mut self.steps, "create_workspace");
+        }
+        held.claim(&mut self.steps);
+        self.tasks.push(held);
+    }
+
+    fn step(&mut self) {
+        let index = self.rng.below(self.tasks.len() as u64) as usize;
+        let (task, session) = (
+            self.tasks[index].task.clone(),
+            self.tasks[index].session.clone(),
+        );
+        let place = |step: Value| {
+            let mut step = step;
+            step["in"] = task.clone();
+            step
+        };
+        let step = match self.rng.below(26) {
+            0..=4 => {
+                let text = self
+                    .rng
+                    .pick(&["value = 1\n", "value = 1\nb = 2\n", "value = 2\n"]);
+                let write = json!({"do": "write", "path": self.rng.pick(&SURFACES), "text": text});
+                match self.rng.below(4) {
+                    0 => place(write),
+                    _ => write,
+                }
+            }
+            5 | 6 => {
+                let plan = self.tasks[index].call(&mut self.steps, "compile");
+                self.plans.push(plan);
+                return;
+            }
+            7..=9 => json!({"do": "assure", "task": task, "session": session,
+                "rounds": self.rng.pick(&[0, 1, 2, 4])}),
+            10 => json!({"do": "verify", "task": task, "session": session,
+                "verifiers": self.rng.pick(&[json!(null), json!([0])])}),
+            11 | 12 => json!({"do": "checkpoint", "task": task, "session": session,
+                "data": progress("go")}),
+            13 | 14 => json!({"do": "complete", "task": task, "session": session}),
+            15..=18 => {
+                let Some(plan) = self.plans.last().copied() else {
+                    return;
+                };
+                let id = obligation(plan, self.rng.below(5) as usize);
+                match self.rng.below(5) {
+                    0 | 1 => json!({"do": "explain", "id": id}),
+                    2 => json!({"do": "waive", "id": id, "reason": "agreed",
+                        "authorization": "owner"}),
+                    _ => json!({"do": "resolve_human", "id": id, "decision": "seen",
+                        "accepted": self.rng.below(4) > 0}),
+                }
+            }
+            19 => json!({"do": "advance", "seconds": self.rng.pick(&[1, 900])}),
+            20 => match self.rng.below(4) {
+                0 => json!({"do": "schema", "version": "1"}),
+                1 => json!({"do": "rollback", "id": self.recent_migration(), "reason": "no"}),
+                _ => {
+                    let step = self.steps.step(json!({"do": "migrate"}));
+                    self.migrations
+                        .push(json!({"$ref": [step, "migration_id"]}));
+                    return;
+                }
+            },
+            21 => {
+                let view = self
+                    .rng
+                    .pick(&["explain", "plan_view", "integrity", "changed_paths"]);
+                self.tasks[index].call(&mut self.steps, view);
+                return;
+            }
+            22 => {
+                let commit = json!({"do": "git",
+                    "arguments": ["commit", "-qam", "work", "--allow-empty"]});
+                match self.rng.below(2) {
+                    0 => place(commit),
+                    _ => commit,
+                }
+            }
+            23 => {
+                let service = self
+                    .rng
+                    .pick(&["integration_gate", "merge", "cleanup", "status"]);
+                self.tasks[index].call(&mut self.steps, service);
+                return;
+            }
+            24 => json!({"do": "invalidate"}),
+            _ if self.tasks.len() < 2 => return self.task(),
+            _ => json!({"do": "release", "task": task, "session": session, "blocker": null}),
+        };
+        self.steps.step(step);
+    }
+
+    fn recent_migration(&self) -> Value {
+        self.migrations.last().cloned().unwrap_or_default()
+    }
+}
+
 #[test]
 fn random_scripts_agree_with_v2() {
+    let script = |seed| {
+        let mut script = Script::new(seed);
+        for _ in 0..60 {
+            script.step();
+        }
+        script.steps.step(json!({"do": "ready_tasks"}));
+        script.steps.step(json!({"do": "status"}));
+        script.steps.0
+    };
+    let reached = [
+        "claim",
+        "heartbeat",
+        "release",
+        "checkpoint",
+        "resume",
+        "evidence",
+    ];
+    agree("services", script, &reached);
+}
+
+#[test]
+fn random_engine_scripts_agree_with_v2() {
+    let reached = [
+        "compile", "assure", "verify", "explain", "complete", "migrate",
+    ];
+    agree("engine", Engine::script, &reached);
+}
+
+/// Runs seeded scripts on both runtimes. With enough of them, each service in `required`
+/// has to have succeeded: agreeing on refusals alone would prove little.
+fn agree(label: &str, script: fn(u64) -> Vec<Value>, required: &[&str]) {
     let seed = setting("ADK_PLANE_SEED", 210);
     let count = setting("ADK_PLANE_CASES", 12);
-    let scratch = Scratch::new("random");
+    let scratch = Scratch::new(label);
     let cases: Vec<Case> = (0..count)
-        .map(|index| {
-            let mut script = Script::new(seed.wrapping_mul(1_000_003).wrapping_add(index));
-            for _ in 0..60 {
-                script.step();
-            }
-            script.steps.step(json!({"do": "ready_tasks"}));
-            script.steps.step(json!({"do": "status"}));
-            Case {
-                name: format!("seed {seed} case {index}"),
-                root: scratch.0.join(format!("case-{index}")),
-                files: project(),
-                script: script.steps.0,
-            }
+        .map(|index| Case {
+            name: format!("seed {seed} case {index}"),
+            root: scratch.0.join(format!("case-{index}")),
+            files: project(),
+            script: script(seed.wrapping_mul(1_000_003).wrapping_add(index)),
         })
         .collect();
     // Every worker drives its own v2 process, over its own projects.
@@ -258,7 +468,6 @@ fn random_scripts_agree_with_v2() {
             .flat_map(|results| results.expect("a worker agreed with v2"))
             .collect()
     });
-    // Agreeing on refusals alone would prove little: every service has to have succeeded.
     let mut reached = BTreeSet::new();
     let mut total = 0;
     for (case, results) in cases.iter().zip(&results) {
@@ -269,17 +478,10 @@ fn random_scripts_agree_with_v2() {
             }
         }
     }
-    println!("{count} scripts, {total} calls, reached {reached:?}");
+    println!("{label}: {count} scripts, {total} calls, reached {reached:?}");
     if count >= 12 {
-        for service in [
-            "claim",
-            "heartbeat",
-            "release",
-            "checkpoint",
-            "resume",
-            "evidence",
-        ] {
-            assert!(reached.contains(service), "{service} never succeeded");
+        for service in required {
+            assert!(reached.contains(*service), "{service} never succeeded");
         }
     }
 }

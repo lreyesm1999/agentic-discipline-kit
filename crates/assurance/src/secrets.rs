@@ -62,6 +62,33 @@ pub fn looks_secret(text: &str) -> bool {
     false
 }
 
+/// `contracts.redact`: every match of either v2 pattern becomes `[REDACTED]`.
+pub fn redact(text: &str) -> String {
+    let text = quoted().replace_all(text, "[REDACTED]");
+    let mut out = String::with_capacity(text.len());
+    let mut previous: Option<char> = None;
+    let mut offset = 0;
+    while let Some(character) = text[offset..].chars().next() {
+        let found = match previous {
+            Some(previous) if lookbehind_blocks(previous) => None,
+            _ => anchored_secret().find(&text[offset..]),
+        };
+        match found {
+            Some(secret) => {
+                out.push_str("[REDACTED]");
+                previous = secret.as_str().chars().next_back();
+                offset += secret.end();
+            }
+            None => {
+                out.push(character);
+                previous = Some(character);
+                offset += character.len_utf8();
+            }
+        }
+    }
+    out
+}
+
 const SECRET_KEYS: [&str; 6] = [
     "password",
     "api_key",
@@ -98,6 +125,16 @@ pub fn safe_data(value: &Value) -> Result<(), ControlError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn redacts_each_match_and_nothing_else() {
+        assert_eq!(redact("a password=x, b"), "a [REDACTED], b");
+        assert_eq!(redact("mypassword=x é"), "mypassword=x é");
+        assert_eq!(
+            redact("ghp_abcdefghijklmnop1234\napi_key: 'abc def'"),
+            "[REDACTED]\n[REDACTED]"
+        );
+    }
 
     #[test]
     fn detects_the_v2_shapes() {
