@@ -147,6 +147,8 @@ def prepare(root: Path, files: dict[str, str]) -> None:
     git(root, "init", "-q", "-b", "main")
     # A rebase that v2 starts by itself needs an identity too.
     git(root, "config", "user.name", "oracle")
+    # Git for Windows rewrites line ends by default, and every hash here is of LF text.
+    git(root, "config", "core.autocrlf", "false")
     git(root, "config", "user.email", "oracle@example.invalid")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "baseline")
@@ -245,7 +247,9 @@ class Script:
         self.world.verifier_seconds = step["seconds"]
 
     def symlink(self, step: dict[str, Any]) -> None:
-        (self.plane.root / step["path"]).symlink_to(step["target"])
+        link, target = self.plane.root / step["path"], Path(step["target"])
+        # Windows has a separate kind of link for folders.
+        link.symlink_to(target, target_is_directory=(link.parent / target).is_dir())
 
     def remove(self, step: dict[str, Any]) -> None:
         (self.plane.root / step["path"]).unlink(missing_ok=True)

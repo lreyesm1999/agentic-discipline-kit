@@ -85,19 +85,41 @@ fn exit_code(status: ExitStatus) -> i64 {
 
 #[cfg(not(unix))]
 fn exit_code(status: ExitStatus) -> i64 {
-    status.code().unwrap_or(1).into()
+    // Windows exit codes are unsigned, and Python reports them so.
+    status.code().map_or(1, |code| i64::from(code as u32))
 }
 
 /// `str(OSError)` for a command that could not start.
+#[cfg(unix)]
 fn describe(error: &std::io::Error, program: &str) -> String {
     let Some(code) = error.raw_os_error() else {
         return error.to_string();
     };
-    let text = error.to_string();
-    let reason = text.split(" (os error").next().unwrap_or(&text);
     let program = py_repr(&Value::from(program));
-    let family = if cfg!(windows) { "WinError" } else { "Errno" };
-    format!("[{family} {code}] {reason}: {program}")
+    format!("[Errno {code}] {}: {program}", reason(error))
+}
+
+/// On Windows Python does not name the program, and Rust gives no code when it does not
+/// find one.
+#[cfg(not(unix))]
+fn describe(error: &std::io::Error, _program: &str) -> String {
+    const FILE_NOT_FOUND: i32 = 2;
+    let missing = (error.kind() == std::io::ErrorKind::NotFound).then_some(FILE_NOT_FOUND);
+    let Some(code) = error.raw_os_error().or(missing) else {
+        return error.to_string();
+    };
+    let reason = reason(&std::io::Error::from_raw_os_error(code));
+    let reason = reason.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+    format!("[WinError {code}] {reason}")
+}
+
+/// What the system says about an error, without the code Rust appends.
+fn reason(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    text.split(" (os error")
+        .next()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// Waits until the command and both its streams have ended, as `communicate` does.
@@ -219,5 +241,29 @@ mod tests {
             missing.error,
             "[Errno 2] No such file or directory: 'adk-no-such-program'"
         );
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    fn run(command: &[&str]) -> GateResult {
+        let command: Vec<String> = command.iter().map(|part| part.to_string()).collect();
+        run_gate(&command, Path::new("C:\\"), 20.0)
+    }
+
+    #[test]
+    fn exit_codes_are_unsigned() {
+        assert_eq!(run(&["cmd", "/c", "exit 3"]).exit_code, 3);
+        assert_eq!(run(&["cmd", "/c", "exit -1"]).exit_code, 4_294_967_295);
+    }
+
+    #[test]
+    fn a_program_that_cannot_start_is_named_by_the_system_error() {
+        let missing = run(&["adk-no-such-program"]);
+        assert_eq!((missing.exit_code, missing.status), (127, "ERROR"));
+        assert!(missing.error.starts_with("[WinError 2] "), "{missing:?}");
+        assert!(!missing.error.ends_with('.'), "{missing:?}");
     }
 }

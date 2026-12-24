@@ -141,6 +141,20 @@ fn deliver(plane: &mut Plane, task: &str) -> Result<Record> {
     plane.complete(task, &session)
 }
 
+fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_folder(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
 fn count(plane: &Plane, table: &str) -> i64 {
     let query = format!("SELECT count(*) FROM {table}");
     let counted = plane
@@ -160,8 +174,7 @@ fn any_write_can_fail_and_the_task_still_gets_done() {
     let control = root.join(".agentic/control");
     let copy = |from: &Path, to: &Path| {
         let _ = std::fs::remove_dir_all(to);
-        let copied = Command::new("cp").arg("-r").args([from, to]).status();
-        assert!(copied.expect("cp runs").success());
+        copy_folder(from, to).expect("a copy");
     };
     copy(&control, &saved);
     for table in ["records", "events"] {
