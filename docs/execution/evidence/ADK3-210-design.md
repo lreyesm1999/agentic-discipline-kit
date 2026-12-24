@@ -98,6 +98,6 @@ Almacenamiento, medición, servicios, motor, indexado y MCP están portados (`as
 
 **Verificadores pedidos por la tarea.**
 - Cubiertos en el store: escrituras interrumpidas, store bloqueado, escritores concurrentes, manipulación, reapertura tras caída y transacción abandonada.
-- Aún sin cubrir en el plano: artefactos que desaparecen durante la verificación.
+- Cubiertos en el plano: artefactos, archivos y espacios de trabajo que desaparecen durante la verificación, cada escritura fallida y el proceso muerto a mitad.
 
 **Fuera de alcance por instrucción:** `TASKS.json`, `NEXT_ACTIONS.md`, `IMPLEMENTATION_STATUS.md`, `VALIDATION_REPORT.md`, `MANIFEST.json` (no regenerado) y CI en `.github/`.
