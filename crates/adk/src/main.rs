@@ -3,6 +3,7 @@ mod codex;
 mod event;
 mod project;
 mod scan;
+mod skills;
 mod store;
 mod web;
 
@@ -95,9 +96,13 @@ enum Command {
         #[arg(long, value_name = "DIR", num_args = 0..=1, conflicts_with = "demo")]
         watch_claude: Option<Option<PathBuf>>,
     },
+    /// Find, install and remove skills: optional guidance texts for coding agents.
+    Skills(skills::Skills),
 }
 
-fn run(cli: Cli) -> Result<()> {
+// The skill engine makes JSON objects keep the order in which they are written. The
+// Observer's output has always been in alphabetical order, so its objects are written so.
+fn run(cli: Cli) -> Result<ExitCode> {
     let database = || -> Result<PathBuf> {
         let directory = match &cli.data_dir {
             Some(path) => path.clone(),
@@ -112,14 +117,14 @@ fn run(cli: Cli) -> Result<()> {
         }
         Command::Status => {
             let count = store::event_count(&database()?)?;
-            println!("{}", json!({"mode": "observer", "events": count}));
+            println!("{}", json!({"events": count, "mode": "observer"}));
         }
         Command::Observe { input } => {
             let source = BufReader::new(File::open(input)?);
             let (inserted, duplicates) = store::import(&database()?, source)?;
             println!(
                 "{}",
-                json!({"inserted": inserted, "duplicates": duplicates})
+                json!({"duplicates": duplicates, "inserted": inserted})
             );
         }
         Command::ObserveCodex {
@@ -194,8 +199,9 @@ fn run(cli: Cli) -> Result<()> {
             }
             web::serve(database, port, demo, no_open)?;
         }
+        Command::Skills(skills) => return Ok(skills::run(&skills)),
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 fn user_data_dir() -> Result<PathBuf> {
@@ -219,7 +225,7 @@ fn user_data_dir() -> Result<PathBuf> {
 
 fn main() -> ExitCode {
     match run(Cli::parse()) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("adk: {error}");
             ExitCode::FAILURE

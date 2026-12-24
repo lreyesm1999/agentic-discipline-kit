@@ -33,6 +33,7 @@ pub struct Source {
 enum SourceKind {
     Bundled,
     Github,
+    Folder,
 }
 
 impl Source {
@@ -53,6 +54,15 @@ impl Source {
         }
     }
 
+    /// A directory on this computer. Its path is not recorded: the lockfile is shared.
+    pub fn folder() -> Self {
+        Self {
+            kind: SourceKind::Folder,
+            repository: None,
+            reference: None,
+        }
+    }
+
     pub fn is_bundled(&self) -> bool {
         self.kind == SourceKind::Bundled
     }
@@ -63,7 +73,8 @@ impl Source {
         let kind = match fields.text("type")?.as_str() {
             "bundled" => SourceKind::Bundled,
             "github" => SourceKind::Github,
-            _ => return Err(fields.error("type", "must be bundled or github")),
+            "folder" => SourceKind::Folder,
+            _ => return Err(fields.error("type", "must be bundled, github or folder")),
         };
         Ok(Self {
             kind,
@@ -73,7 +84,12 @@ impl Source {
     }
 
     pub fn to_value(&self) -> Value {
-        let mut value = json!({"type": if self.is_bundled() { "bundled" } else { "github" }});
+        let kind = match self.kind {
+            SourceKind::Bundled => "bundled",
+            SourceKind::Github => "github",
+            SourceKind::Folder => "folder",
+        };
+        let mut value = json!({"type": kind});
         for (field, text) in [("repository", &self.repository), ("ref", &self.reference)] {
             if let Some(text) = text {
                 value[field] = json!(text);
@@ -344,6 +360,16 @@ mod tests {
             *edited.pointer_mut(pointer).unwrap() = wrong.clone();
             assert_eq!(parse(&edited).unwrap_err().code, "INVALID_LOCK", "{wrong}");
         }
+    }
+
+    #[test]
+    fn a_folder_is_an_external_source() {
+        let mut value = sample();
+        value["source"] = Source::folder().to_value();
+        let lock = parse(&value).unwrap();
+        assert_eq!(lock.source, Source::folder());
+        assert!(!lock.source.is_bundled());
+        assert_eq!(lock.to_value(), value);
     }
 
     #[test]

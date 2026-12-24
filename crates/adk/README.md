@@ -90,6 +90,48 @@ Only use sanitized event identifiers and the supported attributes. The importer 
 
 Rollback consists of stopping use of this executable and retaining its data directory for export. The CLI never rewrites legacy configuration or data. [Draft event schema](../../docs/execution/EVENT_V1_DRAFT.schema.json) · [Migration plan](../../docs/migration/MIGRATION_PLAN.md)
 
+## Install skills
+
+A skill is a guidance text for a coding agent. The executable includes the catalogue in [`registry/`](../../registry), so these commands need no checkout, network, Python or Node.js. No skill is active by default, and none has been measured yet.
+
+```sh
+adk skills list merge conflicts
+adk skills show research
+adk skills install research --agent codex
+adk skills install research --agent codex --apply
+adk skills status
+```
+
+| Command | What it does |
+| --- | --- |
+| `list [WORD]...` | List the catalogue, or the skills that match every word |
+| `show SKILL` | Show what a skill declares: licence, origin, conditions of use, dependencies and size |
+| `install SKILL...` | Install skills and their dependencies. Say where with `--agent` or `--destination`; later installs use the same places |
+| `update` | Bring all installed skills to the version in the catalogue |
+| `uninstall SKILL...` or `uninstall --all` | Remove skills. Dependencies stay until you name them |
+| `status` | Find edited or missing files, newer versions and the context the skills use |
+| `rollback` | Return to the state before the last operation. A second rollback undoes the first |
+| `recover` | Undo or complete an operation that was cut short |
+| `forget-history` | Delete the state kept for `rollback` |
+| `licenses` | Print the licences and notices of the catalogue |
+
+`install`, `update`, `uninstall` and `rollback` only print their plan. Add `--apply` to carry it out. `recover` and `forget-history` act at once. All commands take `--project DIR`, by default the current directory, and `--json`, which prints one object with `format` 1 on standard output, errors included.
+
+Files that you edited, or that adk did not install, are reported as conflicts and never overwritten. An installed skill is only text: adk runs nothing from it, and its conditions of use grant no permission. Manifests have no field for permissions.
+
+`--registry DIR` uses another catalogue, whose content is not trusted. Read its files, then repeat the command with `--apply --approve DIGEST`, where the digest is the one in the plan. It identifies the exact content, so any change needs a new approval. A project takes its skills from one kind of catalogue: uninstall them all before changing between the included one and an external one. `rollback` does not ask for approval again.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Done, or the plan can be applied |
+| 1 | Error |
+| 2 | Wrong arguments |
+| 3 | Conflicts, or installed files that were edited or are missing |
+| 4 | External content that was not approved |
+| 5 | An interrupted operation: run `adk skills recover` |
+
+Commit `.agentic/skills.lock.json` with the installed files. `.agentic/skills-state/` is local and ignores itself in Git.
+
 ## Validate the frontend
 
 Run `cargo test --locked --manifest-path crates/adk/Cargo.toml` for the embedded API and storage tests. With Node.js and the Playwright package installed in a development environment, set `ADK_BROWSER_BINARY` to the absolute executable path and run `node crates/adk/tests/browser.cjs`. Set `ADK_BROWSER_SCREENSHOTS` to write screenshots, including the overview with and without observations at 1280 and 1440 pixels in light and dark themes. Set `ADK_CHROMIUM` to use an existing compatible Chromium installation. If Playwright is installed outside the repository, set `ADK_PLAYWRIGHT_MODULE` to the absolute path of its package directory. On a Windows host whose build lives in WSL, set `ADK_BROWSER_WSL` to the distribution name and `ADK_BROWSER_BINARY` to the Linux path of the executable; the test then starts it through `wsl.exe` and keeps its scratch stores inside the distribution. The browser test also walks every view with the keyboard, checks landmarks, control and table names and the connection announcements, and repeats the views in each shipped language. Run `node crates/adk/tests/i18n.cjs`, which needs no packages, to check that every visible text of the dashboard has all its translations with the same placeholders.

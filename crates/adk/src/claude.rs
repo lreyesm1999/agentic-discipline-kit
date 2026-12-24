@@ -131,6 +131,7 @@ pub fn observe_directory(
                     if report {
                         let mut line = serde_json::to_value(&counts)?;
                         line["transcript"] = json!(name);
+                        line.sort_all_objects();
                         let mut output = std::io::stdout().lock();
                         serde_json::to_writer(&mut output, &line)?;
                         writeln!(output)?;
