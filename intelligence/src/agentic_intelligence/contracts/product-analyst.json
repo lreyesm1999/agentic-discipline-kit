@@ -1,0 +1,1 @@
+{"name":"product-analyst","required_types":["requirement","business_rule","decision"],"optional_types":["assumption","risk","evidence"],"excluded_types":["raw_source"],"min_confidence":0.5,"min_applicability":0.5,"max_tokens":6000,"max_depth":4}

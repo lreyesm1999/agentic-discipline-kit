@@ -1,0 +1,661 @@
+{
+  "format": "adk-source-import/1",
+  "source": {
+    "repository": "agentic-intelligence-kit",
+    "visibility": "private",
+    "branch": "codex/v1-intelligence",
+    "commit": "c888bb0799f16c50fe188d5c0deef50f2b59641b",
+    "tree": "47bb46f7f7dbf9ab6f1e3c6c1c5432d367cf32a0",
+    "commits": 59
+  },
+  "imported_on": "2026-12-24",
+  "license": {
+    "imported_as": "MIT",
+    "decision": "docs/execution/DECISION_LOG.md"
+  },
+  "destination": "intelligence",
+  "private_backup": {
+    "kind": "git bundle of all refs",
+    "commit": "c888bb0799f16c50fe188d5c0deef50f2b59641b",
+    "sha256": "c7974dfe6f4f6a684efad8cf8afa1cda2e6987c48ebd1bf067408d920e5aaeee",
+    "published": false
+  },
+  "roles": {
+    "oracle": "Run by, or data of, the vector generator of crates/knowledge.",
+    "ported": "Listed in the phase 3 plan as merged or rewritten, without vectors yet.",
+    "handoff": "Writes the handoff files that the control plane reads.",
+    "research_nodes": "Writes the research records that an importer has to accept.",
+    "dependency": "Imported by the modules above.",
+    "test_support": "Needed only by an imported test.",
+    "test": "Covers imported modules."
+  },
+  "excluded": [
+    "Git history",
+    "Observed benchmark results, benchmark programs and benchmark modules",
+    "Implementation status, setup, readme, agent instructions, roadmap, architecture and specification documents",
+    "Proprietary licence and package metadata, build and CI configuration",
+    "Command line",
+    "Modules deferred or discarded by the phase 3 plan and not needed by an imported one: repository analysis, code symbols, decision cards, model-based conflicts, conflict resolution, signal feedback",
+    "Examples, templates and the duplicate copy of the schemas",
+    "Tests of anything above"
+  ],
+  "added": [
+    {
+      "path": "intelligence/README.md",
+      "sha256": "f64a7d7675c3bd1083eb387f992bda6f59bdffa070ac598cd3ff9833e3f4f736",
+      "reason": "Written for ADK."
+    }
+  ],
+  "files": [
+    {
+      "source": "src/agentic_intelligence/__init__.py",
+      "blob": "3dc1f76bc69e3f559bee6253b24fc93acee9e1f9",
+      "source_sha256": "91447944015cec709e8aa7655f7e9d64e1e4508e7023a57fe3746911c0fc6fed",
+      "destination": "intelligence/src/agentic_intelligence/__init__.py",
+      "role": "dependency",
+      "sha256": "91447944015cec709e8aa7655f7e9d64e1e4508e7023a57fe3746911c0fc6fed",
+      "size": 22
+    },
+    {
+      "source": "src/agentic_intelligence/compiler.py",
+      "blob": "2978c59aeba111271f8ff92a48d49cac826d5011",
+      "source_sha256": "3b85ab202ef6baaf75286f16a7cc3cee0f1cbd17a3a490d80e9ee84f1b129236",
+      "destination": "intelligence/src/agentic_intelligence/compiler.py",
+      "role": "oracle",
+      "sha256": "3b85ab202ef6baaf75286f16a7cc3cee0f1cbd17a3a490d80e9ee84f1b129236",
+      "size": 8431
+    },
+    {
+      "source": "src/agentic_intelligence/context_cache.py",
+      "blob": "13f7cff43cf2493b91aa257c8d7ce2511635fe5e",
+      "source_sha256": "417768613173e46eed747a0cac9d219ceb3803033aa14589724958f613789e19",
+      "destination": "intelligence/src/agentic_intelligence/context_cache.py",
+      "role": "test_support",
+      "sha256": "417768613173e46eed747a0cac9d219ceb3803033aa14589724958f613789e19",
+      "size": 4760
+    },
+    {
+      "source": "src/agentic_intelligence/context_quality.py",
+      "blob": "827c98c43172971b322774ad5ecd4828cf3de3b7",
+      "source_sha256": "f6ed933bb71a7711fca2d0b8ef8f14d9d510fd47a1afb36318ee1904ba8dac8c",
+      "destination": "intelligence/src/agentic_intelligence/context_quality.py",
+      "role": "oracle",
+      "sha256": "f6ed933bb71a7711fca2d0b8ef8f14d9d510fd47a1afb36318ee1904ba8dac8c",
+      "size": 2449
+    },
+    {
+      "source": "src/agentic_intelligence/contracts.py",
+      "blob": "4e37593d0cdefefe69854e98d94075cd1f0a05b0",
+      "source_sha256": "6bfd76df532e27c1f723337a50bbab5f38eeadb87e85ab1d07d486ed6b9ab7ae",
+      "destination": "intelligence/src/agentic_intelligence/contracts.py",
+      "role": "oracle",
+      "sha256": "6bfd76df532e27c1f723337a50bbab5f38eeadb87e85ab1d07d486ed6b9ab7ae",
+      "size": 993
+    },
+    {
+      "source": "src/agentic_intelligence/contracts/architect.json",
+      "blob": "af3971736799e47d070dec2c2611c541e965e1e4",
+      "source_sha256": "d95ca049163ecd9f19f911c404ad1eb5e724a46080c9adb4068295cbae2009f1",
+      "destination": "intelligence/src/agentic_intelligence/contracts/architect.json",
+      "role": "oracle",
+      "sha256": "d95ca049163ecd9f19f911c404ad1eb5e724a46080c9adb4068295cbae2009f1",
+      "size": 250
+    },
+    {
+      "source": "src/agentic_intelligence/contracts/backend-implementer.json",
+      "blob": "09104eb03906dc39a0dca3501df548cbe58ba22d",
+      "source_sha256": "b77a54045f008a17cdb49898ba4c218195e1696eeae18226a84b1ef8c131340e",
+      "destination": "intelligence/src/agentic_intelligence/contracts/backend-implementer.json",
+      "role": "oracle",
+      "sha256": "b77a54045f008a17cdb49898ba4c218195e1696eeae18226a84b1ef8c131340e",
+      "size": 280
+    },
+    {
+      "source": "src/agentic_intelligence/contracts/frontend-implementer.json",
+      "blob": "800f392cd0cc43e90e0a6bcf4308a1c8b925b37b",
+      "source_sha256": "36eb2957423b5de13991fe2dfba54a345067597162ef1935a0500dd9a7bae091",
+      "destination": "intelligence/src/agentic_intelligence/contracts/frontend-implementer.json",
+      "role": "oracle",
+      "sha256": "36eb2957423b5de13991fe2dfba54a345067597162ef1935a0500dd9a7bae091",
+      "size": 244
+    },
+    {
+      "source": "src/agentic_intelligence/contracts/product-analyst.json",
+      "blob": "f0fd4c5eb8aabc000ad591cb219f76d329b4bfc1",
+      "source_sha256": "6eb74d0b6024225268dd67f69ef759a369fa2e9933fe6b7d32fd881e15dd4469",
+      "destination": "intelligence/src/agentic_intelligence/contracts/product-analyst.json",
+      "role": "oracle",
+      "sha256": "6eb74d0b6024225268dd67f69ef759a369fa2e9933fe6b7d32fd881e15dd4469",
+      "size": 246
+    },
+    {
+      "source": "src/agentic_intelligence/contracts/qa.json",
+      "blob": "3e1227f60b6a5c4eae093c8f74cef09388eb0535",
+      "source_sha256": "427221aaa7bb94ad9867ddeff99605abb5f1cc353ad636affb55090aa786bf08",
+      "destination": "intelligence/src/agentic_intelligence/contracts/qa.json",
+      "role": "oracle",
+      "sha256": "427221aaa7bb94ad9867ddeff99605abb5f1cc353ad636affb55090aa786bf08",
+      "size": 241
+    },
+    {
+      "source": "src/agentic_intelligence/contracts/research-agent.json",
+      "blob": "31586783c13baa31dc764ba2577ae9027d7aad57",
+      "source_sha256": "f6ef189c20b9aea9572dd21e780a9912a23461ecfe16a9c32019909fdd4e2efe",
+      "destination": "intelligence/src/agentic_intelligence/contracts/research-agent.json",
+      "role": "oracle",
+      "sha256": "f6ef189c20b9aea9572dd21e780a9912a23461ecfe16a9c32019909fdd4e2efe",
+      "size": 228
+    },
+    {
+      "source": "src/agentic_intelligence/contracts/security-reviewer.json",
+      "blob": "78fb910d30b6540a561e53fd57a6c00671d2af49",
+      "source_sha256": "792c1494fd4c575444ce9789fd6703f6a463006bf70c6df791ca38fa6f9f6743",
+      "destination": "intelligence/src/agentic_intelligence/contracts/security-reviewer.json",
+      "role": "oracle",
+      "sha256": "792c1494fd4c575444ce9789fd6703f6a463006bf70c6df791ca38fa6f9f6743",
+      "size": 251
+    },
+    {
+      "source": "src/agentic_intelligence/contradictions.py",
+      "blob": "00b768d1338889023c7968b187280bce8dc376c2",
+      "source_sha256": "e256c09476a7a0984c4c461833baec9e85f6365a9e13bdfc21796e89fd1bf228",
+      "destination": "intelligence/src/agentic_intelligence/contradictions.py",
+      "role": "oracle",
+      "sha256": "e256c09476a7a0984c4c461833baec9e85f6365a9e13bdfc21796e89fd1bf228",
+      "size": 8986
+    },
+    {
+      "source": "src/agentic_intelligence/delta.py",
+      "blob": "68c72377383e3fb301dc23af932acbc82178591f",
+      "source_sha256": "60f2c1d6ca3dd2ea6429df7c996a6ae3662323a9c11614de2ae62bd25da628f0",
+      "destination": "intelligence/src/agentic_intelligence/delta.py",
+      "role": "dependency",
+      "sha256": "60f2c1d6ca3dd2ea6429df7c996a6ae3662323a9c11614de2ae62bd25da628f0",
+      "size": 1094
+    },
+    {
+      "source": "src/agentic_intelligence/disclosure.py",
+      "blob": "2b684099f9efbdff4e45b1438ad6ef99de8b8315",
+      "source_sha256": "89744aefd0bf70d1e3fdd78d166bc67727c1743a2959f615a831dc3c44d4df7d",
+      "destination": "intelligence/src/agentic_intelligence/disclosure.py",
+      "role": "oracle",
+      "sha256": "89744aefd0bf70d1e3fdd78d166bc67727c1743a2959f615a831dc3c44d4df7d",
+      "size": 5152
+    },
+    {
+      "source": "src/agentic_intelligence/discovery.py",
+      "blob": "ffc49ce60c6194c0b0f36c9932ee6c0f942d9aaa",
+      "source_sha256": "eaca04ee67258a575fb17639ff626c91095fba67ed424df8c72ea75dd002d515",
+      "destination": "intelligence/src/agentic_intelligence/discovery.py",
+      "role": "dependency",
+      "sha256": "eaca04ee67258a575fb17639ff626c91095fba67ed424df8c72ea75dd002d515",
+      "size": 969
+    },
+    {
+      "source": "src/agentic_intelligence/discovery_engine.py",
+      "blob": "de58b325094f6b5d29cdda7a1afcdc1281a1af7b",
+      "source_sha256": "74e7571d57b5eb207957bbd364b968827a1c29da65811c9a8ffd50570d4b099a",
+      "destination": "intelligence/src/agentic_intelligence/discovery_engine.py",
+      "role": "dependency",
+      "sha256": "74e7571d57b5eb207957bbd364b968827a1c29da65811c9a8ffd50570d4b099a",
+      "size": 9350
+    },
+    {
+      "source": "src/agentic_intelligence/discovery_extraction.py",
+      "blob": "4fce9f2762c26d57b5f4850bef28ebc5836efc47",
+      "source_sha256": "6b27c15dd847858abc36f8ca3c5002dc1a42139cd065a9b09d8a94d4d0aeb657",
+      "destination": "intelligence/src/agentic_intelligence/discovery_extraction.py",
+      "role": "dependency",
+      "sha256": "6b27c15dd847858abc36f8ca3c5002dc1a42139cd065a9b09d8a94d4d0aeb657",
+      "size": 10981
+    },
+    {
+      "source": "src/agentic_intelligence/executable_constraints.py",
+      "blob": "3859e7b5622247068e264f6f0b7efdc9c6d2f1af",
+      "source_sha256": "713ee190c9ca9b3df5e925d47947407bbc5afd9e0aa8b2702f25453f3b952784",
+      "destination": "intelligence/src/agentic_intelligence/executable_constraints.py",
+      "role": "oracle",
+      "sha256": "713ee190c9ca9b3df5e925d47947407bbc5afd9e0aa8b2702f25453f3b952784",
+      "size": 1969
+    },
+    {
+      "source": "src/agentic_intelligence/exporter.py",
+      "blob": "87205663372ed10486d20b0c4e0e5be810ad2a54",
+      "source_sha256": "4ecdb44adf78e29b84d3bb1ebec983ee043f5579eddd5c05e6404fcb521b93d3",
+      "destination": "intelligence/src/agentic_intelligence/exporter.py",
+      "role": "handoff",
+      "sha256": "4ecdb44adf78e29b84d3bb1ebec983ee043f5579eddd5c05e6404fcb521b93d3",
+      "size": 6135
+    },
+    {
+      "source": "src/agentic_intelligence/firewall.py",
+      "blob": "adc3ab8aedac2f00202d1cc45cdcf8f21d11adf3",
+      "source_sha256": "2367c8874e018a8093008ca6027170b7b6bbefed7bc0045e9a1a575247e1aa2e",
+      "destination": "intelligence/src/agentic_intelligence/firewall.py",
+      "role": "oracle",
+      "sha256": "2367c8874e018a8093008ca6027170b7b6bbefed7bc0045e9a1a575247e1aa2e",
+      "size": 1961
+    },
+    {
+      "source": "src/agentic_intelligence/freshness.py",
+      "blob": "a7c420b5a831afb54d9865cefe709da18a93b382",
+      "source_sha256": "f5e9e4b64bb79d1d93b5957fea1c79cdf7d6bb1fe5466cb949e9b1d2720cd680",
+      "destination": "intelligence/src/agentic_intelligence/freshness.py",
+      "role": "ported",
+      "sha256": "f5e9e4b64bb79d1d93b5957fea1c79cdf7d6bb1fe5466cb949e9b1d2720cd680",
+      "size": 3657
+    },
+    {
+      "source": "src/agentic_intelligence/graph_validation.py",
+      "blob": "1ae1e33c3ce29f1cc0c4a4427426b83dedf2f688",
+      "source_sha256": "935c649cda6f6e9a6668e35b2a8f5f7bc170afb3eef93d74a85cb62bf2f13dc8",
+      "destination": "intelligence/src/agentic_intelligence/graph_validation.py",
+      "role": "dependency",
+      "sha256": "935c649cda6f6e9a6668e35b2a8f5f7bc170afb3eef93d74a85cb62bf2f13dc8",
+      "size": 5099
+    },
+    {
+      "source": "src/agentic_intelligence/impact.py",
+      "blob": "e882da56b79851381e7a599108e4565f6a113646",
+      "source_sha256": "ec7a75c47a7568384bc5be6bf26eee64d099e7b139202cdfe22ce78fb8bde1b3",
+      "destination": "intelligence/src/agentic_intelligence/impact.py",
+      "role": "dependency",
+      "sha256": "ec7a75c47a7568384bc5be6bf26eee64d099e7b139202cdfe22ce78fb8bde1b3",
+      "size": 1440
+    },
+    {
+      "source": "src/agentic_intelligence/integration.py",
+      "blob": "b080c4559ebbf2c400f02add808e0772dc92f285",
+      "source_sha256": "d229c6b711427a1b99aaa5ff582f848552781343d8829cbe3d8b5ebb8c57679b",
+      "destination": "intelligence/src/agentic_intelligence/integration.py",
+      "role": "handoff",
+      "sha256": "d229c6b711427a1b99aaa5ff582f848552781343d8829cbe3d8b5ebb8c57679b",
+      "size": 2939
+    },
+    {
+      "source": "src/agentic_intelligence/knowledge_compiler.py",
+      "blob": "4cff3d14829ba4c4fbf12e203a5b73eff365415f",
+      "source_sha256": "665fbe67b9c2e7e1ce2634e801526a812f2d21e7f5e85135fa427f7574d7b282",
+      "destination": "intelligence/src/agentic_intelligence/knowledge_compiler.py",
+      "role": "dependency",
+      "sha256": "665fbe67b9c2e7e1ce2634e801526a812f2d21e7f5e85135fa427f7574d7b282",
+      "size": 9613
+    },
+    {
+      "source": "src/agentic_intelligence/models.py",
+      "blob": "591e3173d96ce32a150a429333304f09d2f9e902",
+      "source_sha256": "70190618619d36d8f9441c17e1e8ae49678ae2d199c6d4e34f51e0cee15b167d",
+      "destination": "intelligence/src/agentic_intelligence/models.py",
+      "role": "oracle",
+      "sha256": "70190618619d36d8f9441c17e1e8ae49678ae2d199c6d4e34f51e0cee15b167d",
+      "size": 4075
+    },
+    {
+      "source": "src/agentic_intelligence/patterns.py",
+      "blob": "325b24b5a043d11198ff315d852a12ce9d92d36e",
+      "source_sha256": "e0230eac1cb70370af319180accb3fcf86ad48121bb1794eb1eef0ba12c04339",
+      "destination": "intelligence/src/agentic_intelligence/patterns.py",
+      "role": "dependency",
+      "sha256": "e0230eac1cb70370af319180accb3fcf86ad48121bb1794eb1eef0ba12c04339",
+      "size": 5953
+    },
+    {
+      "source": "src/agentic_intelligence/provenance.py",
+      "blob": "6e436f526a3cbf2eebc1f00dbdd400d14fb13532",
+      "source_sha256": "1a691af5b3f27236a51f267545a23a0bf269af5fc4e3891488a3e286082b04d1",
+      "destination": "intelligence/src/agentic_intelligence/provenance.py",
+      "role": "dependency",
+      "sha256": "1a691af5b3f27236a51f267545a23a0bf269af5fc4e3891488a3e286082b04d1",
+      "size": 1682
+    },
+    {
+      "source": "src/agentic_intelligence/raw_archive.py",
+      "blob": "5d23d8b52d3a11e51d2531a8124984496a9ade3e",
+      "source_sha256": "3e3711b03a98da78275aebcb8331bafd21fea572e8704d9adcfa8c79b0a1dcc0",
+      "destination": "intelligence/src/agentic_intelligence/raw_archive.py",
+      "role": "ported",
+      "sha256": "3e3711b03a98da78275aebcb8331bafd21fea572e8704d9adcfa8c79b0a1dcc0",
+      "size": 1430
+    },
+    {
+      "source": "src/agentic_intelligence/readiness.py",
+      "blob": "1a263e7c2f7f0b36e733527e4aad4d6f12a78267",
+      "source_sha256": "af949e1860113290661c73580c2a70804ec81725e1dc57ca3b5a9b34451bd1fc",
+      "destination": "intelligence/src/agentic_intelligence/readiness.py",
+      "role": "handoff",
+      "sha256": "af949e1860113290661c73580c2a70804ec81725e1dc57ca3b5a9b34451bd1fc",
+      "size": 10989
+    },
+    {
+      "source": "src/agentic_intelligence/research.py",
+      "blob": "1834405e8e1139a02cd5bf347694d030e502b27f",
+      "source_sha256": "47e7f01cb5dae488b78271faa174ad82e4a8c7f355370631df47e3261866ef1c",
+      "destination": "intelligence/src/agentic_intelligence/research.py",
+      "role": "ported",
+      "sha256": "47e7f01cb5dae488b78271faa174ad82e4a8c7f355370631df47e3261866ef1c",
+      "size": 2549
+    },
+    {
+      "source": "src/agentic_intelligence/research_gate.py",
+      "blob": "566e30e91720e7fc6f1b4f8bf44d4c863b48cf39",
+      "source_sha256": "95bff093602d5c862387a2df092d6674ba000e20704aa246af651ec5c3aaba65",
+      "destination": "intelligence/src/agentic_intelligence/research_gate.py",
+      "role": "ported",
+      "sha256": "95bff093602d5c862387a2df092d6674ba000e20704aa246af651ec5c3aaba65",
+      "size": 6090
+    },
+    {
+      "source": "src/agentic_intelligence/research_providers.py",
+      "blob": "32a228467646464e4b1498fc77d74099f9b8c236",
+      "source_sha256": "30a21f4ff35e32cac33949202340e4a9ddb62143a7eed06fdd08c1162c558087",
+      "destination": "intelligence/src/agentic_intelligence/research_providers.py",
+      "role": "dependency",
+      "modification": {
+        "removed_comments": 1,
+        "reason": "A type-checker suppression comment, which this repository does not accept. No code changes."
+      },
+      "sha256": "03033a11224f9737a57ab012cdb1557d757204f857fd420fd6cef578a9f3b129",
+      "size": 9357
+    },
+    {
+      "source": "src/agentic_intelligence/research_service.py",
+      "blob": "cea546c5b4b8b643e918b975cb1358fbcabce00b",
+      "source_sha256": "5d2e110bf624a7a2674e58968c3ab25c42f298d008723fce88874ea576280863",
+      "destination": "intelligence/src/agentic_intelligence/research_service.py",
+      "role": "research_nodes",
+      "sha256": "5d2e110bf624a7a2674e58968c3ab25c42f298d008723fce88874ea576280863",
+      "size": 3282
+    },
+    {
+      "source": "src/agentic_intelligence/review_identity.py",
+      "blob": "20233e646d8e592494e121989dbe63a0852edc1f",
+      "source_sha256": "1f41c079f61d34116f42dfeda143030b3bb790f3c4797065a908de12f637048d",
+      "destination": "intelligence/src/agentic_intelligence/review_identity.py",
+      "role": "dependency",
+      "sha256": "1f41c079f61d34116f42dfeda143030b3bb790f3c4797065a908de12f637048d",
+      "size": 2080
+    },
+    {
+      "source": "src/agentic_intelligence/schemas/agentic-handoff.schema.json",
+      "blob": "49ea3012d74043c5770c885a2753f80329ba4b1a",
+      "source_sha256": "6dcf06076cbf331e9451aa36b90f6808a0d77668de94d721d4e765d81e95965d",
+      "destination": "intelligence/src/agentic_intelligence/schemas/agentic-handoff.schema.json",
+      "role": "oracle",
+      "sha256": "6dcf06076cbf331e9451aa36b90f6808a0d77668de94d721d4e765d81e95965d",
+      "size": 719
+    },
+    {
+      "source": "src/agentic_intelligence/schemas/context-contract.schema.json",
+      "blob": "cfe96d63571e2e9e6391e2cfd039531e30e77f56",
+      "source_sha256": "b40c7f1ddc885df60e529a9425ea433a8cfabd9975328a18ecb5856e4256ad1d",
+      "destination": "intelligence/src/agentic_intelligence/schemas/context-contract.schema.json",
+      "role": "oracle",
+      "sha256": "b40c7f1ddc885df60e529a9425ea433a8cfabd9975328a18ecb5856e4256ad1d",
+      "size": 1218
+    },
+    {
+      "source": "src/agentic_intelligence/schemas/context-pack.schema.json",
+      "blob": "c4677e496a1c33034e00e529af15e29fae0d0743",
+      "source_sha256": "ae0041dacfb676b1769b6c08c37e04bb71aec0f622d1609cd338ab559f7ad4dd",
+      "destination": "intelligence/src/agentic_intelligence/schemas/context-pack.schema.json",
+      "role": "oracle",
+      "sha256": "ae0041dacfb676b1769b6c08c37e04bb71aec0f622d1609cd338ab559f7ad4dd",
+      "size": 1036
+    },
+    {
+      "source": "src/agentic_intelligence/schemas/executable-constraint.schema.json",
+      "blob": "e429833f653881d79a8695a34863b2ffe6d06f0f",
+      "source_sha256": "6e0af02e8d336723d4bf307ea19a1068ed527d09ce6c4c6915a6ed0ea38c12d5",
+      "destination": "intelligence/src/agentic_intelligence/schemas/executable-constraint.schema.json",
+      "role": "oracle",
+      "sha256": "6e0af02e8d336723d4bf307ea19a1068ed527d09ce6c4c6915a6ed0ea38c12d5",
+      "size": 1433
+    },
+    {
+      "source": "src/agentic_intelligence/schemas/knowledge-edge.schema.json",
+      "blob": "6070cd367b4e5546a434c7e2617bf6a33538ade7",
+      "source_sha256": "92ffaa885b9f166d4cd632dfcdcfb614865df172d2ead3eec8112c9ecfed1b97",
+      "destination": "intelligence/src/agentic_intelligence/schemas/knowledge-edge.schema.json",
+      "role": "oracle",
+      "sha256": "92ffaa885b9f166d4cd632dfcdcfb614865df172d2ead3eec8112c9ecfed1b97",
+      "size": 507
+    },
+    {
+      "source": "src/agentic_intelligence/schemas/knowledge-node.schema.json",
+      "blob": "23308115de8b4f82814734e19eeabc7baf86d02a",
+      "source_sha256": "233b71fe8682683e4061c1ad490bb7fe43804eda871173408b54ee2d9b6891b5",
+      "destination": "intelligence/src/agentic_intelligence/schemas/knowledge-node.schema.json",
+      "role": "oracle",
+      "sha256": "233b71fe8682683e4061c1ad490bb7fe43804eda871173408b54ee2d9b6891b5",
+      "size": 6759
+    },
+    {
+      "source": "src/agentic_intelligence/scoring.py",
+      "blob": "232ed092035e437a4118351dc9991f8f4c6f53f8",
+      "source_sha256": "5c6b15677249cb56bb8cecf29c3436ee723078d1cfb68d3278891a4c6d866e8c",
+      "destination": "intelligence/src/agentic_intelligence/scoring.py",
+      "role": "oracle",
+      "sha256": "5c6b15677249cb56bb8cecf29c3436ee723078d1cfb68d3278891a4c6d866e8c",
+      "size": 1888
+    },
+    {
+      "source": "src/agentic_intelligence/semantic_review.py",
+      "blob": "d6960c680edf64e2cd9197ab1eef5561dbcc5525",
+      "source_sha256": "563c9e5dfd4c85e32947155c1ab203f6027dd957776b44a369c6c273e4c3c1ed",
+      "destination": "intelligence/src/agentic_intelligence/semantic_review.py",
+      "role": "dependency",
+      "sha256": "563c9e5dfd4c85e32947155c1ab203f6027dd957776b44a369c6c273e4c3c1ed",
+      "size": 7723
+    },
+    {
+      "source": "src/agentic_intelligence/store.py",
+      "blob": "cf4d6c880ccf318d4fd5a31a6e616bcf7c06974a",
+      "source_sha256": "0ce47bdfcf050de3a09e6c996ad4200edc8b021a8c01ba7df783596381e22e9a",
+      "destination": "intelligence/src/agentic_intelligence/store.py",
+      "role": "oracle",
+      "sha256": "0ce47bdfcf050de3a09e6c996ad4200edc8b021a8c01ba7df783596381e22e9a",
+      "size": 12753
+    },
+    {
+      "source": "src/agentic_intelligence/structured_model.py",
+      "blob": "32e2d2be6d266d4c953315df919ec1a8d0d822df",
+      "source_sha256": "caca83aa550e720c6f4c6753ec00a49aa2a46c9c160fed3f95497e45185d72e6",
+      "destination": "intelligence/src/agentic_intelligence/structured_model.py",
+      "role": "dependency",
+      "sha256": "caca83aa550e720c6f4c6753ec00a49aa2a46c9c160fed3f95497e45185d72e6",
+      "size": 2621
+    },
+    {
+      "source": "src/agentic_intelligence/tiers.py",
+      "blob": "47eda398302468b8359f11e71ccb0fee156ab967",
+      "source_sha256": "b0642c33302d89b944543a755ac609614adafbee2ba49602aa1ae7fb7c52bf1e",
+      "destination": "intelligence/src/agentic_intelligence/tiers.py",
+      "role": "dependency",
+      "sha256": "b0642c33302d89b944543a755ac609614adafbee2ba49602aa1ae7fb7c52bf1e",
+      "size": 12447
+    },
+    {
+      "source": "src/agentic_intelligence/validation.py",
+      "blob": "2b46899a3b74413585e6404059f18b53e4d556fa",
+      "source_sha256": "b70fc9fdacc6b1aa63cc20908e2ae0334201b1a62199bfe809dc1e47696ead3b",
+      "destination": "intelligence/src/agentic_intelligence/validation.py",
+      "role": "oracle",
+      "sha256": "b70fc9fdacc6b1aa63cc20908e2ae0334201b1a62199bfe809dc1e47696ead3b",
+      "size": 1829
+    },
+    {
+      "source": "tests/test_bulk_store.py",
+      "blob": "7609941cdf626ec3b7558477624904a87760efe8",
+      "source_sha256": "8580af0909b41ed6f37f65e62113136e63b9ab4b1c39201fe42a1597ac72d9c9",
+      "destination": "intelligence/tests/test_bulk_store.py",
+      "role": "test",
+      "sha256": "8580af0909b41ed6f37f65e62113136e63b9ab4b1c39201fe42a1597ac72d9c9",
+      "size": 706
+    },
+    {
+      "source": "tests/test_context_quality.py",
+      "blob": "6f89997addbfc0ea4a25ec9ddcce25fc4c5a779c",
+      "source_sha256": "6b50ab73f34f784e720e861d894dbd400ce506cab2fa1db2171903cffc86ae23",
+      "destination": "intelligence/tests/test_context_quality.py",
+      "role": "test",
+      "sha256": "6b50ab73f34f784e720e861d894dbd400ce506cab2fa1db2171903cffc86ae23",
+      "size": 3859
+    },
+    {
+      "source": "tests/test_contradictions_v2.py",
+      "blob": "9d69b3d33b4c9b4296240fe0eb8079720d02b7e5",
+      "source_sha256": "19e9b776eecfcdf4858f2173a00b6d02bc38250e1b028bab2ee2a083d4e0292b",
+      "destination": "intelligence/tests/test_contradictions_v2.py",
+      "role": "test",
+      "sha256": "19e9b776eecfcdf4858f2173a00b6d02bc38250e1b028bab2ee2a083d4e0292b",
+      "size": 5100
+    },
+    {
+      "source": "tests/test_disclosure.py",
+      "blob": "e59e4355aff469f93351055d9a86121a793cdf7a",
+      "source_sha256": "86f49b02f54f4023da1f789a89aea75c9cf224f8fcd1c5e98197f4626827ba7c",
+      "destination": "intelligence/tests/test_disclosure.py",
+      "role": "test",
+      "modification": {
+        "removed_tests": [
+          "test_context_cli_can_emit_l2_view"
+        ],
+        "reason": "They need the cli module, which is not imported.",
+        "removed_unused_imports": 1
+      },
+      "sha256": "d79d010aa97cdeb6fdc2f7e7582341f2c730b4f25b3792bcf306d03ce418d4bd",
+      "size": 4467
+    },
+    {
+      "source": "tests/test_discovery.py",
+      "blob": "50518bca32ef6ee7afa9deb4fcc4812606b73037",
+      "source_sha256": "d4e78ad3356d2b361b685fe422f590d0628f98af198bdbf63bae607128a1037e",
+      "destination": "intelligence/tests/test_discovery.py",
+      "role": "test",
+      "sha256": "d4e78ad3356d2b361b685fe422f590d0628f98af198bdbf63bae607128a1037e",
+      "size": 338
+    },
+    {
+      "source": "tests/test_executable_constraints.py",
+      "blob": "60d3defcce3069c201e556acd94adb1ab8e82fa6",
+      "source_sha256": "39b6017faecca1ae4a57d24bed22932162cf20cd5c675fbb40f6902554001434",
+      "destination": "intelligence/tests/test_executable_constraints.py",
+      "role": "test",
+      "modification": {
+        "removed_tests": [
+          "test_exported_constraint_schema_and_validate_command_reject_false_normative"
+        ],
+        "reason": "They need the cli module, which is not imported.",
+        "removed_unused_imports": 1
+      },
+      "sha256": "2f431dba494d233a21b90e5d50eed57f002eb9bf54bd02a21788d4b6ab3362fe",
+      "size": 5170
+    },
+    {
+      "source": "tests/test_freshness.py",
+      "blob": "222a6523d57861b37b60e5116d29f7c5dde8d710",
+      "source_sha256": "c3666c40dd527fae2ab5ae5028c4b1eae1fd3afba6c8ba1065ebe964b805fef3",
+      "destination": "intelligence/tests/test_freshness.py",
+      "role": "test",
+      "sha256": "c3666c40dd527fae2ab5ae5028c4b1eae1fd3afba6c8ba1065ebe964b805fef3",
+      "size": 3566
+    },
+    {
+      "source": "tests/test_graph_validation.py",
+      "blob": "1212dcad4e3aff51b6cfcabbb9f4af2dc6e77d96",
+      "source_sha256": "236aa72147743c896b9a0485636249e08ca1919480134e1b119e86b868e09572",
+      "destination": "intelligence/tests/test_graph_validation.py",
+      "role": "test",
+      "modification": {
+        "removed_tests": [
+          "test_dependency_cycle_blocks_graph_and_readiness",
+          "test_graph_validate_detects_corrupt_status_epistemic_type_and_version"
+        ],
+        "reason": "They need the cli module, which is not imported.",
+        "removed_unused_imports": 1
+      },
+      "sha256": "1cd02c0b55b9a392a8ea3565eeb950db9cc91769db2504e8d31446a7f67d8cc4",
+      "size": 2530
+    },
+    {
+      "source": "tests/test_knowledge_tiers.py",
+      "blob": "30ecf6f19cea480e7d84880efe0eea26d4d1d235",
+      "source_sha256": "df0690eb9cc942478a9a83ab8d10ca98df2cf6c65b7aaa5f2bcea58d79e63079",
+      "destination": "intelligence/tests/test_knowledge_tiers.py",
+      "role": "test",
+      "sha256": "df0690eb9cc942478a9a83ab8d10ca98df2cf6c65b7aaa5f2bcea58d79e63079",
+      "size": 13935
+    },
+    {
+      "source": "tests/test_readiness_validation.py",
+      "blob": "d35bdece2cb64753f2c0bbdfa1cd4d42f42a4af1",
+      "source_sha256": "24365fc8198b9826b8511d5a91bc554a7ff53c137ac041b3db8acaad01a79279",
+      "destination": "intelligence/tests/test_readiness_validation.py",
+      "role": "test",
+      "modification": {
+        "removed_tests": [
+          "test_check_and_export_share_readiness_for_contradictions",
+          "test_validate_command_reports_schema_pass",
+          "test_validate_command_fails_on_bad_contract_context_and_handoff"
+        ],
+        "reason": "They need the cli module, which is not imported.",
+        "removed_unused_imports": 0
+      },
+      "sha256": "514518b87f4cdca02e34da632ad6211ed6fb67d9f7a4864f1f32f24d54ed1c85",
+      "size": 7149
+    },
+    {
+      "source": "tests/test_requirement_gap_gate.py",
+      "blob": "3d2d322d906ce9aae83556f89238748cd070a06f",
+      "source_sha256": "380184af3ddeb1a528af273bacab276e947953d2be14afabb245b73a1d6c92dc",
+      "destination": "intelligence/tests/test_requirement_gap_gate.py",
+      "role": "test",
+      "modification": {
+        "removed_tests": [
+          "test_requirement_gap_is_idempotent_and_blocks_handoff",
+          "test_strict_research_gate_requires_reviewed_archived_source"
+        ],
+        "reason": "They need the cli module, which is not imported.",
+        "removed_unused_imports": 5
+      },
+      "sha256": "f469ec17455d6de6297b03df4f26e65cbd4bc21481ba11f62fd4a363c67fe566",
+      "size": 2523
+    },
+    {
+      "source": "tests/test_research.py",
+      "blob": "6a363565d25853fd29a473df6787794c18302088",
+      "source_sha256": "16836a3e06420bf6c69f77608743f74c93e5cbd17fb5b274534acf2a11ad7789",
+      "destination": "intelligence/tests/test_research.py",
+      "role": "test",
+      "sha256": "16836a3e06420bf6c69f77608743f74c93e5cbd17fb5b274534acf2a11ad7789",
+      "size": 1443
+    },
+    {
+      "source": "tests/test_research_providers.py",
+      "blob": "ca12cbfa784c1af0bfa172ba61ccf7041beae2f2",
+      "source_sha256": "0cc66e76fd1d747c4a3a1dce5d7fdac8e8e44b4d506c09340e6752354145ccbe",
+      "destination": "intelligence/tests/test_research_providers.py",
+      "role": "test",
+      "sha256": "0cc66e76fd1d747c4a3a1dce5d7fdac8e8e44b4d506c09340e6752354145ccbe",
+      "size": 6384
+    },
+    {
+      "source": "tests/test_scoring.py",
+      "blob": "da691bf490d9ef21064b41865c13da1220280ccf",
+      "source_sha256": "47b811e81d47d90836581875eebd0c4734a0d522284bdbaf367d1f2abc097fa2",
+      "destination": "intelligence/tests/test_scoring.py",
+      "role": "test",
+      "sha256": "47b811e81d47d90836581875eebd0c4734a0d522284bdbaf367d1f2abc097fa2",
+      "size": 493
+    },
+    {
+      "source": "tests/test_versioning_delta.py",
+      "blob": "a2d26c6073d9cb116bdb81cface6f5e0f6ace93a",
+      "source_sha256": "8375b1118f215bfea141600de0a3e9ae37f3b7bc05352f24286923a8574c2d8f",
+      "destination": "intelligence/tests/test_versioning_delta.py",
+      "role": "test",
+      "sha256": "8375b1118f215bfea141600de0a3e9ae37f3b7bc05352f24286923a8574c2d8f",
+      "size": 2164
+    }
+  ]
+}

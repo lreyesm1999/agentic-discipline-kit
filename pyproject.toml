@@ -120,6 +120,11 @@ fail_under = 85
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+src = [".", "src", "intelligence/src"]
+
+# Imported byte for byte; see provenance/intelligence-import.json. It is still linted.
+[tool.ruff.format]
+exclude = ["intelligence/src/**", "intelligence/tests/**"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B"]

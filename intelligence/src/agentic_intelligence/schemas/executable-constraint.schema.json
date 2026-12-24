@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExecutableConstraint",
+  "type": "object",
+  "required": ["id", "scope", "rule", "severity", "verification", "statement", "normative", "status", "epistemic_type", "source_ids"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "scope": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "rule": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "severity": {"enum": ["mandatory", "recommended", "informational"]},
+    "verification": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "statement": {"type": "string", "minLength": 1},
+    "normative": {"type": "boolean"},
+    "status": {"type": "string"},
+    "epistemic_type": {"type": "string"},
+    "source_ids": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"normative": {"const": true}}, "required": ["normative"]},
+      "then": {"properties": {"severity": {"const": "mandatory"}, "status": {"const": "approved"}, "epistemic_type": {"const": "user_decision"}}}
+    },
+    {
+      "if": {"properties": {"severity": {"const": "mandatory"}, "status": {"const": "approved"}, "epistemic_type": {"const": "user_decision"}},
+             "required": ["severity", "status", "epistemic_type"]},
+      "then": {"properties": {"normative": {"const": true}}}
+    }
+  ],
+  "additionalProperties": false
+}

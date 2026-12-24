@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ContextPack",
+  "type": "object",
+  "required": [
+    "id",
+    "root_id",
+    "contract",
+    "estimated_tokens",
+    "items",
+    "blocking_unknowns"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "root_id": {
+      "type": "string"
+    },
+    "contract": {
+      "type": "string"
+    },
+    "estimated_tokens": {
+      "type": "integer"
+    },
+    "blocking_unknowns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "information_needs": {"type": "array", "items": {"type": "string"}},
+    "entropy": {"enum": ["low", "medium", "high", "critical"]},
+    "execution_confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "confidence_reasons": {"type": "array", "items": {"type": "string"}},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

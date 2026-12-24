@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KnowledgeNode",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "title",
+    "statement",
+    "domain",
+    "status",
+    "epistemic_type",
+    "confidence",
+    "applicability",
+    "priority",
+    "freshness",
+    "version"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "statement": {
+      "type": "string"
+    },
+    "domain": {
+      "type": "string"
+    },
+    "tier": {"enum": ["global", "domain", "project", "task"]},
+    "scope_id": {"type": ["string", "null"], "minLength": 1},
+    "status": {
+      "enum": ["discovered", "understood", "validated", "approved", "implemented", "verified", "contradicted", "ambiguous", "unsupported", "stale", "needs_revalidation", "blocked"]
+    },
+    "epistemic_type": {
+      "enum": [
+        "fact",
+        "user_decision",
+        "inference",
+        "assumption",
+        "recommendation",
+        "observation"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "applicability": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "freshness": {
+      "enum": [
+        "high",
+        "medium",
+        "low",
+        "stale"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "knowledge_tags": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "required_source_kinds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "required_source_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^SOURCE-"}},
+        "research_require_reviewed": {"type": "boolean"},
+        "domain_source_requirements": {"type": "object"},
+        "source_review": {
+          "type": "object",
+          "required": ["status", "reviewed_by", "reason", "fingerprint"],
+          "properties": {
+            "status": {"const": "approved"},
+            "reviewed_by": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "reason": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "authentication": {"enum": ["caller_attested", "hmac_sha256"]},
+            "authenticated": {"type": "boolean"},
+            "signature": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+          },
+          "additionalProperties": false
+        },
+        "constraint": {
+          "type": "object",
+          "required": ["scope", "rule", "severity", "verification"],
+          "properties": {
+            "scope": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "rule": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "severity": {"enum": ["mandatory", "recommended", "informational"]},
+            "verification": {"type": "string", "minLength": 1, "pattern": "\\S"}
+          },
+          "additionalProperties": false
+        },
+        "property_test": {
+          "type": "object",
+          "properties": {
+            "inputs": {"type": "string"},
+            "operation": {"type": "string"},
+            "predicate": {"type": "string"}
+          },
+          "additionalProperties": false
+        },
+        "invariant_test": {
+          "type": "object",
+          "properties": {
+            "given": {"type": "string"},
+            "operation": {"type": "string"},
+            "must_hold": {"type": "string"}
+          },
+          "additionalProperties": false
+        },
+        "acceptance": {
+          "type": "object",
+          "properties": {
+            "given": {"type": "string"},
+            "when": {"type": "string"},
+            "then": {"type": "string"}
+          }
+        },
+        "conflict_id": {"type": "string", "pattern": "^CONFLICT-[A-F0-9]{12}$"},
+        "chosen_node_id": {"type": "string", "minLength": 1},
+        "operand_hashes": {
+          "type": "object", "minProperties": 2,
+          "additionalProperties": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        },
+        "decided_by": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "reason": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "decision_authority": {"type": "string"},
+        "last_verified": {"type": "string", "minLength": 1},
+        "last_verified_by": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "revalidate_after": {"type": "string", "minLength": 1},
+        "source_version": {"type": "string", "minLength": 1},
+        "status_before_revalidation": {"type": "string", "minLength": 1}
+      }
+    },
+    "created_at": {"type": "string"},
+    "updated_at": {"type": "string"},
+    "semantic_hash": {"type": "string"},
+    "content_hash": {"type": "string"},
+    "superseded_by": {"type": ["string", "null"]}
+  },
+  "allOf": [
+    {
+      "if": {"required": ["payload"], "properties": {"payload": {"required": ["source_review"]}}},
+      "then": {"properties": {"type": {"const": "source"}}}
+    },
+    {
+      "if": {"required": ["payload"], "properties": {"payload": {"anyOf": [
+        {"required": ["required_source_kinds"]},
+        {"required": ["required_source_ids"]},
+        {"required": ["research_require_reviewed"]},
+        {"required": ["domain_source_requirements"]}
+      ]}}},
+      "then": {"properties": {"type": {"const": "task"}}}
+    },
+    {
+      "if": {"required": ["tier"], "properties": {"tier": {"const": "task"}}},
+      "then": {"properties": {"scope_id": {"type": "string", "minLength": 1}}, "required": ["scope_id"]}
+    },
+    {
+      "if": {"required": ["payload"], "properties": {"payload": {"required": ["constraint"]}}},
+      "then": {"properties": {"type": {"enum": ["constraint", "invariant"]}}}
+    },
+    {
+      "if": {"required": ["payload"], "properties": {"payload": {"required": ["conflict_id"]}}},
+      "then": {
+        "properties": {
+          "type": {"const": "decision"},
+          "payload": {
+            "required": ["chosen_node_id", "operand_hashes", "decided_by", "reason", "decision_authority"],
+            "properties": {"decision_authority": {"const": "explicit_user_answer"}}
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": false
+}
