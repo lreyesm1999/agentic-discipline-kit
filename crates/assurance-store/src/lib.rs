@@ -395,7 +395,16 @@ impl Store {
         Ok(records)
     }
 
-    fn uid(&mut self, prefix: &str) -> Result<String> {
+    /// `time.time()`, from the injected clock when there is one.
+    pub fn now(&mut self) -> f64 {
+        match self.clock.as_mut() {
+            Some(clock) => clock(),
+            None => system_clock(),
+        }
+    }
+
+    /// `contracts.uid(prefix)`, from the injected generator when there is one.
+    pub fn uid(&mut self, prefix: &str) -> Result<String> {
         if let Some(ids) = self.ids.as_mut() {
             return Ok(ids(prefix));
         }
@@ -508,10 +517,7 @@ impl Store {
             .optional()?;
         let seq = last.as_ref().map_or(1, |(seq, _)| seq + 1);
         let previous = last.map(|(_, hash)| hash);
-        let timestamp = match self.clock.as_mut() {
-            Some(clock) => clock(),
-            None => system_clock(),
-        };
+        let timestamp = self.now();
         let stamp = Number::from_f64(timestamp).ok_or_else(|| {
             ControlError::new("INVALID_CLOCK", "The clock returned a non-finite time")
         })?;

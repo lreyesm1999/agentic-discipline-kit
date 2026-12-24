@@ -157,3 +157,33 @@ def test_oracle_runs_store_scripts_with_a_deterministic_clock_and_ids(tmp_path: 
     # A second run on the same file restarts the injected clock and ids.
     (again,) = ask([{"op": "store", "path": str(path), "clock": clock, "script": [script[0]]}])
     assert again["results"] == [{"ok": [{"ok": 2}, {"error": "VERSION_CONFLICT"}]}]
+
+
+def test_oracle_runs_plane_scripts_and_leaves_the_project_untouched(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    script = [
+        {"do": "write", "path": "app.py", "text": "value = 2\n"},
+        {"do": "join", "name": "Ada", "capabilities": ["code"]},
+        {"do": "claim", "task": "none", "session": {"$ref": [1, "session"]}, "seconds": 0},
+        {"do": "context", "task": {"$ref": [2, "id"]}, "budget": 10},
+        {"do": "advance", "seconds": 2},
+        {"do": "query", "text": "", "graph": "code", "historical": False, "limit": 0}
+        | {"at_version": None},
+    ]
+    request = {"op": "plane", "root": str(root), "files": {"app.py": "value = 1\n"}}
+    (answer,) = ask([{**request, "clock": 10.5, "script": script}])
+    assert answer["results"][0] == {"ok": None}
+    assert answer["results"][1]["ok"]["session"] == "session-1"
+    assert [result.get("error") for result in answer["results"][2:]] == [
+        "INVALID_LEASE",
+        "NOT_FOUND",
+        None,
+        "INVALID_QUERY",
+    ]
+    assert answer["results"][3]["message"] == "Record not found: missing"
+    assert answer["audit"]["status"] == "PASS"
+    assert answer["tables"]["records"]
+    # The script ran on v2's copy; the project left behind is the one that was adopted.
+    assert (root / "app.py").read_text(encoding="utf-8") == "value = 1\n"
+    assert (root / ".agentic" / "control" / "state.db").is_file()
+    assert not (tmp_path / "project.pristine").exists()

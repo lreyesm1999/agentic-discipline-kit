@@ -21,7 +21,7 @@ pub const DEFAULT_PROTECTED_PATHS: [&str; 13] = [
 ];
 
 /// `PurePosixPath.suffix` as Python 3.12 defines it.
-fn suffix(name: &str) -> &str {
+pub fn suffix(name: &str) -> &str {
     match name.rfind('.') {
         Some(index) if index > 0 && index < name.len() - 1 => &name[index..],
         _ => "",

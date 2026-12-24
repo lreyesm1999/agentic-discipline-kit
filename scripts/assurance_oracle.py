@@ -18,6 +18,8 @@ Requests (`op`):
   mcp            {lines}                              -> {output: [response lines]}
   store          {path, clock, script}                -> {results, snapshot}
   store_read     {path}                               -> {snapshot} | {error}
+  plane          {root, files, clock, script}         -> {seeded, results, tables, audit}
+                 (see assurance_plane_oracle.py)
 
 The `mcp` op runs the real v2 `mcp.serve` loop over the given lines with `api.call`
 replaced by a deterministic stub, so only the protocol layer is compared: a tool call
@@ -46,6 +48,8 @@ from types import SimpleNamespace
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from assurance_plane_oracle import plane_script
 
 from agentic_discipline.control import mcp
 from agentic_discipline.control import store as store_module
@@ -342,6 +346,8 @@ class Oracle:
             return store_script(request)
         if op == "store_read":
             return store_read(request)
+        if op == "plane":
+            return plane_script(request)
         raise ValueError(f"unknown op {op!r}")
 
 

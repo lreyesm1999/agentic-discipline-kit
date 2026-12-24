@@ -203,7 +203,7 @@ fn claim_entity_contract(data: &Map<String, Value>) -> Result<Authority, Control
 }
 
 /// The caller's test of a claim's `evidence_refs` (it reads the store and artefacts).
-pub type EvidenceCheck = dyn Fn(&Map<String, Value>) -> Result<(), ControlError>;
+pub type EvidenceCheck<'a> = dyn Fn(&Map<String, Value>) -> Result<(), ControlError> + 'a;
 
 /// `Knowledge.claim` as a pure decision.
 ///
@@ -217,7 +217,7 @@ pub fn decide_claim(
     data: &Map<String, Value>,
     subject_lifecycle: Option<&str>,
     existing: &[StoredClaim],
-    evidence_check: &EvidenceCheck,
+    evidence_check: &EvidenceCheck<'_>,
 ) -> Result<ClaimDecision, ControlError> {
     require(
         CLAIM_FIELDS.iter().all(|f| data.contains_key(*f)),

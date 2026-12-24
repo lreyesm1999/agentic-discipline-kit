@@ -1,0 +1,17 @@
+[package]
+name = "adk-assurance-plane"
+version = "0.1.0"
+edition = "2024"
+description = "The v2 control plane services (repository measurement, knowledge, tasks, leases, proof) in Rust, on the same database as v2"
+license = "MIT"
+publish = false
+
+[dependencies]
+adk-assurance = { path = "../assurance" }
+adk-assurance-store = { path = "../assurance-store" }
+getrandom = "0.3"
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+rusqlite = { version = "0.43", features = ["bundled", "backup"] }
