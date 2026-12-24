@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-06T03:48:23.503543+00:00",
+  "generated_at_utc": "2026-12-24T16:17:30.721642+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -275,18 +275,23 @@
     },
     {
       "path": "crates/adk/Cargo.lock",
-      "sha256": "a29291104ca2e3f7072a3072dfbdedcca68d5988ca5c59803bc6745d1ef9e35e",
-      "bytes": 25190
+      "sha256": "4d80996386423eb942ee7aa6362538d2b36cb4d3492433f18c4f38162e67d71e",
+      "bytes": 25439
     },
     {
       "path": "crates/adk/Cargo.toml",
-      "sha256": "8aa2f7847d7e3fd66d38c5ee751dd2135f565bf180427bf7fed027548e600ccd",
-      "bytes": 695
+      "sha256": "36f23daaf8b699e4eef05c335486dbdee2a425937339d0dbe833d29c6cb37f8c",
+      "bytes": 777
     },
     {
       "path": "crates/adk/README.md",
       "sha256": "dd5027e054deb7d36255c13b2547d0d7d1f2d1c2ed6ee5a9f2df51bbec594082",
       "bytes": 13375
+    },
+    {
+      "path": "crates/adk/build.rs",
+      "sha256": "d96b6892c1a30f0d427a3aa51a475c97fde70d41707f3d071f50788396da57d1",
+      "bytes": 791
     },
     {
       "path": "crates/adk/dashboard/404.html",
@@ -340,13 +345,13 @@
     },
     {
       "path": "crates/adk/install/install.ps1",
-      "sha256": "7754b9fb5a21cfb3ff273f3efc369d4020f5e93d02f1c4e84d3082409fa9cd68",
-      "bytes": 929
+      "sha256": "1d2c84d2769bac1693b6976f64ba2b47d915871a87aaae8042b35550f7f8a455",
+      "bytes": 2182
     },
     {
       "path": "crates/adk/install/install.sh",
-      "sha256": "423cf530474e459fbd6e509c8c7e030ab5a574f75993d177edab92d765c5cd78",
-      "bytes": 1064
+      "sha256": "5fdcc78560a28f53145b3e2ad11bd9a05339e830c4b94c456e641d67189b3ad6",
+      "bytes": 2176
     },
     {
       "path": "crates/adk/install/package.py",
@@ -379,14 +384,9 @@
       "bytes": 8542
     },
     {
-      "path": "crates/adk/src/install.rs",
-      "sha256": "3cd9ac3295d1ce11a5e388f1edb7ae3b2374fb09344ad48522a79996702abb2f",
-      "bytes": 2397
-    },
-    {
       "path": "crates/adk/src/main.rs",
-      "sha256": "1ed38ee47dcf5f651ffdbd9fd4405fa38045e04bc3befada49c23af5f88c1955",
-      "bytes": 8468
+      "sha256": "41d2a6bb3d6212070cb013d9fe9e172d19315d8d34a15a5beb0da0a3e5a3c0f7",
+      "bytes": 8027
     },
     {
       "path": "crates/adk/src/project.rs",
@@ -430,8 +430,8 @@
     },
     {
       "path": "crates/adk/tests/dashboard_cli.rs",
-      "sha256": "6958124274ef12132b06437b3237685f0e7af761fb5ee16abc4d64071763a479",
-      "bytes": 34194
+      "sha256": "2ccb7a28779635da298f0e3d51b63ecf7eae90c51214516f4d8d457a2faeb2f1",
+      "bytes": 35870
     },
     {
       "path": "crates/adk/tests/i18n.cjs",
@@ -690,8 +690,8 @@
     },
     {
       "path": "docs/execution/VALIDATION_REPORT.md",
-      "sha256": "8f364c8a8d4ef10650122f8e536c24235c2050c87e701219777683c5f309c324",
-      "bytes": 28618
+      "sha256": "8955177b3f85e0c5c577e4458b6f8a5412b83030395348b43679d4f61ec2ec27",
+      "bytes": 28888
     },
     {
       "path": "docs/execution/evidence/ADK3-001-002.md",
