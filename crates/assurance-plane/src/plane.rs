@@ -327,7 +327,7 @@ pub(crate) fn latest(records: Vec<Record>, key: impl Fn(&Record) -> Value) -> Op
     })
 }
 
-fn of_task(store: &Store, kind: &str, task_id: &str) -> Result<Vec<Record>> {
+pub(crate) fn of_task(store: &Store, kind: &str, task_id: &str) -> Result<Vec<Record>> {
     let mut records = store.list(kind)?;
     records.retain(|item| item.get("task_id").and_then(Value::as_str) == Some(task_id));
     Ok(records)

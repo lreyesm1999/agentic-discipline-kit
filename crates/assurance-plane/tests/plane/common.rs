@@ -2,6 +2,8 @@
 //! `scripts/assurance_plane_oracle.py` (`Script`) also runs.
 
 use adk_assurance::json::{digest, encode, sha256_hex};
+use adk_assurance::mcp::Session;
+use adk_assurance_plane::api;
 use adk_assurance_plane::assurance::compiler::Phase;
 use adk_assurance_plane::assurance::registry::Registry;
 use adk_assurance_plane::assurance::{migration, service};
@@ -457,6 +459,25 @@ fn run(plane: &mut Plane, world: &World, step: &Step) -> Result<Value> {
         "refresh" => workspaces::refresh(&plane.env, &mut plane.store, task_id)?,
         "merge" => workspaces::merge(&plane.env, &mut plane.store, task_id, session)?,
         "invalidate" => plane.invalidate()?,
+        "call" => api::call(
+            plane,
+            step.text("name"),
+            &step.data("arguments"),
+            step.0["local"] == true,
+        )?,
+        "mcp" => {
+            let mut session = Session::new();
+            for message in [
+                json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params":
+                    {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {}}}),
+                json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            ] {
+                session.receive(&message, plane);
+            }
+            let messages = step.0["messages"].as_array().expect("messages");
+            let answers = messages.iter().map(|m| session.receive(m, plane));
+            return Ok(answers.map(Option::unwrap_or_default).collect());
+        }
         "ready_tasks" => return Ok(records(plane.ready_tasks()?)),
         "changed_paths" => {
             let task = task(plane)?;

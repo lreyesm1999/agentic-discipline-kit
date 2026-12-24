@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 /// SplitMix64: small, seeded and identical on every platform.
-struct Rng(u64);
+pub struct Rng(pub u64);
 
 impl Rng {
     fn next(&mut self) -> u64 {
@@ -18,11 +18,11 @@ impl Rng {
         z ^ (z >> 31)
     }
 
-    fn below(&mut self, bound: u64) -> u64 {
+    pub fn below(&mut self, bound: u64) -> u64 {
         self.next() % bound
     }
 
-    fn pick<T: Clone>(&mut self, items: &[T]) -> T {
+    pub fn pick<T: Clone>(&mut self, items: &[T]) -> T {
         items[self.below(items.len() as u64) as usize].clone()
     }
 }
@@ -435,6 +435,22 @@ fn random_scripts_agree_with_v2() {
 }
 
 #[test]
+fn random_operations_agree_with_v2() {
+    let reached = [
+        "call query_knowledge",
+        "call claim_task",
+        "call work_checkpoint",
+        "call work_verify",
+        "call work_finish",
+        "call work_next",
+        "call assurance_verify",
+        "call record_discovery",
+        "call impact_analysis",
+    ];
+    agree("operations", crate::operations::script, &reached);
+}
+
+#[test]
 fn random_engine_scripts_agree_with_v2() {
     let reached = [
         "compile", "assure", "verify", "explain", "complete", "migrate",
@@ -474,7 +490,9 @@ fn agree(label: &str, script: fn(u64) -> Vec<Value>, required: &[&str]) {
         for (step, result) in case.script.iter().zip(results) {
             total += 1;
             if result.get("ok").is_some() {
-                reached.insert(step["do"].as_str().unwrap_or_default().to_owned());
+                let name = step["name"].as_str().filter(|_| step["do"] == "call");
+                let done = step["do"].as_str().unwrap_or_default();
+                reached.insert(name.map_or(done.to_owned(), |name| format!("call {name}")));
             }
         }
     }

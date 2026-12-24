@@ -39,7 +39,7 @@ pub struct Held {
 }
 
 impl Held {
-    fn new(s: &mut Builder, data: Value) -> Held {
+    pub fn new(s: &mut Builder, data: Value) -> Held {
         let held = Held::planned(s, data);
         held.claim(s);
         held

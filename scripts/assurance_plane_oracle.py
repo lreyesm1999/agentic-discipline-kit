@@ -29,6 +29,7 @@ from agentic_discipline.common import AgenticError
 from agentic_discipline.control import (
     discovery,
     knowledge,
+    mcp,
     plane,
     store,
     verification,
@@ -257,6 +258,12 @@ class Script:
             "lines": discovery.line_counts(root, list(measured)),
         }
 
+    def mcp(self, step: dict[str, Any]) -> Any:
+        """The answers of a new MCP connection to these requests, after the handshake."""
+        session = mcp.Session(self.plane)
+        session.initialized = session.ready = True
+        return [session.receive(message) for message in step["messages"]]
+
     def run(self, step: dict[str, Any]) -> Any:
         current, graph = self.plane, self.plane.knowledge
         actions: dict[str, Callable[[], Any]] = {
@@ -331,6 +338,8 @@ class Script:
             "refresh": lambda: workspaces.refresh_workspace(current, step["task"]),
             "merge": lambda: workspaces.merge_workspace(current, step["task"], step["session"]),
             "invalidate": lambda: verification.invalidate(current),
+            "call": lambda: call(current, step["name"], step["arguments"], local=step["local"]),
+            "mcp": lambda: self.mcp(step),
             "ready_tasks": lambda: call(current, "get_ready_tasks", {}, local=True)["data"],
             "changed_paths": lambda: verification.changed_paths(current, self.task(step)),
             "check_changes": lambda: verification.check_changes(current, self.task(step)),

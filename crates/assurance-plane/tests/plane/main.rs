@@ -8,4 +8,5 @@
 mod common;
 mod differential;
 mod engine;
+mod operations;
 mod random;
