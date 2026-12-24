@@ -6,6 +6,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 struct Dashboard {
@@ -460,21 +461,65 @@ fn cumulative_totals_use_source_order_and_previous_baselines_across_filters() {
     );
 }
 
+/// Runs the installer of a package holding this binary, as a user would.
+fn installer(package: &Path, bin_dir: &Path, uninstall: bool) -> Output {
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("powershell");
+        command
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(package.join("install.ps1"))
+            .arg("-BinDir")
+            .arg(bin_dir)
+            // Windows PowerShell cannot load the modules of a PowerShell 7 parent.
+            .env_remove("PSModulePath");
+        if uninstall {
+            command.arg("-Uninstall");
+        }
+        command
+    } else {
+        let mut command = Command::new("sh");
+        command
+            .arg(package.join("install.sh"))
+            .arg("--bin-dir")
+            .arg(bin_dir);
+        if uninstall {
+            command.arg("--uninstall");
+        }
+        command
+    };
+    command.output().unwrap()
+}
+
 #[test]
 fn install_is_idempotent_and_uninstall_preserves_user_data_and_other_executables() {
     let temp = TempDir::new().unwrap();
+    let package = temp.path().join("unpacked package");
     let bin_dir = temp.path().join("path with spaces");
     let data_dir = temp.path().join("data");
-    let source = env!("CARGO_BIN_EXE_adk");
-    let path = bin_dir.join(format!("adk{}", std::env::consts::EXE_SUFFIX));
+    let name = format!("adk{}", std::env::consts::EXE_SUFFIX);
+    let path = bin_dir.join(&name);
+    fs::create_dir(&package).unwrap();
+    let executable = fs::read(env!("CARGO_BIN_EXE_adk")).unwrap();
+    fs::write(package.join(&name), &executable).unwrap();
+    let digest: String = Sha256::digest(&executable)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    fs::write(package.join("adk.sha256"), format!("{digest}\n")).unwrap();
+    for script in ["install.ps1", "install.sh"] {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("install")
+            .join(script);
+        fs::copy(source, package.join(script)).unwrap();
+    }
+
+    success(installer(&package, &bin_dir, true));
+    assert!(!bin_dir.exists());
     for _ in 0..2 {
-        success(
-            Command::new(source)
-                .args(["install", "--bin-dir"])
-                .arg(&bin_dir)
-                .output()
-                .unwrap(),
-        );
+        success(installer(&package, &bin_dir, false));
+        assert_eq!(fs::read(&path).unwrap(), executable);
+        // Nothing half-copied is left beside it.
+        assert_eq!(fs::read_dir(&bin_dir).unwrap().count(), 1);
     }
     success(
         Command::new(&path)
@@ -484,26 +529,20 @@ fn install_is_idempotent_and_uninstall_preserves_user_data_and_other_executables
             .output()
             .unwrap(),
     );
-    success(
-        Command::new(source)
-            .args(["uninstall", "--bin-dir"])
-            .arg(&bin_dir)
-            .output()
-            .unwrap(),
-    );
+    success(installer(&package, &bin_dir, true));
     assert!(!path.exists());
     assert!(data_dir.join("observer.sqlite3").is_file());
 
     fs::write(&path, "other executable").unwrap();
-    for action in ["install", "uninstall"] {
-        let result = Command::new(source)
-            .args([action, "--bin-dir"])
-            .arg(&bin_dir)
-            .output()
-            .unwrap();
-        assert!(!result.status.success());
+    for uninstall in [false, true] {
+        assert!(!installer(&package, &bin_dir, uninstall).status.success());
         assert_eq!(fs::read_to_string(&path).unwrap(), "other executable");
     }
+
+    fs::remove_file(&path).unwrap();
+    fs::write(package.join(&name), "tampered").unwrap();
+    assert!(!installer(&package, &bin_dir, false).status.success());
+    assert!(!path.exists());
 }
 
 #[test]
