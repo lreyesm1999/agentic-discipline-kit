@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-24T19:26:46.181656+00:00",
+  "generated_at_utc": "2026-12-24T22:19:24.191112+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -105,8 +105,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "9c5be9bf07e3e716ee32e91a33e54ae3207c5089c955520eb81adaed8d640ee8",
-      "bytes": 29668
+      "sha256": "8a1dd34f0cd7f324739080c5d79a5de5215dbe048e7cbb020ea7015ac7b33ef5",
+      "bytes": 30191
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -560,8 +560,8 @@
     },
     {
       "path": "crates/assurance-plane/src/plane.rs",
-      "sha256": "c19f81fec7ac22ab7905b44950f78aa03bc1edcc6467d23a0095c6c3d0d96512",
-      "bytes": 42955
+      "sha256": "60b4cd13514c2c567fc3544b142cd270f839dd962e7d0c1fc5c3996ba647e803",
+      "bytes": 43299
     },
     {
       "path": "crates/assurance-plane/src/record.rs",
@@ -585,8 +585,8 @@
     },
     {
       "path": "crates/assurance-plane/src/workspaces.rs",
-      "sha256": "9888453a3961ee57a6762680356f897f02c7ab207585bbc5f1a25e882af87b4c",
-      "bytes": 15053
+      "sha256": "56676c48c0bf1939bc4f8aeaf101b36b4ef83ecb2859ac4cabbf0761654014fd",
+      "bytes": 16720
     },
     {
       "path": "crates/assurance-plane/tests/plane/common.rs",
@@ -595,13 +595,13 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/details.rs",
-      "sha256": "9cb4a927117cf8543108fee9440d0d3e63bcb00d7fc50abf10e6a39376f118bb",
-      "bytes": 23588
+      "sha256": "b6708ae04b943a1cf24ca1cca2fbbdc7d322c10eb415e5b5ed449ff62b412e50",
+      "bytes": 25622
     },
     {
       "path": "crates/assurance-plane/tests/plane/differential.rs",
-      "sha256": "db50e36dbcf01bceace5b50ab6cfec6c6ec1cd6fcd1dc3cbdc919dd4034c5b47",
-      "bytes": 35576
+      "sha256": "3461c2d253f9d4ecd249a7f16e12e2b321b09351f2f987fae7c80f47d03152d5",
+      "bytes": 36024
     },
     {
       "path": "crates/assurance-plane/tests/plane/discovery.rs",
@@ -910,8 +910,8 @@
     },
     {
       "path": "docs/execution/TASKS.json",
-      "sha256": "4601d3f643029bb43f205e5c25a98e7ac8140dc9f1517b4c6eef4a81d9fa5092",
-      "bytes": 16558
+      "sha256": "3de489675ca75eb1cb82ca2d43fcbc7fc7d83ac8880bac9f6186b74a825eab33",
+      "bytes": 16586
     },
     {
       "path": "docs/execution/VALIDATION_REPORT.md",
@@ -945,13 +945,13 @@
     },
     {
       "path": "docs/execution/evidence/ADK3-210-design.md",
-      "sha256": "ada2611ae79f223bb4645aeb21b8db65af9e13e616ff1256858dfacca1eb9234",
-      "bytes": 13398
+      "sha256": "c2b550676c43c92c9388a7aa2523fa0a9699fba330296fca2daca217013f0788",
+      "bytes": 13609
     },
     {
       "path": "docs/execution/evidence/ADK3-210.md",
-      "sha256": "d3369643778930e4b38fe81f452b1fd8cf6860ec6878183c89ae560fe4e09486",
-      "bytes": 39234
+      "sha256": "beaa3c8267ce5e6de3a625b66aca3852fa1ab2735a1911c19d1e5410051dc5f6",
+      "bytes": 41667
     },
     {
       "path": "docs/execution/evidence/RUNS.json",
@@ -1844,6 +1844,11 @@
       "bytes": 18724
     },
     {
+      "path": "scripts/assurance_shadow.py",
+      "sha256": "e7d906bafe8efa322ec16ca1cce56197e8763a2156b97c8e1ae8297724490ddf",
+      "bytes": 10164
+    },
+    {
       "path": "scripts/build_manifest.py",
       "sha256": "65ccb061a265c5348aef74448d25f4c29e39a0e15ecee6868d400ce621f9f8b1",
       "bytes": 1962
@@ -2100,8 +2105,8 @@
     },
     {
       "path": "src/agentic_discipline/control/contracts.py",
-      "sha256": "2047d12320b773d2dab0b492b817d46ef7fb5c668df0ddbc84c254f97376a5ff",
-      "bytes": 10365
+      "sha256": "efee9fd08adc24a10345cdca90d2f1277ac26dece0d35d278a46f0b489defa0d",
+      "bytes": 10603
     },
     {
       "path": "src/agentic_discipline/control/diagnostics.py",
@@ -2135,8 +2140,8 @@
     },
     {
       "path": "src/agentic_discipline/control/plane.py",
-      "sha256": "4ebb6684ea37b53a868a17a15d117f68eac61cf20b5d4101f3ae52ecce9fa336",
-      "bytes": 36011
+      "sha256": "b2a8cacd331868b620394786e8bc26bfc19ace74350900ba4995f6e044c86b4f",
+      "bytes": 36140
     },
     {
       "path": "src/agentic_discipline/control/preflight.py",
@@ -2155,13 +2160,13 @@
     },
     {
       "path": "src/agentic_discipline/control/work.py",
-      "sha256": "941892e3b044857eb83c9bf9dd0a855280e14e82780f1e6ddc594f3383ea5ee3",
-      "bytes": 32320
+      "sha256": "0b5fc19618a3f58477f9bfcb0b1ba9a2f26332012e8d7a2c41bd58ca19880c7e",
+      "bytes": 32338
     },
     {
       "path": "src/agentic_discipline/control/workspaces.py",
-      "sha256": "aee636a6384700a2f4f128c9781840a3f27a2c121ba89f86561de8d1564f9153",
-      "bytes": 12291
+      "sha256": "88f7cca6bb47429e98406f40797eb97f4dcd54f7d5ac7243471462f441a74328",
+      "bytes": 13616
     },
     {
       "path": "src/agentic_discipline/crap.py",
@@ -2625,8 +2630,8 @@
     },
     {
       "path": "tests/control/test_work.py",
-      "sha256": "fdad88f87d01330a8fd3c04c3b297a8ceaeafae117dd7e0e498021a56be934fd",
-      "bytes": 11856
+      "sha256": "0a882d7df96b85e360278e9e4916f68f6f0bf1b847be9e2f523ddb480f4f7522",
+      "bytes": 12689
     },
     {
       "path": "tests/control/test_work_api.py",
@@ -2660,8 +2665,8 @@
     },
     {
       "path": "tests/control/test_workspace_records.py",
-      "sha256": "90178119dce0823f644fb2e4f1aff2e34853a69ae9007440aa1a26211fe2fc5d",
-      "bytes": 22743
+      "sha256": "9ba30c3066c412483669e5a2f4735afa1d9f610018b47f34cabb3e28dfe6dced",
+      "bytes": 25500
     },
     {
       "path": "tests/control/test_workspaces.py",
@@ -2712,6 +2717,11 @@
       "path": "tests/test_assurance_oracle.py",
       "sha256": "37b928e1c1eb87b23e90b1b035ba63f22d66a4a8e4d62bbb4757b8eda83d3ecd",
       "bytes": 7607
+    },
+    {
+      "path": "tests/test_assurance_shadow.py",
+      "sha256": "873d32dbe4c68ef3504014e4f02aab065b777d36ad0b9d5f82d9aef795ee67b0",
+      "bytes": 3014
     },
     {
       "path": "tests/test_bootstrap.py",
