@@ -1,0 +1,297 @@
+//! Deterministic contradictions between knowledge nodes. Nothing here asks a model.
+//!
+//! Every contradiction found stays open. Settling one is the owner's operation in the
+//! control plane, so a decision recorded in the knowledge itself is only reported.
+
+use crate::model::{KnowledgeEdge, KnowledgeNode, NodeStatus};
+use crate::window::Window;
+use adk_assurance::ControlError;
+use adk_assurance::json::{py_eq, py_isspace, py_str, sha256_hex};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// How far from a conflict a task or acceptance test still counts as affected.
+const AFFECTED_DEPTH: usize = 3;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ConflictKind {
+    /// Two values for one topic.
+    Value,
+    /// The same, between statements with a validity window.
+    Temporal,
+    /// The same subject, predicate and object, affirmed and denied.
+    Logical,
+    /// An explicit `contradicts` edge.
+    Source,
+}
+
+impl ConflictKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ConflictKind::Value => "value",
+            ConflictKind::Temporal => "temporal",
+            ConflictKind::Logical => "logical",
+            ConflictKind::Source => "source",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Contradiction {
+    pub topic: String,
+    /// The two nodes, in id order.
+    pub node_ids: [String; 2],
+    /// The two values, in text order; empty unless the conflict is about a value.
+    pub values: Vec<String>,
+    pub kind: ConflictKind,
+    /// Tasks and acceptance tests near either node, in id order.
+    pub affected: Vec<String>,
+}
+
+impl Contradiction {
+    pub fn id(&self) -> String {
+        let text = format!("{}:{}", self.kind.as_str(), self.node_ids.join("|"));
+        let digest = sha256_hex(text.as_bytes());
+        format!("CONFLICT-{}", digest[..12].to_uppercase())
+    }
+}
+
+/// Something the caller must know because the conflicts alone do not show it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum NoticeKind {
+    /// The node's validity window is unreadable or reversed, so its conflicts are not
+    /// reliable. A reversed window overlaps nothing.
+    MalformedWindow,
+    /// A `contradicts` edge proposed by a model; not evaluated here.
+    ModelReviewNotEvaluated,
+    /// The knowledge says this conflict is settled. The conflict stays open.
+    ResolutionNotAccepted,
+    /// The node's status is stale or needs revalidation, so it was not compared with the
+    /// nodes that share its topic, claim or explicit edge. A conflict may be hidden.
+    StaleNotCompared,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Notice {
+    pub kind: NoticeKind,
+    /// Ids of the nodes concerned.
+    pub node_ids: Vec<String>,
+}
+
+/// Both lists are sorted and do not depend on the input order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Detection {
+    pub conflicts: Vec<Contradiction>,
+    pub notices: Vec<Notice>,
+}
+
+/// Finds the contradictions among `nodes`. A pair is reported once: a conflict of values
+/// wins over a logical one, and that over an explicit edge.
+pub fn detect(nodes: &[KnowledgeNode], edges: &[KnowledgeEdge]) -> Result<Detection, ControlError> {
+    let mut all: BTreeMap<&str, &KnowledgeNode> = BTreeMap::new();
+    for node in nodes {
+        if all.insert(&node.id, node).is_some() {
+            let message = format!("Two nodes share the id {}", node.id);
+            return Err(ControlError::new("DUPLICATE_NODE", message));
+        }
+    }
+    // Unsupported knowledge never enters a context. Stale knowledge can, so it is grouped
+    // with the rest and reported, but not compared.
+    let supported: BTreeMap<&str, &KnowledgeNode> = all
+        .iter()
+        .filter(|(_, node)| node.status != NodeStatus::Unsupported)
+        .map(|(id, node)| (*id, *node))
+        .collect();
+    let mut notices = BTreeSet::new();
+    let mut found = Findings {
+        affected: Affected::new(&all, edges),
+        pairs: BTreeMap::new(),
+    };
+
+    let mut by_topic: BTreeMap<(&str, String), Vec<&KnowledgeNode>> = BTreeMap::new();
+    let mut by_claim: BTreeMap<(&str, [String; 3]), Vec<&KnowledgeNode>> = BTreeMap::new();
+    for node in supported.values() {
+        if !node.status.is_stale() && Window::of(&node.payload).malformed {
+            notices.insert(notice(NoticeKind::MalformedWindow, [&node.id]));
+        }
+        let field = |key: &str| node.payload.get(key);
+        let topic = field("topic").map(py_str).unwrap_or_default();
+        let topic = topic.trim_matches(py_isspace);
+        if !topic.is_empty() && field("value").is_some_and(|v| !v.is_null()) {
+            by_topic
+                .entry((&node.domain, topic.to_owned()))
+                .or_default()
+                .push(node);
+        }
+        if let (Some(subject), Some(predicate), Some(object), Some(_)) = (
+            field("subject"),
+            field("predicate"),
+            field("object"),
+            field("polarity"),
+        ) {
+            by_claim
+                .entry((&node.domain, [subject, predicate, object].map(py_str)))
+                .or_default()
+                .push(node);
+        }
+    }
+
+    for ((_, topic), group) in &by_topic {
+        for (left, right) in overlapping(&compared(group, &mut notices)) {
+            let (a, b) = (&left.payload["value"], &right.payload["value"]);
+            if !py_eq(a, b) {
+                let mut keys = left.payload.keys().chain(right.payload.keys());
+                let kind = if keys.any(|k| k.contains("effective_")) {
+                    ConflictKind::Temporal
+                } else {
+                    ConflictKind::Value
+                };
+                let mut values = vec![py_str(a), py_str(b)];
+                values.sort();
+                found.record(left, right, topic, kind, values);
+            }
+        }
+    }
+    for ((_, [subject, predicate, _]), group) in &by_claim {
+        for (left, right) in overlapping(&compared(group, &mut notices)) {
+            if !py_eq(&left.payload["polarity"], &right.payload["polarity"]) {
+                let topic = format!("{subject}:{predicate}");
+                found.record(left, right, &topic, ConflictKind::Logical, Vec::new());
+            }
+        }
+    }
+    for edge in edges.iter().filter(|e| e.relation == "contradicts") {
+        let ends = (
+            supported.get(edge.source.as_str()),
+            supported.get(edge.target.as_str()),
+        );
+        let (Some(left), Some(right)) = ends else {
+            continue;
+        };
+        let origin = edge.payload.get("origin").and_then(Value::as_str);
+        if origin == Some("semantic_conflict_review") {
+            let kind = NoticeKind::ModelReviewNotEvaluated;
+            notices.insert(notice(kind, [&left.id, &right.id]));
+        } else if compared(&[*left, *right], &mut notices).len() == 2 {
+            found.record(left, right, "explicit", ConflictKind::Source, Vec::new());
+        }
+    }
+
+    let conflicts: Vec<Contradiction> = found.pairs.into_values().collect();
+    for conflict in &conflicts {
+        let settled = format!("ADR-{}", conflict.id());
+        let decision = supported.get(settled.as_str());
+        if decision.is_some_and(|d| !d.status.is_stale()) {
+            notices.insert(notice(NoticeKind::ResolutionNotAccepted, [&settled]));
+        }
+    }
+    Ok(Detection {
+        conflicts,
+        notices: notices.into_iter().collect(),
+    })
+}
+
+fn notice<const N: usize>(kind: NoticeKind, node_ids: [&String; N]) -> Notice {
+    let mut node_ids: Vec<String> = node_ids.into_iter().cloned().collect();
+    node_ids.sort();
+    Notice { kind, node_ids }
+}
+
+/// The nodes of a group that are not stale. Each stale one that had something to be
+/// compared with leaves a notice.
+fn compared<'a>(
+    group: &[&'a KnowledgeNode],
+    notices: &mut BTreeSet<Notice>,
+) -> Vec<&'a KnowledgeNode> {
+    let (stale, current): (Vec<&KnowledgeNode>, Vec<&KnowledgeNode>) =
+        group.iter().partition(|n| n.status.is_stale());
+    if group.len() > 1 {
+        let kind = NoticeKind::StaleNotCompared;
+        notices.extend(stale.iter().map(|n| notice(kind, [&n.id])));
+    }
+    current
+}
+
+/// Every pair of a group whose validity windows share an instant.
+fn overlapping<'a>(group: &[&'a KnowledgeNode]) -> Vec<(&'a KnowledgeNode, &'a KnowledgeNode)> {
+    let windows: Vec<Window> = group.iter().map(|n| Window::of(&n.payload)).collect();
+    let mut pairs = Vec::new();
+    for (i, left) in group.iter().enumerate() {
+        for (j, right) in group.iter().enumerate().skip(i + 1) {
+            if windows[i].overlaps(&windows[j]) {
+                pairs.push((*left, *right));
+            }
+        }
+    }
+    pairs
+}
+
+struct Findings<'a> {
+    affected: Affected<'a>,
+    pairs: BTreeMap<[String; 2], Contradiction>,
+}
+
+impl Findings<'_> {
+    fn record(
+        &mut self,
+        left: &KnowledgeNode,
+        right: &KnowledgeNode,
+        topic: &str,
+        kind: ConflictKind,
+        values: Vec<String>,
+    ) {
+        let mut node_ids = [left.id.clone(), right.id.clone()];
+        node_ids.sort();
+        if self.pairs.contains_key(&node_ids) {
+            return;
+        }
+        let conflict = Contradiction {
+            topic: topic.to_owned(),
+            values,
+            kind,
+            affected: self.affected.near(&node_ids),
+            node_ids: node_ids.clone(),
+        };
+        self.pairs.insert(node_ids, conflict);
+    }
+}
+
+struct Affected<'a> {
+    nodes: &'a BTreeMap<&'a str, &'a KnowledgeNode>,
+    neighbours: BTreeMap<&'a str, Vec<&'a str>>,
+}
+
+impl<'a> Affected<'a> {
+    fn new(nodes: &'a BTreeMap<&'a str, &'a KnowledgeNode>, edges: &'a [KnowledgeEdge]) -> Self {
+        let mut neighbours: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for edge in edges {
+            let (source, target) = (edge.source.as_str(), edge.target.as_str());
+            if nodes.contains_key(source) && nodes.contains_key(target) {
+                neighbours.entry(source).or_default().push(target);
+                neighbours.entry(target).or_default().push(source);
+            }
+        }
+        Affected { nodes, neighbours }
+    }
+
+    fn near(&self, roots: &[String; 2]) -> Vec<String> {
+        // Searching from both roots at once reaches what two separate searches reach.
+        let mut seen: BTreeSet<&str> = roots.iter().map(String::as_str).collect();
+        let mut frontier: Vec<&str> = seen.iter().copied().collect();
+        for _ in 0..AFFECTED_DEPTH {
+            let mut next = Vec::new();
+            for id in frontier {
+                for &other in self.neighbours.get(id).into_iter().flatten() {
+                    if seen.insert(other) {
+                        next.push(other);
+                    }
+                }
+            }
+            frontier = next;
+        }
+        seen.into_iter()
+            .filter(|id| matches!(self.nodes[*id].kind.as_str(), "task" | "acceptance_test"))
+            .map(str::to_owned)
+            .collect()
+    }
+}
