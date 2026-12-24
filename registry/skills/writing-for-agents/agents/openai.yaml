@@ -1,0 +1,7 @@
+interface:
+  display_name: "Writing for Agents"
+  short_description: "Write precise and efficient agent instructions"
+  default_prompt: "Use $writing-for-agents to make these agent instructions precise, scoped, and context-efficient."
+
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Graph-first Discovery"
+  short_description: "Navigate code through graph-first retrieval"
+  default_prompt: "Use $graph-first-discovery to locate and verify the smallest relevant code path."
+
+policy:
+  allow_implicit_invocation: false

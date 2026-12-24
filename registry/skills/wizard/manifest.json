@@ -1,0 +1,86 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "wizard",
+  "name": "Wizard",
+  "version": "2.0.0",
+  "description": "Create a human-operated setup or cutover wizard for steps that require credentials, dashboards, approvals, migrations, or other actions the agent cannot safely perform. Use when reproducibility and guarded manual execution matter.",
+  "category": "workflow",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "setup",
+    "operations",
+    "safety"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:74f6c7c53c2a0c14e3c5c860229978ceb8ef970af06bb700960264364b931d5f",
+    "agents/openai.yaml": "sha256:750975419c4e90281c184532ab09197383748ee2d78485efa68fb8e170c2cde6"
+  },
+  "applicable_tasks": [
+    "preparing a human-operated setup",
+    "preparing a human-operated cutover or migration"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1027,
+    "total": 1027
+  },
+  "mandatory_conditions": [
+    "Running the wizard has separate user authorization.",
+    "Existing secret files are not read to discover values."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/wizard",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

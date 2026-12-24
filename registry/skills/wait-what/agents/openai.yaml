@@ -1,0 +1,7 @@
+interface:
+  display_name: "Wait What"
+  short_description: "Re-pitch the last answer more clearly"
+  default_prompt: "Use $wait-what to re-explain the last answer in clearer language."
+
+policy:
+  allow_implicit_invocation: false

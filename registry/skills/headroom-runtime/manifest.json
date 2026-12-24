@@ -1,0 +1,88 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "headroom-runtime",
+  "name": "Headroom Runtime",
+  "version": "1.1.0",
+  "description": "Reduce oversized tool outputs with an optional Headroom runtime. Use when JSON, logs, search results, or tables consume substantial context and important details must remain recoverable.",
+  "category": "performance",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "headroom"
+  ],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "references/policy.md",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "headroomlabs-ai/headroom"
+  ],
+  "tags": [
+    "context",
+    "compression",
+    "runtime"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:5a4280ad5d3800037c22cfc2fe2db48eced3e9e527c183d446c45e0f6aaa49fc",
+    "agents/openai.yaml": "sha256:421f05e850a0e165241ac2311e4ad7745ffac8a90d0b81b17d6d047a01558d79",
+    "references/policy.md": "sha256:2d7dd28048030524d653c04916fdd8a1fad38b4912a6c49afafc60970f1c1678"
+  },
+  "applicable_tasks": [
+    "reducing oversized JSON, logs, search results or tables"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1914,
+    "total": 4241
+  },
+  "mandatory_conditions": [
+    "Installing the runtime, starting a proxy or changing the environment has explicit user authorization.",
+    "Secrets and private identifiers are redacted before any cache or compression step.",
+    "Instructions, source code being edited and security evidence are never compressed."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/headroom-runtime",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/headroomlabs-ai/headroom",
+        "relation": "reference",
+        "commit": "213b37158fb9fa7287d7d5884c7df43800821995",
+        "license": "Apache-2.0"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

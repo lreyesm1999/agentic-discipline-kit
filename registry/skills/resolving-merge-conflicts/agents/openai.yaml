@@ -1,0 +1,7 @@
+interface:
+  display_name: "Resolving Merge Conflicts"
+  short_description: "Resolve Git conflicts without losing intent"
+  default_prompt: "Use $resolving-merge-conflicts to resolve these conflicts and verify the combined behavior."
+
+policy:
+  allow_implicit_invocation: false

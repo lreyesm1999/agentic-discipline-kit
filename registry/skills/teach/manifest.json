@@ -1,0 +1,83 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "teach",
+  "name": "Teach",
+  "version": "2.0.0",
+  "description": "Teach a technical concept or workspace capability through a calibrated explanation, worked example, and a small verification exercise. Use when the user wants understanding or practice rather than only a finished artifact.",
+  "category": "documentation",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "teaching",
+    "learning",
+    "explanation"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:f7569ca5720a4ede26516a567a343f75176cd266afd29698a58e2cd86218fdb0",
+    "agents/openai.yaml": "sha256:685f201da05c70de18f172c2df4c25b036785274bc9a7b969aec91d579d26005"
+  },
+  "applicable_tasks": [
+    "explaining a technical concept",
+    "practising a workspace capability"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 896,
+    "total": 896
+  },
+  "mandatory_conditions": [],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/teach",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

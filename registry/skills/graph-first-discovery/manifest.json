@@ -1,0 +1,78 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "graph-first-discovery",
+  "name": "Graph-first Discovery",
+  "version": "1.0.0",
+  "description": "Navigate unfamiliar code with an available knowledge graph before text search. Use when locating symbols, tracing callers or callees, mapping architecture, or reducing broad repository scans.",
+  "category": "engineering",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "context",
+    "discovery",
+    "knowledge-graph"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:fea924de9a2aa074dc586f9cf9436bdb3cdfc8eeaa46c9ef4ce8899f5f1e092f",
+    "agents/openai.yaml": "sha256:8a6ff3f3684cdb9daadeb89b907c6d3f650890a616c857eeb2c7ef3b01fde735"
+  },
+  "applicable_tasks": [
+    "locating symbols",
+    "tracing callers and callees",
+    "mapping architecture"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2000,
+    "total": 2000
+  },
+  "mandatory_conditions": [
+    "Decisive details are confirmed in source before editing."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/graph-first-discovery",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

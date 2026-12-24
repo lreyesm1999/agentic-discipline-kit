@@ -1,0 +1,7 @@
+interface:
+  display_name: "Wizard"
+  short_description: "Create guarded human-operated setup workflows"
+  default_prompt: "Use $wizard to create a safe human-operated wizard for this setup or cutover."
+
+policy:
+  allow_implicit_invocation: false
