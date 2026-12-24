@@ -444,7 +444,7 @@
       "evidence": ["docs/execution/evidence/ADK3-210.md"],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Shadow mode against v2, final review and a CI job for the assurance crates"
+      "next_action": "Use the shadow comparison on real work for a while, final review and a CI job for the assurance crates"
     },
     {
       "id": "ADK3-310",
