@@ -469,7 +469,7 @@
       "evidence": [],
       "status": "PLANNED",
       "blockers": [],
-      "next_action": "Start after ADK3-210 is merged: bring Intelligence into ADK under MIT per the owner decision of 2026-12-05, preserving its history and provenance"
+      "next_action": "Prepare the standalone crates and the skill registry; the import into the store waits for ADK3-210 to be merged. Only filtered code from Intelligence c888bb0 is published, per the owner decision of 2026-12-24"
     },
     {
       "id": "ADK3-410",

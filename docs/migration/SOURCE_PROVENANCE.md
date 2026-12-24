@@ -22,7 +22,8 @@ Corte: 2026-12-05 (UTC). Complementa la [auditoría de repositorios](EXISTING_CA
 Correcciones respecto al corte del 2026-12-04:
 
 - **ADK.** El pin `2a78554` no es el commit del tag `v2.1.0` (`d9c1529`), sino nueve commits posteriores. El pyproject sigue declarando la versión 2.1.0. La etiqueta "v2.1.0" del inventario debe leerse como "versión declarada 2.1.0".
-- **SkillMesh.** El checkout local de inspección está en `4cb7b95`, que no contiene el pin. El pin existe en el remoto y coincide con el tag `v1.1.0`. Toda reproducción debe partir del remoto o de un clon completo, no de ese checkout.
+- **Intelligence.** `2be61585` es `main`, la revisión auditada en su día. La que se integra es `codex/v1-intelligence` en `c888bb0799f16c50fe188d5c0deef50f2b59641b` (59 commits), bajo MIT por decisión del titular ([decisiones](../execution/DECISION_LOG.md)). Se publica solo código filtrado, nunca el historial.
+- **SkillMesh.** El checkout local de inspección estaba en `4cb7b95`, que no contiene el pin; el 2026-12-24 ya está en `3b5ee01`. El pin existe en el remoto y coincide con el tag `v1.1.0`. Toda reproducción debe partir del remoto o de un clon completo, no de ese checkout.
 - **Intelligence.** La copia local examinada no es un repositorio Git. El pin se verificó en el remoto privado.
 
 Los cuatro historiales tienen una sola raíz y no son superficiales. Las identidades de autor son la dirección noreply del titular y, en ADK y LatticeLog, la de Dependabot, y ADK y LatticeLog incluyen trailers `Co-Authored-By` de agentes (288 y 158). Ninguno de esos hechos transfiere titularidad a terceros. Los commits firmados son 29/318 en ADK, 10/10 en Intelligence, 7/35 en SkillMesh y 69/87 en LatticeLog. El 2026-12-24 se comprobó la firma de cada commit con el veredicto que publica la API de GitHub, que la contrasta con las claves registradas en las cuentas:
