@@ -87,6 +87,46 @@ jobs:
       - run: python scripts/repo_check.py
       - run: python -m agentic_discipline doctor
 
+  # The Rust Observer in crates/adk. Until that crate is on the ref being checked
+  # there is nothing to build, and the job says so and passes.
+  rust:
+    name: rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      CARGO_TERM_COLOR: always
+      MANIFEST: crates/adk/Cargo.toml
+    steps:
+      - uses: actions/checkout@v7
+      - id: crate
+        shell: bash
+        run: |
+          if [ -f "$MANIFEST" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "$MANIFEST is not on this ref; nothing to check."
+          fi
+      - name: Install the stable toolchain
+        if: steps.crate.outputs.present == 'true'
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustc --version
+      - name: Format
+        if: steps.crate.outputs.present == 'true' && runner.os == 'Linux'
+        run: cargo fmt --check --manifest-path ${{ env.MANIFEST }}
+      - name: Lint
+        if: steps.crate.outputs.present == 'true'
+        run: cargo clippy --locked --all-targets --manifest-path ${{ env.MANIFEST }} -- -D warnings
+      - name: Test
+        if: steps.crate.outputs.present == 'true'
+        run: cargo test --locked --manifest-path ${{ env.MANIFEST }}
+
   # Four shards run at once. A pull request mutates only the files its diff can
   # affect; main and a manual run mutate each shard's whole tree. `mutation` below
   # stays the single check: it passes only when every shard does.

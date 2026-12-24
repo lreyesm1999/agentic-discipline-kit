@@ -23,10 +23,8 @@
         "docs/execution/evidence/ADK3-001-002.md"
       ],
       "status": "IMPLEMENTED",
-      "blockers": [
-        "Which SDLC reference the plan means needs the owner's confirmation"
-      ],
-      "next_action": "Confirm the SDLC reference, classify competitor issues and run competitors locally"
+      "blockers": [],
+      "next_action": "Run the priority competitors locally to compare permissions, retention and recovery"
     },
     {
       "id": "ADK3-002",
@@ -54,10 +52,9 @@
       ],
       "status": "IMPLEMENTED",
       "blockers": [
-        "History secret scan and signature verification pending",
-        "Intelligence cannot be incorporated without a written license"
+        "Signature verification pending"
       ],
-      "next_action": "Scan source history for secrets and qualify the LatticeLog collector restart that failed once in ten runs"
+      "next_action": "Verify commit signatures of the pinned sources"
     },
     {
       "id": "ADK3-003",
@@ -109,13 +106,14 @@
         "legacy benchmark and architecture/schema review"
       ],
       "evidence": [
-        "docs/execution/MASTER_PLAN.md"
+        "docs/execution/MASTER_PLAN.md",
+        "docs/execution/DECISION_LOG.md"
       ],
       "status": "IMPLEMENTED",
       "blockers": [
-        "Observer comparative baseline pending"
+        "The paired baseline (4 runs per arm) is recorded but inconclusive; showing the 2% target needs far more runs"
       ],
-      "next_action": "Finish Phase 0 exit checks"
+      "next_action": "Repeat the paired baseline with enough runs to resolve a 2% difference, or accept the recorded baseline"
     },
     {
       "id": "ADK3-110",
@@ -417,10 +415,12 @@
       "verifiers": [
         "Scoped Rust, browser or controlled runtime checks"
       ],
-      "evidence": [],
-      "status": "PLANNED",
+      "evidence": [
+        "docs/execution/VALIDATION_REPORT.md"
+      ],
+      "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Obtain the required control-plane authorization for the protected CI path."
+      "next_action": "Repeat the sustained run with Codex sessions active"
     },
     {
       "id": "ADK3-210",
@@ -470,10 +470,8 @@
       ],
       "evidence": [],
       "status": "PLANNED",
-      "blockers": [
-        "Intelligence implementation requires compatible licensing"
-      ],
-      "next_action": "Select approved integration boundary"
+      "blockers": [],
+      "next_action": "Start after ADK3-210 is merged: bring Intelligence into ADK under MIT per the owner decision of 2026-12-05, preserving its history and provenance"
     },
     {
       "id": "ADK3-410",

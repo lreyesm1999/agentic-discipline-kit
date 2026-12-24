@@ -49,6 +49,7 @@ fn store(directory: &Path) -> PathBuf {
     directory.join("observer.sqlite3")
 }
 
+#[cfg(unix)]
 fn integrity(directory: &Path) -> String {
     Connection::open(store(directory))
         .unwrap()
@@ -70,6 +71,7 @@ fn event(number: usize) -> Value {
     })
 }
 
+#[cfg(unix)]
 fn write_events(file: &Path, range: std::ops::Range<usize>) {
     let text: String = range.map(|number| format!("{}\n", event(number))).collect();
     fs::write(file, text).unwrap();
@@ -116,6 +118,7 @@ fn an_import_into_a_full_disk_writes_nothing_and_says_so() {
     assert_eq!(events(&data), 3003);
 }
 
+#[cfg(unix)]
 fn rollout(path: &Path, lines: u64) {
     let mut text = json!({
         "type": "session_meta", "timestamp": "2026-12-01T10:00:00Z",
@@ -137,6 +140,7 @@ fn rollout(path: &Path, lines: u64) {
     fs::write(path, text).unwrap();
 }
 
+#[cfg(unix)]
 fn cursors(directory: &Path) -> i64 {
     Connection::open(store(directory))
         .unwrap()
@@ -144,6 +148,7 @@ fn cursors(directory: &Path) -> i64 {
         .unwrap()
 }
 
+#[cfg(unix)]
 fn input_total(directory: &Path) -> u64 {
     let text = succeeded(adk(directory).args(["export", "--all"]).output().unwrap());
     text.lines()
