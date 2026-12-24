@@ -11,7 +11,7 @@ use crate::assurance::{migration, service};
 use crate::knowledge::{self, Query};
 use crate::plane::{Plane, audit_plan, parallel_safety};
 use crate::record::record;
-use crate::{Record, Result, StoreError, work, workspaces};
+use crate::{Record, Result, StoreError, discovery, work, workspaces};
 use adk_assurance::ControlError;
 use adk_assurance::error::require;
 use adk_assurance::json::py_repr;
@@ -22,16 +22,9 @@ use std::sync::LazyLock;
 /// `control.API_VERSION`.
 pub const API_VERSION: &str = "2";
 
-/// Operations v2 has and this runtime refuses: they index the repository or manage the
-/// Python installation. They are not offered as MCP tools.
-pub const NOT_PORTED: [&str; 6] = [
-    "doctor",
-    "work_start",
-    "work_derive",
-    "preflight",
-    "discover_project",
-    "reconcile",
-];
+/// Operations v2 has and this runtime refuses: they manage the Python installation or need
+/// its quality configuration. They are not offered as MCP tools.
+pub const NOT_PORTED: [&str; 4] = ["doctor", "work_start", "work_derive", "preflight"];
 
 /// Every operation of v2, in its order.
 pub static CATALOGUE: LazyLock<Vec<Tool>> = LazyLock::new(|| {
@@ -214,6 +207,7 @@ fn dispatch(plane: &mut Plane, name: &str, args: &Arguments, local: bool) -> Res
     let budget = args.integer("budget").unwrap_or(16_000);
     let answer: Record = match name {
         "status" | "knowledge_health" => plane.status()?,
+        "discover_project" | "reconcile" => discovery::reconcile(&plane.env, &mut plane.store)?,
         "work_checkpoint" => work::checkpoint(
             plane,
             task,

@@ -3,7 +3,6 @@
 
 use adk_assurance::json::{digest, encode, sha256_hex};
 use adk_assurance::mcp::Session;
-use adk_assurance_plane::api;
 use adk_assurance_plane::assurance::compiler::Phase;
 use adk_assurance_plane::assurance::registry::Registry;
 use adk_assurance_plane::assurance::{migration, service};
@@ -12,6 +11,7 @@ use adk_assurance_plane::knowledge::{self, Query};
 use adk_assurance_plane::plane::{audit_plan, parallel_safety};
 use adk_assurance_plane::record::{list, text, version, with};
 use adk_assurance_plane::{Plane, Record, Result, Store, StoreError};
+use adk_assurance_plane::{api, discovery};
 use adk_assurance_plane::{intelligence, measure, verification, workspaces};
 use rusqlite::types::ValueRef;
 use serde_json::{Value, json};
@@ -459,6 +459,7 @@ fn run(plane: &mut Plane, world: &World, step: &Step) -> Result<Value> {
         "refresh" => workspaces::refresh(&plane.env, &mut plane.store, task_id)?,
         "merge" => workspaces::merge(&plane.env, &mut plane.store, task_id, session)?,
         "invalidate" => plane.invalidate()?,
+        "scan" => discovery::scan(&root)?,
         "call" => api::call(
             plane,
             step.text("name"),
@@ -544,6 +545,21 @@ fn tables(store: &Store) -> Value {
     all.into()
 }
 
+/// The first place where two values differ, for the message of a failed comparison.
+fn apart(ours: &Value, theirs: &Value, at: &str) -> Option<String> {
+    match (ours, theirs) {
+        (Value::Object(left), Value::Object(right)) if left.len() == right.len() => left
+            .iter()
+            .find_map(|(key, value)| apart(value, &right[key], &format!("{at}.{key}"))),
+        (Value::Array(left), Value::Array(right)) if left.len() == right.len() => left
+            .iter()
+            .zip(right)
+            .enumerate()
+            .find_map(|(index, (one, other))| apart(one, other, &format!("{at}[{index}]"))),
+        _ => (encode(ours) != encode(theirs)).then(|| format!("{at}: {ours} and {theirs}")),
+    }
+}
+
 pub struct Case {
     pub name: String,
     pub root: PathBuf,
@@ -582,8 +598,9 @@ pub fn compare(cases: &[Case]) -> Vec<Vec<Value>> {
             assert_eq!(
                 encode(&ours),
                 encode(theirs),
-                "{} step {index}: {step}\n ours: {ours}\n v2: {theirs}",
-                case.name
+                "{} step {index}: {step}\n apart: {}\n ours: {ours}\n v2: {theirs}",
+                case.name,
+                apart(&ours, theirs, "").unwrap_or_default()
             );
             results.push(ours);
         }

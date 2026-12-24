@@ -7,6 +7,7 @@
 
 mod common;
 mod differential;
+mod discovery;
 mod engine;
 mod operations;
 mod random;

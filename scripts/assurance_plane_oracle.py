@@ -12,6 +12,7 @@ the text "missing" when that step has no such value.
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import json
 import os
@@ -19,9 +20,12 @@ import secrets
 import shutil
 import sqlite3
 import subprocess
+import sysconfig
+import warnings
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
+from random import Random
 from types import SimpleNamespace
 from typing import Any
 
@@ -338,6 +342,7 @@ class Script:
             "refresh": lambda: workspaces.refresh_workspace(current, step["task"]),
             "merge": lambda: workspaces.merge_workspace(current, step["task"], step["session"]),
             "invalidate": lambda: verification.invalidate(current),
+            "scan": lambda: discovery.scan(current.root),
             "call": lambda: call(current, step["name"], step["arguments"], local=step["local"]),
             "mcp": lambda: self.mcp(step),
             "ready_tasks": lambda: call(current, "get_ready_tasks", {}, local=True)["data"],
@@ -372,6 +377,29 @@ def tables(current: plane.Plane) -> dict[str, list[dict[str, Any]]]:
         table: [dict(row) for row in current.store.db.execute(f"SELECT * FROM {table} ORDER BY 1")]
         for table in ("meta", "records", "revisions", "edges", "events")
     }
+
+
+def corpus_symbols(count: int, seed: int) -> dict[str, Any]:
+    """Files of the standard library, each also with one character gone, and their symbols.
+
+    `symbols` is null where Python itself says the text is not valid.
+    """
+    random = Random(seed)
+    paths = sorted(Path(sysconfig.get_paths()["stdlib"]).rglob("*.py"))
+    files: list[dict[str, Any]] = []
+    for path in random.sample(paths, min(count, len(paths))):
+        try:
+            whole = path.read_text(encoding="utf-8")
+        except UnicodeError:
+            continue
+        gone = random.randrange(len(whole) + 1)
+        for text in (whole, whole[:gone] + whole[gone + 1 :]):
+            symbols = None
+            with warnings.catch_warnings(), suppress(SyntaxError):
+                warnings.simplefilter("ignore")
+                symbols = discovery.python_symbols(ast.parse(text))
+            files.append({"text": text, "symbols": symbols})
+    return {"files": files}
 
 
 def plane_script(request: dict[str, Any]) -> dict[str, Any]:

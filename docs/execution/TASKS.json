@@ -443,10 +443,10 @@
       "verifiers": [
         "differential, fault, recovery and MCP conformance tests"
       ],
-      "evidence": [],
-      "status": "PLANNED",
+      "evidence": ["docs/execution/evidence/ADK3-210.md"],
+      "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Port domain state transitions against v2"
+      "next_action": "Fault, recovery and mutation tests of the Rust plane, then shadow mode against v2"
     },
     {
       "id": "ADK3-310",

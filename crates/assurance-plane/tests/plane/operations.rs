@@ -348,7 +348,7 @@ pub fn script(seed: u64) -> Vec<Value> {
         let other = &held[usize::from(rng.below(12) == 0)];
         let (task, session) = (&one.task, &other.session);
         let owned = json!({"task_id": task, "session": session});
-        let step = match rng.below(24) {
+        let step = match rng.below(25) {
             0 | 1 => remote("claim_task", owned),
             2 | 3 => remote("work_verify", owned),
             4 | 5 => remote("work_finish", owned),
@@ -390,6 +390,7 @@ pub fn script(seed: u64) -> Vec<Value> {
                 json!({"task_id": task, "session": session, "data": progress("on")}),
             ),
             21 => remote("record_evidence", owned),
+            22 => remote("reconcile", json!({})),
             _ => {
                 let text = rng.pick(&["value = 1\n", "value = 1\n# a\n", "value = 2\n"]);
                 json!({"do": "write", "path": "app.py", "text": text})

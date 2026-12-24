@@ -446,6 +446,7 @@ fn random_operations_agree_with_v2() {
         "call assurance_verify",
         "call record_discovery",
         "call impact_analysis",
+        "call reconcile",
     ];
     agree("operations", crate::operations::script, &reached);
 }

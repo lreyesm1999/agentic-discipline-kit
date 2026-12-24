@@ -94,18 +94,10 @@ v2 y su SQLite (`.agentic/control/state.db`) siguen siendo la autoridad: ningún
 
 ## Qué falta de ADK3-210
 
-**Almacenamiento y medición (necesarios antes que las herramientas MCP):**
-- ~~Adaptador del store v2 sobre `rusqlite`~~ (hecho, segundo corte). Falta usarlo desde las capas superiores (`Knowledge`, leases, `Plane`), que hoy siguen solo en v2. La tabla `edges` existe, pero `Knowledge.link` aún no está portado.
-- Medición: `discovery.files`/`allowed`/`fingerprint`/`link_fingerprint`/`line_counts`, `validate_inputs`, `binding` completo (incluye `intelligence_snapshot`), `changed_paths`, `workspace_root`.
-- `proof_current` e `invalidate`, `Knowledge.apply`/`link`/`resolve_claim`, leases (`join`, `authenticate`, `claim`, `heartbeat`, `release`, expiración), `checkpoint`, `resume`, `context`.
-- Ejecución de verificadores (`verify`, `quality.run_gate`, redacción de salida) y el compilador de obligaciones (`assurance/compiler.py`, `planner.py`, `registry.py`, `service.py`, `migration.py`); hoy `resolve` recibe las obligaciones ya compiladas.
-
-**MCP (decisión 007: conservar v2, servidor nuevo en stdio):**
-- Portado: capa de protocolo, handshake, límites y envelopes, con conformidad contra v2.
-- Falta: catálogo `api.SCHEMAS`/`READ_ONLY`/`LOCAL_ONLY` en Rust y validación JSON Schema 2020-12 de argumentos (v2 usa `jsonschema.Draft202012Validator`; hará falta una crate y su revisión de licencia); el despacho `api.call` (unas 40 herramientas) sobre el store; el binario stdio (`adk mcp`) que alimente `handle_line`; pruebas de conformidad con herramientas reales y de autorización (tokens de sesión, herramientas solo locales).
+Almacenamiento, medición, servicios, motor, indexado y MCP están portados (`assurance-store`, `assurance-plane`, `adk-mcp`). Quedan en Python `doctor`, `preflight`, `work_start` y `work_derive`, que dependen de su instalación. Falta el modo sombra antes de dar autoridad a Rust.
 
 **Verificadores pedidos por la tarea.**
 - Cubiertos en el store: escrituras interrumpidas, store bloqueado, escritores concurrentes, manipulación, reapertura tras caída y transacción abandonada.
-- Aún sin cubrir: artefactos que desaparecen durante la verificación, expiración de leases y `active_run` colgado. Necesitan `verify` y los leases en Rust.
+- Aún sin cubrir en el plano: artefactos que desaparecen durante la verificación.
 
 **Fuera de alcance por instrucción:** `TASKS.json`, `NEXT_ACTIONS.md`, `IMPLEMENTATION_STATUS.md`, `VALIDATION_REPORT.md`, `MANIFEST.json` (no regenerado) y CI en `.github/`.

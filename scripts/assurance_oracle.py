@@ -15,6 +15,7 @@ Requests (`op`):
   claims         {subject_lifecycle, claims, readiness} -> {steps, final[, readiness]}
   tables         {}                                   -> {authorities, transitions}
   mcp_catalogue  {}                                   -> {tools: [{name, schema, read_only, local_only}]}
+  python_symbols {count, seed}                        -> {files: [{text, symbols or null}]}
   mcp            {lines}                              -> {output: [response lines]}
   store          {path, clock, script}                -> {results, snapshot}
   store_read     {path}                               -> {snapshot} | {error}
@@ -49,7 +50,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from assurance_plane_oracle import plane_script
+from assurance_plane_oracle import corpus_symbols, plane_script
 
 from agentic_discipline.control import mcp
 from agentic_discipline.control import store as store_module
@@ -340,6 +341,8 @@ class Oracle:
                     for name, specification in SCHEMAS.items()
                 ]
             }
+        if op == "python_symbols":
+            return corpus_symbols(request["count"], request["seed"])
         if op == "mcp":
             return mcp_session(self.plane, request["lines"])
         if op == "store":
