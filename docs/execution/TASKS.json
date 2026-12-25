@@ -469,7 +469,7 @@
       "evidence": ["docs/execution/evidence/ADK3-310.md"],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "A CI job for the new crates, and the remaining SkillMesh packages in batches the owner confirms. Paired tests belong to ADK3-410"
+      "next_action": "The remaining SkillMesh packages, once the owner confirms the ones with private sources. Paired tests belong to ADK3-410"
     },
     {
       "id": "ADK3-410",
@@ -494,7 +494,7 @@
       "evidence": [],
       "status": "PLANNED",
       "blockers": [],
-      "next_action": "Run baseline and intervention arms"
+      "next_action": "The owner approves the budget of the pilot in docs/execution/evidence/ADK3-410-design.md; the parts without models need no budget"
     },
     {
       "id": "ADK3-510",
