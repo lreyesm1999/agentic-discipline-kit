@@ -203,6 +203,13 @@ impl Bench {
                 Act::Run(arguments) => {
                     let mut answer = answer(arguments);
                     answer.stdout = scrubbed(&answer.stdout);
+                    if cfg!(windows) {
+                        // Whether long paths are allowed there decides how Python names it.
+                        answer.stdout = answer.stdout.replace(
+                            "[Errno 2] No such file or directory: 'nnnnnnnn",
+                            "[Errno 22] Invalid argument: 'nnnnnnnn",
+                        );
+                    }
                     seen.push(Seen {
                         command: arguments.join(" "),
                         answer,
