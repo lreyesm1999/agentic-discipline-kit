@@ -3,10 +3,10 @@
 //! Requests are generated from a seeded generator, answered once by
 //! `scripts/assurance_oracle.py` (which calls v2) and once by the port, and compared.
 //!
-//! The oracle needs a Python 3.11+ that can import the repository's `src/` and its
-//! `jsonschema` dependency. Configure it with:
+//! The oracle is v2, which `cargo run --manifest-path crates/xtask/Cargo.toml -- oracle`
+//! takes from the history of the repository. It needs a Python 3.12 with `jsonschema`:
 //!   ADK_ORACLE_PYTHON  interpreter (default `python3`; `python.exe` from WSL works)
-//!   ADK_ORACLE_SCRIPT  script path as that interpreter sees it (default: this repo's)
+//!   ADK_ORACLE_ROOT    folder of v2 as that interpreter sees it (default `.oracle`)
 //!   ADK_DIFF_SEED      generator seed (default 210)
 //!   ADK_DIFF_CASES     cases per operation (default 150)
 //! A missing interpreter fails the test: an unavailable oracle is not a pass.

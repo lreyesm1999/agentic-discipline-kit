@@ -1,5 +1,9 @@
 # Verified equivalent mutants
 
+> This page is about version 2, which was written in Python. Its sources, tests and scripts
+> are no longer in the tree; the commit is in `crates/xtask/src/main.rs`, and
+> `cargo run --manifest-path crates/xtask/Cargo.toml -- oracle` takes them out of the history.
+
 Mutants listed here change the source without changing any behaviour a test can
 observe. Each entry states the proof, so the claim can be rechecked rather than
 trusted. A mutant belongs here only after the argument below has been confirmed

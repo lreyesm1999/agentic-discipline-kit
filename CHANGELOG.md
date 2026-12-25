@@ -14,6 +14,8 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - **There is no Python package after 2.1.0.** `pipx uninstall agentic-discipline-kit` removes
   the old one; [docs/install.md](docs/install.md) has the ways to install the new commands.
   On macOS they have to be built from source for now.
+- **The Python sources are gone from the repository.** The tests still compare the programs
+  with the last version of them, which comes from the history.
 - A verifier or a quality gate that runs `python` needs one installed. The old commands lent
   verifiers the interpreter they ran on.
 

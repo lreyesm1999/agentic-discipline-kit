@@ -1,13 +1,6 @@
 .git
 .github
-.mypy_cache
-.pytest_cache
-.ruff_cache
-.venv
+.claude
+.oracle
 artifacts
-build
-dist
-htmlcov
-mutants
-*.egg-info
-__pycache__
+**/target

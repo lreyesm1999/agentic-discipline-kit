@@ -48,6 +48,8 @@ Una sola dependencia de ejecución, `jsonschema>=4.23`. Las dependencias de desa
 
 Un paquete Python (`agentic-intelligence-kit` 0.1.0) con dependencia de ejecución `jsonschema>=4.23`. El repositorio de origen lleva una licencia propietaria; el titular decidió el 2026-12-05 incorporarlo a ADK bajo MIT ([decisión](../execution/DECISION_LOG.md)).
 
+**Retirado con Python (2026-12-25).** La carpeta `intelligence/` ya no está en el árbol: su código está portado a `crates/knowledge` y `crates/assurance-plane`, y el original queda en el historial (`xtask oracle`). Lo que sigue describe el import tal como se hizo.
+
 **Import filtrado (2026-12-24).** `intelligence/` contiene 63 archivos de `c888bb0` (árbol `47bb46f7`), elegidos con una lista de permitidos: los módulos que la fase 3 porta o usa como oráculo, los que estos importan y las pruebas que los cubren. No se empaqueta ni se ejecuta en ADK. [`provenance/intelligence-import.json`](../../provenance/intelligence-import.json) da la ruta, el blob, el SHA-256 y el destino de cada archivo, y las categorías excluidas.
 
 - 57 archivos son idénticos a su blob. En `research_providers.py` se quitó un comentario que silenciaba al comprobador de tipos, que ADK no admite. En cinco archivos de pruebas se quitaron nueve pruebas que necesitan la línea de comandos, no importada, y las importaciones que quedaron sin uso.

@@ -1,6 +1,7 @@
 //! Shared by the differential tests: the seeded generator and the Python oracle.
 //!
 //!   ADK_ORACLE_PYTHON  interpreter (default `python3`)
+//!   ADK_ORACLE_ROOT    folder of v2, from `xtask oracle` (default `.oracle`)
 //!   ADK_DIFF_SEED      generator seed (default 210)
 //!   ADK_DIFF_CASES     cases per kind (default 300)
 //! A missing interpreter fails the test: an unavailable oracle is not a pass.
@@ -8,7 +9,6 @@
 use serde_json::Value;
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Write};
-use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 /// SplitMix64: small, seeded and identical on every platform.
@@ -69,9 +69,11 @@ pub struct Oracle(RefCell<Pipes>);
 impl Oracle {
     pub fn start() -> Oracle {
         let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/gates_oracle.py");
+        let root = std::env::var("ADK_ORACLE_ROOT")
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../.oracle").into());
         let mut child = Command::new(&python)
-            .arg(&script)
+            .arg(format!("{root}/scripts/gates_oracle.py"))
+            .env("PYTHONPATH", format!("{root}/src"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

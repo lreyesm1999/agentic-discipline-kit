@@ -1,5 +1,9 @@
 # Assurance engine architecture
 
+> This page is about version 2.1, which was written in Python. The paths and commands of its
+> sources are not in the tree any more: `cargo run --manifest-path crates/xtask/Cargo.toml --
+> oracle` takes them out of the history. The same behaviour is now in `crates/`.
+
 Everything here lives in `src/agentic_discipline/control/assurance/` and is reached
 through the same application layer the CLI, API, MCP and console already share. Nothing in
 2.0 was rewritten; the engine is a layer over the kernel that was already there.

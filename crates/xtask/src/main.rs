@@ -3,8 +3,12 @@
 //! - `cargo run --manifest-path crates/xtask/Cargo.toml -- check` verifies that the files a
 //!   release needs are there, that its versions agree and that `MANIFEST.json` is current.
 //! - `... -- manifest` writes `MANIFEST.json` again.
+//! - `... -- test [CRATE...]` checks the format, the lints and the tests of every crate, or of
+//!   the ones named.
 //! - `... -- release v1.2.3` verifies that everything a release of that tag contains has its
 //!   version.
+//! - `... -- oracle` takes the last version in Python from the history into `.oracle/`, where
+//!   the tests that compare with it look for it.
 //!
 //! The manifest is of the files as Git has them staged, so neither the line ends of a checkout
 //! nor files that Git ignores can change it.
@@ -19,6 +23,9 @@ use std::process::{Command, ExitCode, Stdio};
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const MANIFEST: &str = "MANIFEST.json";
+/// The last commit with the implementation in Python.
+const PYTHON: &str = "dc1056b2b298c8e75501b9fc0e03d8b72ec3f936";
+const ORACLE: &str = ".oracle";
 const DISCIPLINE_SKILLS: usize = 20;
 const REQUIRED: [&str; 20] = [
     "README.md",
@@ -49,7 +56,9 @@ fn main() -> ExitCode {
         ["check"] => check(),
         ["manifest"] => write_manifest(),
         ["release", tag] => release(tag),
-        _ => Err("usage: xtask check | manifest | release TAG".into()),
+        ["oracle"] => oracle(),
+        ["test", ref crates @ ..] => test(crates),
+        _ => Err("usage: xtask check | manifest | test [CRATE...] | release TAG | oracle".into()),
     };
     match outcome {
         Ok(true) => ExitCode::SUCCESS,
@@ -59,6 +68,87 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn git(arguments: &[&str]) -> Result<bool> {
+    // With its own index, what is staged does not change.
+    let index = std::env::current_dir()?.join(ORACLE).join(".index");
+    let mut command = Command::new("git");
+    let command = command.args(arguments).env("GIT_INDEX_FILE", index);
+    Ok(command.status()?.success())
+}
+
+fn oracle() -> Result<bool> {
+    fs::create_dir_all(ORACLE)?;
+    let known = Command::new("git")
+        .args(["cat-file", "-e", &format!("{PYTHON}^{{commit}}")])
+        .stderr(Stdio::null())
+        .status()?
+        .success();
+    // A shallow checkout does not have it.
+    let done = (known || git(&["fetch", "--quiet", "--depth=1", "origin", PYTHON])?)
+        && git(&["read-tree", PYTHON])?
+        && git(&[
+            "checkout-index",
+            "--all",
+            "--force",
+            &format!("--prefix={ORACLE}/"),
+        ])?;
+    if done {
+        println!("{ORACLE}: {PYTHON}");
+    }
+    Ok(done)
+}
+
+/// The folders of `crates/`, in order. Each one is a project of its own.
+fn crates() -> Result<Vec<String>> {
+    let mut names = Vec::new();
+    for folder in fs::read_dir("crates")? {
+        let folder = folder?;
+        if folder.path().join("Cargo.toml").is_file() {
+            names.push(folder.file_name().to_string_lossy().into_owned());
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+/// Every crate is checked to the end, whatever failed before.
+fn test(named: &[&str]) -> Result<bool> {
+    let all = crates()?;
+    if let Some(unknown) = named
+        .iter()
+        .find(|name| !all.iter().any(|one| one == *name))
+    {
+        return Err(format!("there is no crate {unknown}").into());
+    }
+    let mut failed = Vec::new();
+    for name in &all {
+        if !named.is_empty() && !named.contains(&name.as_str()) {
+            continue;
+        }
+        let manifest = format!("crates/{name}/Cargo.toml");
+        for (what, arguments) in [
+            ("format", &["fmt", "--check"][..]),
+            ("lint", &["clippy", "--locked", "--all-targets"]),
+            ("test", &["test", "--locked", "--no-fail-fast"]),
+        ] {
+            println!("== {name}: {what}");
+            let mut cargo = Command::new("cargo");
+            cargo.args(arguments).args(["--manifest-path", &manifest]);
+            if what == "lint" {
+                cargo.args(["--", "-D", "warnings"]);
+            }
+            if !cargo.status()?.success() {
+                failed.push(format!("{name}: {what}"));
+            }
+        }
+    }
+    for failure in &failed {
+        println!("FAILED {failure}");
+    }
+    println!("{}", if failed.is_empty() { "PASS" } else { "FAIL" });
+    Ok(failed.is_empty())
 }
 
 /// Every staged file with its content, in the order of the paths' bytes.

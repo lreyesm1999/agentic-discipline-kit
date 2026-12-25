@@ -12,17 +12,21 @@ permissions:
   contents: read
 
 jobs:
-  python-security:
+  rust-security:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: python -m pip install -e ".[dev]"
-      - run: bandit -r src scripts -q -lll
-      - run: pip-audit
+      - name: Known vulnerabilities in what each crate depends on
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo install --locked cargo-audit@0.23.0
+          failed=0
+          for lock in crates/*/Cargo.lock; do
+            echo "== $lock"
+            cargo audit --file "$lock" || failed=1
+          done
+          exit "$failed"
 
   dependency-review:
     if: github.event_name == 'pull_request'
@@ -46,5 +50,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v4
         with:
-          languages: python
+          languages: rust, javascript-typescript
+          build-mode: none
       - uses: github/codeql-action/analyze@v4

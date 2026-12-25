@@ -1,5 +1,9 @@
 # Validation and release disposition
 
+> This page is about version 2, which was written in Python. Its sources, tests and scripts
+> are no longer in the tree; the commit is in `crates/xtask/src/main.rs`, and
+> `cargo run --manifest-path crates/xtask/Cargo.toml -- oracle` takes them out of the history.
+
 **Released as 2.0.0. RELEASE READY: YES** — accepted by the code owner (@lreyesm1999) on 2026-09-19.
 
 Verification artifacts preserve actual executed outputs, not inferred PASS values.

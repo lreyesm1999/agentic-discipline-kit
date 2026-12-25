@@ -43,22 +43,19 @@ For `main`:
 Recommended required checks, by the name each one reports:
 
 ```text
-CI / lint
-CI / typecheck
-CI / test (ubuntu-latest, 3.12)
-CI / test (windows-latest, 3.12)
+CI / test
+CI / coverage
 CI / package
 CI / repository
 CI / mutation
 Agentic Integrity / guardrails
 Security / dependency-review
 Security / codeql
-Security / python-security
+Security / rust-security
 ```
 
-`CI / mutation` can be required since every survivor is either killed, proven equivalent
-by a gate rule, or accepted through the reviewed list in
-`policies/mutation-exceptions.json`. A new survivor fails it.
+`CI / test` and `CI / mutation` each stand for a group of jobs, and pass only when all of
+them do. A pull request mutates the lines it changes, and any survivor fails it.
 
 `Agentic Integrity / guardrails` fails by design on a pull request that changes a
 protected path, which is the signal to review that change rather than a defect.

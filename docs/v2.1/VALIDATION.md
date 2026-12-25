@@ -1,5 +1,9 @@
 # Validation — Agentic Discipline 2.1
 
+> This page is about version 2.1, which was written in Python. The paths and commands of its
+> sources are not in the tree any more: `cargo run --manifest-path crates/xtask/Cargo.toml --
+> oracle` takes them out of the history. The same behaviour is now in `crates/`.
+
 **Not a release.** 2.1 is the adaptive assurance engine together with the zero-touch
 operational bootstrap. What follows is the engine, executed in this working tree, and the
 pull-request mutation gate recorded from CI. The bootstrap's own gates are not in these

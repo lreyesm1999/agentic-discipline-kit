@@ -17,7 +17,6 @@
 
 - [ ] Tests pass
 - [ ] Lint passes
-- [ ] Type checks pass
 - [ ] Coverage is acceptable
 - [ ] Integrity audit passes
 - [ ] Architecture/security checks completed when required

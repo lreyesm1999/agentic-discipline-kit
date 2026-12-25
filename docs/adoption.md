@@ -36,8 +36,8 @@ Two situations are left for a person, because resolving them automatically could
 a `.agentic/control/` directory without a state database, and a state database whose audit chain
 does not verify. Both are reported as `BROKEN` and never adopted over.
 
-Installing the disciplines needs no runtime at all. The Python CLI is only required for the
-deterministic gates, and adopters can use a standalone executable, a container built from the
+Installing the disciplines needs no runtime at all. The command is only required for the
+deterministic gates, and adopters can use the standalone executable, a container built from the
 repository's `Dockerfile`, or the GitHub Composite Action instead of managing it.
 
 No container image is published; the repository ships a `Dockerfile` you build yourself. It

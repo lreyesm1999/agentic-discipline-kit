@@ -1,6 +1,6 @@
 //! The `Host` of the tests: every question goes to v2 (`scripts/assurance_host_oracle.py`).
 
-use crate::common::World;
+use crate::common::{World, oracle_root};
 use adk_assurance::ControlError;
 use adk_assurance_plane::host::{Host, Risk};
 use adk_assurance_plane::{Record, Result};
@@ -20,10 +20,10 @@ struct Oracle {
 impl Oracle {
     fn start() -> Oracle {
         let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
-        let script =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/assurance_host_oracle.py");
+        let script = format!("{}/scripts/assurance_host_oracle.py", oracle_root());
         let mut child = Command::new(&python)
             .arg(script)
+            .env("PYTHONPATH", format!("{}/src", oracle_root()))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

@@ -2,8 +2,8 @@
 
 `agentic --root PATH api OPERATION --input FILE --json` exposes the versioned service
 registry. Inputs are JSON objects checked against `SCHEMAS` in
-`src/agentic_discipline/control/api.py`. Unknown fields are rejected. Successful API
-results contain `api_version: "2"`, `operation`, and `data`. CLI errors use a stable
+`crates/assurance-plane/src/catalogue.json` and `additions.json`. Unknown fields are
+rejected. Successful API results contain `api_version: "2"`, `operation`, and `data`. CLI errors use a stable
 `code` and message; operational errors/blocked commands exit 2 and failed verification
 exits 1. Human status output and `--json` are views of the same persisted records.
 

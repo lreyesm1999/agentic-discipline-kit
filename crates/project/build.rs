@@ -1,5 +1,5 @@
 //! Embeds the payload that `init` installs, so that nothing but the executable is needed.
-//! It is the list of data files in `pyproject.toml`, and the result depends only on the
+//! It is what the Python package carried, and the result depends only on the
 //! names and contents of the files.
 
 use std::fmt::Write;

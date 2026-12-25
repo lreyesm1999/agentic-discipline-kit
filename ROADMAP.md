@@ -6,8 +6,7 @@ plane's own limits are in [docs/v2/LIMITATIONS.md](docs/v2/LIMITATIONS.md).
 ## Near term
 
 - native acceptance code generators for TypeScript, Python, and .NET;
-- dependency-graph-based affected test selection, rather than the path-based
-  `scripts/affected_scope.py`;
+- dependency-graph-based affected test selection;
 - SARIF output for integrity and policy findings;
 - macOS as a supported platform, which needs CI to run the suite there first.
 
