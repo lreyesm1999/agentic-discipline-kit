@@ -1074,8 +1074,8 @@
     },
     {
       "path": "crates/assurance-store/tests/store/cross_runtime.rs",
-      "sha256": "af87b2f7f6f25bca5d0763a804d70c20652a621f0f2d88b9fe186de1dfc37e8a",
-      "bytes": 15120
+      "sha256": "527d816801df805549ec70d75c770b1b5078253a6e58d7c81b269adaf9d08a69",
+      "bytes": 15290
     },
     {
       "path": "crates/assurance-store/tests/store/faults.rs",
@@ -1119,8 +1119,8 @@
     },
     {
       "path": "crates/assurance/src/json.rs",
-      "sha256": "7630006479b480e0a347a6c24f476409b475ae7c245cc90f3337c5e3b0691b7a",
-      "bytes": 13302
+      "sha256": "50f2c108af2784ab439c0e7bd0b9493423cb709bfd9cbe1a978149306e105e7e",
+      "bytes": 14083
     },
     {
       "path": "crates/assurance/src/ledger.rs",
@@ -1269,8 +1269,8 @@
     },
     {
       "path": "crates/gates/src/crap.rs",
-      "sha256": "4d809bb6838c7ef1a9723f3b3ef3a2761569460a611f8e387b08677c4c641afd",
-      "bytes": 832
+      "sha256": "3f4cf484c66b15e02bc2950de4fbc950c119eb77315b81aecdb0b7cc718ae69f",
+      "bytes": 929
     },
     {
       "path": "crates/gates/src/error.rs",
@@ -1294,13 +1294,13 @@
     },
     {
       "path": "crates/gates/src/git.rs",
-      "sha256": "17cf5384fa6b0ba669ea72fbe69746b838d46fe7c1d7a1b15b36ec92f4404cd5",
-      "bytes": 2509
+      "sha256": "d1c1b0db71f789cf311c52566ce4c443e8f7845760aa30c403db105f0340370e",
+      "bytes": 2942
     },
     {
       "path": "crates/gates/src/integrity.rs",
-      "sha256": "a60ff6edb719389ef24d9a74452ba6b3a971deeafb9a1b978fd57e3af7f5fb05",
-      "bytes": 11513
+      "sha256": "4494b236dd100944a4bffbba114314bce6b5260a8c4851f0bc1438976234f02c",
+      "bytes": 12003
     },
     {
       "path": "crates/gates/src/json.rs",
@@ -1334,8 +1334,8 @@
     },
     {
       "path": "crates/gates/src/process.rs",
-      "sha256": "351d31c291f642f81402c98df0de77b60663de3e84b882df94d01e46ea8d89d3",
-      "bytes": 11702
+      "sha256": "facf8441523244691680221cce4c45bd5e053243c22de8a547b9d4da44d2dc5f",
+      "bytes": 12364
     },
     {
       "path": "crates/gates/src/quality.rs",
@@ -1399,8 +1399,8 @@
     },
     {
       "path": "crates/gates/tests/differential.rs",
-      "sha256": "61a01c59b9ac7dc981a5c66e29edf72257f4777960322bd0987adb0791774ac9",
-      "bytes": 48669
+      "sha256": "7f094b85207677a99e914fdffe7a4e656b1b2bc78ab366b85745745f14e0a60e",
+      "bytes": 49061
     },
     {
       "path": "crates/gates/tests/functions.rs",
@@ -1409,8 +1409,8 @@
     },
     {
       "path": "crates/gates/tests/only_here.rs",
-      "sha256": "8e4c4edcca773ed4fadc5d4446f91348db81a626787d9000d31c2358649eaddb",
-      "bytes": 7485
+      "sha256": "67256bb4665e480ca9ac667558b02ec119cc5e51ddec9c2223054d1f89b38a6e",
+      "bytes": 9361
     },
     {
       "path": "crates/gates/tests/processes.rs",
@@ -1586,6 +1586,146 @@
       "path": "crates/knowledge/tests/vectors/windows.json",
       "sha256": "ceae52091f36069cd34e7d469027b6a16c467fd6bf231820888bee607bef8eb2",
       "bytes": 74498
+    },
+    {
+      "path": "crates/project/Cargo.lock",
+      "sha256": "a4b21a8fabe05758b9a14b41ddc5c31e39c7114540640e7abefa0423bd11be6d",
+      "bytes": 21042
+    },
+    {
+      "path": "crates/project/Cargo.toml",
+      "sha256": "fd5b76460fee0542844462c48e98bbedec24a2becc7221cf2aa80862b8f9d852",
+      "bytes": 561
+    },
+    {
+      "path": "crates/project/build.rs",
+      "sha256": "9ed026372067312dcb9acc24aedd17506b7c675138ab133cbdc2fb508702a32a",
+      "bytes": 2952
+    },
+    {
+      "path": "crates/project/src/adapters.rs",
+      "sha256": "6d7c7ac6865a829362d508a3773662cc707be15e8df57a43f44731c1b6e5976e",
+      "bytes": 22565
+    },
+    {
+      "path": "crates/project/src/bootstrap.rs",
+      "sha256": "be2f0d9b89a930bf693cc76c99e68123a9bfff9d823972477cb333aaea3f68f9",
+      "bytes": 19410
+    },
+    {
+      "path": "crates/project/src/control.rs",
+      "sha256": "f4a1e4d0835e7f54f143271bda00e632795247dc63e182cf3389041576d98957",
+      "bytes": 4784
+    },
+    {
+      "path": "crates/project/src/doctor.rs",
+      "sha256": "8ac7f5211787a348c5d52bfd1e7af23203809ee352e13d9d7309a566c91eacb8",
+      "bytes": 4552
+    },
+    {
+      "path": "crates/project/src/error.rs",
+      "sha256": "da3447aee694df6618210ef85d23943cace3908f2ef5dae1f4149e0b5f0e971d",
+      "bytes": 2343
+    },
+    {
+      "path": "crates/project/src/files.rs",
+      "sha256": "79b535ffb4999e3c1f0efe13e0cd8ec28e202a50b698458b14661a17b0d3eb3f",
+      "bytes": 13917
+    },
+    {
+      "path": "crates/project/src/json.rs",
+      "sha256": "99c0321f040aafb6bf40fa5973cfb333730d9a560402e93fc06fbda5de7693eb",
+      "bytes": 20495
+    },
+    {
+      "path": "crates/project/src/lib.rs",
+      "sha256": "53c8ac008480698124d03d57acac114db93509ca0f49285ceee231a3dad1db37",
+      "bytes": 2966
+    },
+    {
+      "path": "crates/project/src/migration.rs",
+      "sha256": "26cd95a821fd221752b7a276dd840618ba885b015d405a557aebeb533ecc6d64",
+      "bytes": 3781
+    },
+    {
+      "path": "crates/project/src/pattern.rs",
+      "sha256": "281b52065d0cb2525a82dc6e8ba81975f49721d4c1d503aef6e17d122a66f2ad",
+      "bytes": 5887
+    },
+    {
+      "path": "crates/project/src/payload.rs",
+      "sha256": "3360135b7629900a64de8cd57dcfd3f5b9b412d9d05654971a77910f3396d44c",
+      "bytes": 745
+    },
+    {
+      "path": "crates/project/src/preflight.rs",
+      "sha256": "532e32db18f5b034872f1d1ebe7b1925da7fb6f454dac9af7116d1e7d029e599",
+      "bytes": 7760
+    },
+    {
+      "path": "crates/project/src/profiles.rs",
+      "sha256": "988adcdd397bf768cf5485cf8e8eb1cbc6ea3afe3eff0f90ea6883e7d61773bf",
+      "bytes": 15031
+    },
+    {
+      "path": "crates/project/src/readiness.rs",
+      "sha256": "64533bc933e5eb72a8f62ff62aeb3d9c0e6e94537fd928a87e7f38a11da67f4e",
+      "bytes": 22322
+    },
+    {
+      "path": "crates/project/src/regex_syntax.rs",
+      "sha256": "717af054175e843064fb97bde7ab29c67d81bcf949b58e38e6f75e44a2610172",
+      "bytes": 27985
+    },
+    {
+      "path": "crates/project/src/repair.rs",
+      "sha256": "2e9970b807ada4ee1f8e95b816379155345746f15b066176208e078e0792ed77",
+      "bytes": 8644
+    },
+    {
+      "path": "crates/project/src/report.rs",
+      "sha256": "58e0e1196b5b3020c145f479636c28c0d618053fced48036358139f022302ff3",
+      "bytes": 833
+    },
+    {
+      "path": "crates/project/src/schema.rs",
+      "sha256": "1530742e08f1e4478e736f97b5da50f250d40bd1c86d8e64f6d666106db88946",
+      "bytes": 11904
+    },
+    {
+      "path": "crates/project/src/skills.rs",
+      "sha256": "2a7498ab8a0083bfd5f62fdcaf247ba1755f50241d0221275dd151aae130cd9f",
+      "bytes": 5850
+    },
+    {
+      "path": "crates/project/src/text.rs",
+      "sha256": "e9665946feba1533fb05244c886002bd71d762a2fd3b9de86bc559ba8bf23a92",
+      "bytes": 6314
+    },
+    {
+      "path": "crates/project/src/validation.rs",
+      "sha256": "c87e77c95c29852ae912dade464c3f60436060f697461857d40a998ae8992228",
+      "bytes": 6310
+    },
+    {
+      "path": "crates/project/tests/suite/common.rs",
+      "sha256": "940ecc50aeef73f9aeea146c38b01f9f3f7860159e5dd18a467e5ec0d11bc7d8",
+      "bytes": 3824
+    },
+    {
+      "path": "crates/project/tests/suite/functions.rs",
+      "sha256": "6d77335fb129952cbb0a7e4fad65af6524f71cefd513dcf75b3e050dac264188",
+      "bytes": 16937
+    },
+    {
+      "path": "crates/project/tests/suite/main.rs",
+      "sha256": "c1eea06f32a5b72c6c07be8e6ae83c1db33911d60596dccdc6eae41d65ab10d0",
+      "bytes": 575
+    },
+    {
+      "path": "crates/project/tests/suite/projects.rs",
+      "sha256": "71cd441f5329b1ed3097e1ad57c7b638becf52fdb75635c14a9a3d8a44daf636",
+      "bytes": 41238
     },
     {
       "path": "crates/skills/Cargo.lock",
@@ -4006,6 +4146,11 @@
       "path": "scripts/mutation_scope.py",
       "sha256": "67889a64a78bc84fbd838ca7d1e3b6eb03d3dc1d0b25779cafdb71472081691e",
       "bytes": 10766
+    },
+    {
+      "path": "scripts/project_oracle.py",
+      "sha256": "0817e9f9c8dfa8fe2bee310f2b6bf4db2d82574920dfb9445d477840e4ce2b6b",
+      "bytes": 6876
     },
     {
       "path": "scripts/repo_check.py",
