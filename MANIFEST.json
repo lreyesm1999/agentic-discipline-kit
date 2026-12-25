@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-24T22:22:33.799030+00:00",
+  "generated_at_utc": "2026-12-25T02:59:25.458639+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -1930,8 +1930,8 @@
     },
     {
       "path": "src/agentic_discipline/control/workspaces.py",
-      "sha256": "88f7cca6bb47429e98406f40797eb97f4dcd54f7d5ac7243471462f441a74328",
-      "bytes": 13616
+      "sha256": "113d88495419d0071e359f96aa4dca92f80ef7c2d5f36659fbe9c6b706f9848e",
+      "bytes": 13504
     },
     {
       "path": "src/agentic_discipline/crap.py",
@@ -2430,8 +2430,8 @@
     },
     {
       "path": "tests/control/test_workspace_records.py",
-      "sha256": "9ba30c3066c412483669e5a2f4735afa1d9f610018b47f34cabb3e28dfe6dced",
-      "bytes": 25500
+      "sha256": "30a8191a107a75dfeb51dd887e975c624ab53c1a619ebd59565d2461b853a80a",
+      "bytes": 26868
     },
     {
       "path": "tests/control/test_workspaces.py",
