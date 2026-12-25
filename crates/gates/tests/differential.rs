@@ -172,6 +172,11 @@ impl Bench {
         for act in acts {
             match act {
                 Act::Write(path, content) => {
+                    let refused = |c: char| c < ' ' || r#"<>:"|?*"#.contains(c);
+                    if cfg!(windows) && path.contains(refused) {
+                        // Windows has no file with such a name.
+                        continue;
+                    }
                     let path = self.folder.join(path);
                     std::fs::create_dir_all(path.parent().expect("parent")).expect("folders");
                     std::fs::write(&path, bytes(content)).expect("file");

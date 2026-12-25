@@ -12,6 +12,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// `Path(text)`: without empty and `.` parts, and with the separators of the system.
 pub fn path(text: &str) -> PathBuf {
+    if cfg!(windows) {
+        return windows_path(text).into();
+    }
     let rooted_twice = cfg!(unix) && text.starts_with("//") && !text.starts_with("///");
     let mut path = PathBuf::from(if rooted_twice { "/" } else { "" });
     path.extend(
@@ -29,6 +32,49 @@ pub fn path(text: &str) -> PathBuf {
         shown = ".".into();
     }
     PathBuf::from(shown)
+}
+
+/// `str(PureWindowsPath(text))`. The standard library does not know a share without its
+/// server or without its name, which `ntpath.splitroot` keeps as they are.
+fn windows_path(text: &str) -> String {
+    let text = text.replace('/', "\\");
+    let next = |from: usize| Some(text.get(from..)?.find('\\')? + from);
+    let bytes = text.as_bytes();
+    let (drive, mut root, rest) = if text.starts_with(r"\\") {
+        let device = text.get(..8).is_some_and(|start| start.eq_ignore_ascii_case(r"\\?\UNC\"));
+        let share = next(if device { 8 } else { 2 }).and_then(|server| next(server + 1));
+        match share {
+            Some(end) => (&text[..end], r"\", &text[end + 1..]),
+            None => (&text[..], "", ""),
+        }
+    } else if let Some(rest) = text.strip_prefix('\\') {
+        ("", r"\", rest)
+    } else if bytes.get(1) == Some(&b':') {
+        match text[2..].strip_prefix('\\') {
+            Some(rest) => (&text[..2], r"\", rest),
+            None => (&text[..2], "", &text[2..]),
+        }
+    } else {
+        ("", "", &text[..])
+    };
+    if root.is_empty() && drive.starts_with('\\') && !drive.ends_with('\\') {
+        // `\\server\share` is the root of that share.
+        let parts: Vec<&str> = drive.split('\\').collect();
+        if parts.len() == 6 || parts.len() == 4 && !matches!(parts[2], "?" | ".") {
+            root = r"\";
+        }
+    }
+    let parts: Vec<&str> = rest
+        .split('\\')
+        .filter(|part| !matches!(*part, "" | "."))
+        .collect();
+    let mut shown = parts.join(r"\");
+    if drive.is_empty() && root.is_empty() && parts.first().is_some_and(|part| part.as_bytes().get(1) == Some(&b':')) {
+        // `.\c:x` is not a path in the drive `c:`.
+        shown.insert_str(0, r".\");
+    }
+    let shown = format!("{drive}{root}{shown}");
+    if shown.is_empty() { ".".into() } else { shown }
 }
 
 /// `str(path)`.
@@ -478,4 +524,29 @@ pub fn copy_tree(from: &Path, to: &Path) -> Result<Vec<String>> {
 /// The SHA-256 of bytes already read.
 pub fn sha256(bytes: &[u8]) -> String {
     sha256_hex(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::windows_path;
+
+    #[test]
+    fn a_path_of_windows_is_cut_as_in_python() {
+        for (text, shown) in [
+            ("", "."),
+            ("./a//b/.", r"a\b"),
+            ("c:/a/", r"c:\a"),
+            ("c:a", "c:a"),
+            ("./c:a", r".\c:a"),
+            ("/a", r"\a"),
+            ("//server", r"\\server"),
+            ("//server/", r"\\server\"),
+            ("//server/share", r"\\server\share\"),
+            ("//server/share//a", r"\\server\share\a"),
+            (r"\\?\UNC\server\share\a", r"\\?\UNC\server\share\a"),
+            (r"\\.\device", r"\\.\device"),
+        ] {
+            assert_eq!(windows_path(text), shown, "{text}");
+        }
+    }
 }
