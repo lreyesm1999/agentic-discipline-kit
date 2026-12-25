@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-25T05:43:51.457715+00:00",
+  "generated_at_utc": "2026-12-25T06:00:12.312780+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -535,8 +535,8 @@
     },
     {
       "path": "crates/assurance-plane/src/gate.rs",
-      "sha256": "398d1147948910e1f8a8a9637497335d804d47a5990abd2352367483098f12fa",
-      "bytes": 12044
+      "sha256": "ba04bd1a900f077e9e56b2524d8798a8e919e0fc4aae2d80d8cdf1fb47d91bd5",
+      "bytes": 12025
     },
     {
       "path": "crates/assurance-plane/src/intelligence.rs",
@@ -615,8 +615,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/faults.rs",
-      "sha256": "cabc9d114fcb40a855a9042a6a3546b4b8a51b52768c8b34638d7922ae75248d",
-      "bytes": 14372
+      "sha256": "967ef9b0320b1bf0e3c52afc95bf51b3aa6060730a54294e24a82cec0b679791",
+      "bytes": 14630
     },
     {
       "path": "crates/assurance-plane/tests/plane/main.rs",
