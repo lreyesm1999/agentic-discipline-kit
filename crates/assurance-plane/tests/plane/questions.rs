@@ -7,14 +7,15 @@ use crate::knowledge_import::{arm, codes, export, id_of, import, node, planned, 
 use crate::random::Rng;
 use adk_assurance::json::encode;
 use adk_assurance_plane::api;
-use adk_assurance_plane::knowledge_import::{Report, apply};
+use adk_assurance_plane::knowledge_import::{MAX_ID_BYTES, Report, apply};
 use adk_assurance_plane::questions::{
-    ANSWER, DEFAULT_OPEN, MAX_OPEN, MAX_OPEN_BYTES, MAX_PROPOSED, MAX_QUESTION_BYTES, MAX_SHOWN,
-    MAX_SHOWN_ANSWERS, MAX_TEXT_BYTES, confirm,
+    ANSWER, DEFAULT_OPEN, MAX_LISTED_BYTES, MAX_OPEN, MAX_PROPOSED, MAX_QUESTION_BYTES, MAX_SHOWN,
+    MAX_SHOWN_ANSWERS, MAX_TEXT_BYTES, Query, confirm, open as open_questions,
 };
 use adk_assurance_plane::record::with;
 use adk_assurance_plane::{Plane, Record, knowledge};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
@@ -57,9 +58,29 @@ fn about(plane: &mut Plane, kind: &str, id: &str) -> Value {
         let mut concerns = question["concerns"].as_array().expect("records").iter();
         question["kind"] == kind && concerns.any(|record| record["id"] == id)
     });
-    found
-        .unwrap_or_else(|| panic!("no {kind} about {id}: {answer}"))
-        .clone()
+    let found = found.unwrap_or_else(|| panic!("no {kind} about {id}: {answer}"));
+    alone(plane, found["id"].as_str().expect("an id"), true).expect("the question")
+}
+
+/// One question as the owner reads it, or as an agent does.
+fn alone(plane: &mut Plane, id: &str, by_owner: bool) -> Answer {
+    let arguments = json!({"question_id": id});
+    let answer = call(plane, "open_questions", arguments, by_owner)?;
+    assert_eq!(answer["questions"].as_array().map(Vec::len), Some(1));
+    assert_eq!(answer["next_offset"], Value::Null);
+    Ok(answer["questions"][0].clone())
+}
+
+/// A claim as an agent records it.
+fn asserted(plane: &mut Plane, subject: &str, predicate: &str, value: &str) -> String {
+    let data = json!({"subject": subject, "predicate": predicate, "value": value,
+        "source_ref": "brief.md", "authority": "inference", "confidence": 0.5,
+        "observation": "INFERRED"});
+    let claim = call(plane, "record_discovery", json!({"data": data}), false);
+    claim.expect("a claim")["id"]
+        .as_str()
+        .expect("an id")
+        .to_owned()
 }
 
 fn given(question: &Value, option: &str) -> Value {
@@ -167,7 +188,7 @@ fn every_kind_of_gap_becomes_a_question() {
     );
     // What nothing waits for is asked last.
     let kinds: Vec<String> = summary(&answer).into_iter().map(|(kind, _)| kind).collect();
-    assert_eq!(kinds[7..], ["acceptance", "acceptance"]);
+    assert_eq!(kinds[6..], ["acceptance", "acceptance", "claims"]);
 
     let plane = &mut project.plane;
     for (id, reasons) in [
@@ -867,9 +888,8 @@ fn answers_and_lists_have_limits() {
     }
     let answer = questions(plane, json!({"limit": MAX_OPEN}));
     let listed = answer["questions"].as_array().expect("a list");
-    let bytes: usize = listed.iter().map(|q| encode(q).len()).sum();
-    let largest = listed.iter().map(|q| encode(q).len()).max().expect("one");
-    assert!(bytes <= MAX_OPEN_BYTES && bytes + largest + 100 > MAX_OPEN_BYTES);
+    assert_eq!(listed.len() as i64, MAX_OPEN);
+    assert!(listed.iter().all(|q| q["incomplete"].is_null()));
 
     let question = questions(plane, json!({"limit": 1}))["questions"][0].clone();
     let with_reason = |reason: String| {
@@ -898,7 +918,7 @@ fn answers_and_lists_have_limits() {
     // The owner is not kept from answering.
     let own = call(plane, "propose_answer", with_reason("more".into()), true).expect("an answer");
     assert_eq!(own["proposed_by"], "local-owner");
-    let shown = &questions(plane, json!({"limit": 1}))["questions"][0];
+    let shown = alone(plane, question["id"].as_str().expect("an id"), false).expect("it");
     assert_eq!(
         shown["answers"].as_array().map(Vec::len),
         Some(MAX_SHOWN_ANSWERS)
@@ -941,46 +961,324 @@ fn too_many_contradictions_are_said_and_hide_nothing_else() {
     );
     settle(plane, "unsettled", &id, "holds");
 
-    // Many claims are all shown while they fit.
+    // The owner can choose any of many claims, a very long one too.
     let subject = project.owner(knowledge_entity("architecture", "Days", "human"));
     let plane = &mut project.plane;
-    for value in 0..=MAX_SHOWN {
-        let data = claim(subject.as_str().into(), json!(value), "documentation");
-        plane
-            .record_claim(data.as_object().expect("a claim"))
-            .expect("a claim");
+    for value in 0..20 {
+        asserted(plane, &subject, "days", &value.to_string());
     }
+    let long = "x".repeat(MAX_QUESTION_BYTES);
+    let chosen = asserted(plane, &subject, "days", &long);
     let question = about(plane, "claims", &subject);
-    assert_eq!(question["options_total"], MAX_SHOWN + 1);
-    assert_eq!(question["concerns_total"], MAX_SHOWN + 2);
-    assert_eq!(question["incomplete"], Value::Null);
     let lengths = |question: &Value| {
         ["options", "concerns"].map(|key| question[key].as_array().map(Vec::len))
     };
-    let all = [Some(MAX_SHOWN + 1), Some(MAX_SHOWN + 2)];
-    assert_eq!(lengths(&question), all);
-    // One more does not fit, and then none of them can be chosen.
-    let long = claim(
-        subject.as_str().into(),
-        "x".repeat(MAX_QUESTION_BYTES).into(),
-        "documentation",
-    );
-    let long = plane.record_claim(long.as_object().expect("a claim"));
-    let long = long.expect("a claim")["id"].clone();
-    let question = about(plane, "claims", &subject);
-    assert!(question["incomplete"].is_string());
-    assert_eq!(lengths(&question), [Some(MAX_SHOWN); 2]);
-    assert_eq!(question["concerns"][0]["content"], Value::Null);
-    let option = format!("claim:{}", long.as_str().expect("an id"));
-    let answer = proposed(plane, &question, &option);
-    let before = tables(&plane.store);
-    assert_eq!(confirmed(plane, &answer), Err("INCOMPLETE_QUESTION".into()));
-    assert_eq!(tables(&plane.store), before);
+    assert_eq!(lengths(&question), [Some(21), Some(22)]);
+    let mut options = question["options"].as_array().expect("options").iter();
+    let option = format!("claim:{chosen}");
+    let option = options.find(|one| one["option"] == option.as_str());
+    let option = option.expect("the option");
+    // It says what is taken, and how much is not.
+    assert_eq!(option["approves"], json!([chosen]));
+    let mut claims = question["concerns"].as_array().expect("records")[1..].iter();
+    let taken = claims.clone().find(|one| one["id"] == chosen.as_str());
+    assert_eq!(taken.expect("the claim")["content"]["value"], long);
+    let others = claims.by_ref().filter(|one| one["id"] != chosen.as_str());
+    let bytes: usize = others.map(|one| encode(&one["content"]).len()).sum();
+    assert_eq!(option["discards"], json!({"records": 20, "bytes": bytes}));
+    settle(plane, "claims", &subject, &format!("claim:{chosen}"));
+    assert_eq!(get(plane, &chosen)["authority"], "human");
 }
 
-/// The owner reads all that an answer approves, or can approve nothing.
+/// What the options of each kind take as it is written, and what they do not.
 #[test]
-fn nothing_is_confirmed_that_was_not_shown() {
+fn an_option_names_what_it_approves() {
+    let mut project = Project::new("questions-approves");
+    project.import(
+        &[
+            blocked("REQ", "Blocked."),
+            node("OPEN", "requirement", json!({})),
+            topic("ONE", 1),
+            topic("TWO", 2),
+        ],
+        &[],
+    );
+    let [req, open, one, two] = ["REQ", "OPEN", "ONE", "TWO"].map(|id| project.id(id));
+    let plane = &mut project.plane;
+    let mut options = |kind: &str, id: &str| -> BTreeMap<String, (Value, Value)> {
+        let question = about(plane, kind, id);
+        let options = question["options"].as_array().expect("options").iter();
+        options
+            .map(|o| {
+                let name = o["option"].as_str().expect("text").to_owned();
+                (
+                    name,
+                    (o["approves"].clone(), o["discards"]["records"].clone()),
+                )
+            })
+            .collect()
+    };
+    let nothing = (json!([]), json!(1));
+    let of = |id: &str, others: u32| (json!([id]), json!(others));
+    let expected = [
+        ("holds".into(), of(&req, 0)),
+        ("retire".into(), nothing.clone()),
+    ];
+    assert_eq!(options("unsettled", &req), expected.into());
+    let expected = [
+        ("describe".into(), of(&open, 0)),
+        ("retire".into(), nothing),
+    ];
+    assert_eq!(options("acceptance", &open), expected.into());
+    let mut both = [one.clone(), two.clone()];
+    both.sort();
+    let expected = [
+        (format!("keep:{one}"), of(&one, 1)),
+        (format!("keep:{two}"), of(&two, 1)),
+        ("both".into(), (json!(both), json!(0))),
+    ];
+    assert_eq!(options("conflict", &one), expected.into());
+}
+
+/// The three ways a reviewer found for an agent to keep the owner from a question.
+#[test]
+fn nothing_an_agent_writes_hides_a_question() {
+    let mut project = Project::new("questions-crowding");
+    let rows = [
+        node("REQ", "requirement", json!({})),
+        node("LAST", "requirement", json!({})),
+        blocked("BLOCKED", "Blocked."),
+        blocked("OTHER", "Blocked too."),
+    ];
+    let needs = [relation("REQ", "depends_on", "OTHER")];
+    project.import(
+        &[rows[0].clone(), node("BLOCKED", "requirement", json!({}))],
+        &[],
+    );
+    let task = project.task(&["REQ", "BLOCKED"]);
+    project.import(&rows, &needs);
+    let ids = ["REQ", "LAST", "BLOCKED", "OTHER"].map(|id| project.id(id));
+    let plane = &mut project.plane;
+    let of_task = json!({"task_id": task});
+    let listed = |plane: &mut Plane, arguments: &Value| -> Vec<Value> {
+        let answer = questions(plane, arguments.clone());
+        answer["questions"].as_array().expect("a list").clone()
+    };
+    let before = [listed(plane, &json!({})), listed(plane, &of_task)];
+    assert_eq!(before.each_ref().map(Vec::len), [3, 2]);
+    let same = |plane: &mut Plane| {
+        for (before, arguments) in before.iter().zip([&json!({}), &of_task]) {
+            let after = listed(plane, arguments);
+            assert_eq!(after[..before.len()], before[..]);
+            assert!(after[before.len()..].iter().all(|q| q["kind"] == "claims"));
+            let bytes = after.iter().map(|q| encode(q).len());
+            assert!(bytes.max() <= Some(MAX_LISTED_BYTES));
+        }
+    };
+    // A few enormous claims, about something that is asked about last.
+    for (predicate, letter) in [("a", "x"), ("a", "y"), ("b", "x"), ("b", "y")] {
+        asserted(plane, &ids[1], predicate, &letter.repeat(17_000));
+    }
+    same(plane);
+    // Any number about the one of two blocked records that is asked about second.
+    let second = before[0][1]["concerns"][0]["id"].as_str().expect("an id");
+    for number in 0..10 {
+        asserted(plane, second, "c", &number.to_string());
+    }
+    same(plane);
+    // Many about what the task needs.
+    for number in 0..150 {
+        let value = format!("{number} {}", "x".repeat(1_500));
+        asserted(plane, &ids[0], &format!("p{}", number % 5), &value);
+    }
+    same(plane);
+    // Proposals that take more room than the question.
+    let question = before[1][0].clone();
+    for number in 0..MAX_SHOWN_ANSWERS {
+        let mut answer = given(&question, "holds");
+        answer["reason"] = format!("{number}{}", "\u{1}".repeat(1_990)).into();
+        call(plane, "propose_answer", answer, false).expect("an answer");
+    }
+    let after = listed(plane, &json!({}));
+    let mut found = after.iter().filter(|one| one["id"] == question["id"]);
+    let mut found = found.next().expect("the question").clone();
+    assert_eq!(
+        (&found["answers"], &found["answers_total"]),
+        (&json!([]), &json!(5))
+    );
+    found["answers_total"] = 0.into();
+    assert_eq!(found, question);
+    let id = question["id"].as_str().expect("an id");
+    let whole = alone(plane, id, true).expect("the question");
+    assert_eq!(
+        whole["answers"].as_array().map(Vec::len),
+        Some(MAX_SHOWN_ANSWERS)
+    );
+    let mut answer = given(&question, "holds");
+    answer["task_id"] = task.into();
+    let answer = call(plane, "propose_answer", answer, true).expect("an answer");
+    confirmed(plane, answer["id"].as_str().expect("an id")).expect("confirmed");
+}
+
+#[test]
+fn every_question_can_be_reached() {
+    let mut project = Project::new("questions-pages");
+    let mut rows: Vec<Value> = (0..5).map(|n| blocked(&format!("B-{n}"), "x")).collect();
+    rows.extend((0..2).map(|n| node(&format!("R-{n}"), "requirement", json!({}))));
+    project.import(&rows, &[]);
+    let plane = &mut project.plane;
+    let ids = |answer: &Value| -> Vec<Value> {
+        let listed = answer["questions"].as_array().expect("a list").iter();
+        listed.map(|q| q["id"].clone()).collect()
+    };
+    let all = questions(plane, json!({}));
+    assert_eq!(
+        (&all["omitted"], &all["next_offset"]),
+        (&json!({}), &Value::Null)
+    );
+    let pages = [
+        (0, json!({"unsettled": 2, "acceptance": 2}), json!(3)),
+        (3, json!({"unsettled": 3, "acceptance": 1}), json!(6)),
+        (6, json!({"unsettled": 5, "acceptance": 1}), Value::Null),
+        (7, json!({"unsettled": 5, "acceptance": 2}), Value::Null),
+    ];
+    let mut found = Vec::new();
+    for (offset, omitted, next) in pages {
+        let page = questions(plane, json!({"limit": 3, "offset": offset}));
+        assert_eq!(
+            (&page["omitted"], &page["next_offset"]),
+            (&omitted, &next),
+            "{offset}"
+        );
+        assert_eq!(
+            (&page["total"], &page["by_kind"]),
+            (&all["total"], &all["by_kind"])
+        );
+        found.extend(ids(&page));
+    }
+    assert_eq!(found, ids(&all));
+    // The last page that is full has nothing after it.
+    let page = questions(plane, json!({"limit": 4, "offset": 3}));
+    assert_eq!(page["next_offset"], Value::Null);
+    let far = questions(plane, json!({"offset": i64::MAX}));
+    assert_eq!(ids(&far), Vec::<Value>::new());
+    let query = Query {
+        offset: Some(-1),
+        ..Query::default()
+    };
+    let refused = open_questions(plane, &query, true).expect_err("refused");
+    assert_eq!(refused.code(), Some("INVALID_QUERY"));
+    // One is found wherever it is, and only while it is open.
+    let last = found[6].as_str().expect("an id");
+    assert_eq!(alone(plane, last, false).expect("it")["id"], last);
+    assert_eq!(alone(plane, "QUESTION-none", true), Err("NOT_FOUND".into()));
+    let crowd: Vec<Value> = (0..46).map(|n| topic(&format!("T-{n}"), n)).collect();
+    import(&mut plane.store, &crowd, &[]);
+    assert_eq!(
+        alone(plane, "QUESTION-none", true),
+        Err("CONTEXT_LIMIT".into())
+    );
+}
+
+/// A rule stays next to the one that replaced it, so its source cannot make it shorter.
+#[test]
+fn a_question_too_long_to_list_can_be_settled() {
+    let long = |rule_: String| {
+        let payload = json!({"constraint": {"scope": "loans", "rule": rule_,
+            "severity": "mandatory", "verification": "scan"}});
+        rule("TLS", json!({"payload": payload}))
+    };
+    for option in ["holds", "retire"] {
+        let mut project = Project::new("questions-long");
+        project.import(&[long("x".repeat(41_000))], &[]);
+        project.import(&[long("x".repeat(20))], &[]);
+        let id = project.id("TLS");
+        let plane = &mut project.plane;
+        let listed = questions(plane, json!({}))["questions"][0].clone();
+        assert_eq!(listed["fingerprint"], Value::Null);
+        assert_eq!(listed["concerns"][0]["content"], Value::Null);
+        assert!(listed["incomplete"].is_string());
+        let name = listed["id"].as_str().expect("an id");
+        // It is too long for an agent as well, and the owner has it whole.
+        assert_eq!(alone(plane, name, false).expect("it"), listed);
+        let whole = alone(plane, name, true).expect("the question");
+        assert_eq!(whole["incomplete"], Value::Null);
+        let rules = &whole["concerns"][0]["content"]["obligations"];
+        let lengths = [0, 1].map(|at| rules[at]["rule"].as_str().map(str::len));
+        assert_eq!(lengths, [Some(41_000), Some(20)]);
+        let answer = given(&whole, option);
+        let answer = call(plane, "propose_answer", answer, true).expect("an answer");
+        confirmed(plane, answer["id"].as_str().expect("an id")).expect("confirmed");
+        let lifecycle = if option == "holds" {
+            "ACTIVE"
+        } else {
+            "RETIRED"
+        };
+        assert_eq!(get(plane, &id)["lifecycle"], lifecycle);
+        assert_eq!(questions(plane, json!({}))["total"], 0);
+    }
+}
+
+#[test]
+fn a_question_is_whole_up_to_its_last_byte() {
+    let mut project = Project::new("questions-bytes");
+    let plane = &mut project.plane;
+    let mut sized = |length: usize, is_alone: bool| -> (Value, usize) {
+        import(
+            &mut plane.store,
+            &[blocked("LONG", &"x".repeat(length))],
+            &[],
+        );
+        let mut question = questions(plane, json!({}))["questions"][0].clone();
+        if is_alone {
+            let id = question["id"].as_str().expect("an id");
+            question = alone(plane, id, false).expect("the question");
+        }
+        let bytes = encode(&question).len();
+        (question, bytes)
+    };
+    for (most, is_alone) in [(MAX_LISTED_BYTES, false), (MAX_QUESTION_BYTES, true)] {
+        let start = most / 2;
+        let (_, bytes) = sized(start, is_alone);
+        let edge = start + most - bytes;
+        // The size of what is discarded is shown too, and has as many digits as it had.
+        let (question, bytes) = sized(edge, is_alone);
+        assert_eq!((bytes, &question["incomplete"]), (most, &Value::Null));
+        let (question, _) = sized(edge + 1, is_alone);
+        assert!(question["incomplete"].is_string());
+    }
+
+    // However hostile, what is only announced takes no more than that.
+    let nasty = "\u{1}".repeat(3_000);
+    let row = |n: &str, value: u32| {
+        let payload = json!({"topic": "days", "value": value});
+        node(
+            &n.repeat(MAX_ID_BYTES),
+            "decision",
+            json!({"title": nasty, "statement": nasty, "payload": payload}),
+        )
+    };
+    let mut project = Project::new("questions-nasty");
+    project.import(&[row("A", 1), row("B", 2)], &[]);
+    let question = questions(&mut project.plane, json!({}))["questions"][0].clone();
+    assert!(question["incomplete"].is_string());
+    assert!(
+        encode(&question).len() <= MAX_LISTED_BYTES,
+        "{}",
+        encode(&question).len()
+    );
+    assert_eq!(
+        (&question["options_total"], &question["concerns_total"]),
+        (&json!(3), &json!(2))
+    );
+    for key in ["options", "concerns"] {
+        assert_eq!(question[key].as_array().map(Vec::len), Some(MAX_SHOWN));
+    }
+}
+
+/// The owner reads all that an answer approves.
+#[test]
+fn all_that_an_answer_approves_is_shown() {
     let mut project = Project::new("questions-shown");
     let tls = |rule_: &str| {
         let payload = json!({"constraint": {"scope": "loans", "rule": rule_,
@@ -1026,39 +1324,6 @@ fn nothing_is_confirmed_that_was_not_shown() {
     let question = about(plane, "claims", &subject);
     let mut sides = question["concerns"].as_array().expect("three").iter();
     assert!(sides.any(|side| side["content"]["value"] == long));
-
-    // At the limit all is shown, and one byte later nothing can be approved.
-    let sized = |plane: &mut Plane, length: usize| {
-        let row = blocked("LONG", &"x".repeat(length));
-        import(&mut plane.store, &[row], &[]);
-        let id = id_of(&plane.store, "LONG");
-        about(plane, "unsettled", &id)
-    };
-    let question = sized(plane, 30_000);
-    let bytes = |question: &Value| -> usize {
-        let parts = ["concerns", "options"].map(|key| question[key].as_array().expect("a list"));
-        parts
-            .iter()
-            .flat_map(|part| part.iter())
-            .map(|part| encode(part).len())
-            .sum()
-    };
-    let most = 30_000 + MAX_QUESTION_BYTES - bytes(&question);
-    let question = sized(plane, most);
-    assert_eq!(bytes(&question), MAX_QUESTION_BYTES);
-    assert_eq!(question["incomplete"], Value::Null);
-    let long = sized(plane, most + 1);
-    assert!(long["incomplete"].as_str().expect("text").contains("40000"));
-    assert_eq!(long["concerns"][0]["content"], Value::Null);
-    for option in ["holds", "retire"] {
-        let answer = proposed(plane, &long, option);
-        let before = tables(&plane.store);
-        assert_eq!(confirmed(plane, &answer), Err("INCOMPLETE_QUESTION".into()));
-        assert_eq!(tables(&plane.store), before);
-    }
-    let question = sized(plane, most);
-    let answer = proposed(plane, &question, "holds");
-    confirmed(plane, &answer).expect("confirmed");
 }
 
 #[test]
@@ -1082,26 +1347,6 @@ fn what_most_depends_on_is_asked_first() {
     let found = summary(&questions(&mut project.plane, json!({})));
     let found: Vec<String> = found.into_iter().map(|(_, id)| id).collect();
     assert_eq!(found, ["IN", "OUT", "LAST"].map(|id| project.id(id)));
-}
-
-#[test]
-fn a_list_ends_with_its_last_byte() {
-    let mut project = Project::new("questions-bytes");
-    let mut listed = |length: usize| {
-        let rows = [
-            blocked("ONE", &"x".repeat(30_000)),
-            blocked("TWO", &"x".repeat(length)),
-        ];
-        project.import(&rows, &[]);
-        let answer = questions(&mut project.plane, json!({}));
-        let listed = answer["questions"].as_array().expect("a list").iter();
-        let bytes: Vec<usize> = listed.map(|question| encode(question).len()).collect();
-        (bytes.len(), bytes.iter().sum::<usize>())
-    };
-    let (_, bytes) = listed(20_000);
-    let most = 20_000 + MAX_OPEN_BYTES - bytes;
-    assert_eq!(listed(most), (2, MAX_OPEN_BYTES));
-    assert_eq!(listed(most + 1).0, 1);
 }
 
 /// A requirement its own source does not call settled, in ADK and in v2.

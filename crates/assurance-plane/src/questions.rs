@@ -27,13 +27,13 @@ pub const ANSWER: &str = "answer";
 /// The questions of one call: the most, and how many when nobody says.
 pub const MAX_OPEN: i64 = 50;
 pub const DEFAULT_OPEN: i64 = 10;
-/// The bytes after which no further question is listed.
-pub const MAX_OPEN_BYTES: usize = 64_000;
-/// The most bytes of the records and options of a question. One that has more is shown
-/// incomplete, and no answer to it can be confirmed.
+/// The most bytes a question takes in a list. One that needs more is only announced there, so
+/// nothing that is written about it leaves less room for the others.
+pub const MAX_LISTED_BYTES: usize = 8_000;
+/// The most bytes of a question an agent gets when it asks for that one. The owner gets all.
 pub const MAX_QUESTION_BYTES: usize = 40_000;
-/// The options and records an incomplete question shows.
-pub const MAX_SHOWN: usize = 20;
+/// The records and the options of a question that is only announced.
+pub const MAX_SHOWN: usize = 2;
 /// The proposals one question shows.
 pub const MAX_SHOWN_ANSWERS: usize = 5;
 /// The most bytes of the text and of the reason of an answer.
@@ -152,13 +152,41 @@ impl Choice {
         *self == Choice::Describe
     }
 
-    fn to_json(&self) -> Value {
+    /// Whether taking this option takes this record as it is written.
+    fn approves(&self, id: &str) -> bool {
+        match self {
+            Choice::Holds | Choice::Both | Choice::Describe => true,
+            Choice::Retire => false,
+            Choice::Keep(kept) | Choice::Claim(kept) => kept == id,
+        }
+    }
+
+    /// `sizes` has the records the options are about, and the bytes of what each says.
+    fn to_json(&self, sizes: &[(&str, usize)]) -> Value {
+        let (approved, discarded): (Vec<_>, Vec<_>) =
+            sizes.iter().copied().partition(|(id, _)| self.approves(id));
+        let bytes: usize = discarded.iter().map(|(_, bytes)| bytes).sum();
         object([
             ("option", self.id().into()),
             ("consequence", self.consequence().into()),
             ("takes_text", self.takes_text().into()),
+            ("approves", approved.into_iter().map(|(id, _)| id).collect()),
+            (
+                "discards",
+                object([("records", discarded.len().into()), ("bytes", bytes.into())]),
+            ),
         ])
     }
+}
+
+/// How much of a question is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Detail {
+    /// What it is about, and that there is more.
+    Announced,
+    /// Everything but the answers proposed.
+    Records,
+    Whole,
 }
 
 struct Question {
@@ -172,9 +200,8 @@ struct Question {
     /// The kind each of those is in the store, when it is knowledge.
     stored: HashMap<String, &'static str>,
     choices: Vec<Choice>,
-    /// Whether all that an option would approve fits in what is shown.
-    is_complete: bool,
-    /// How many relations reach the records concerned.
+    /// How many relations reach the records concerned. Claims about them do not count, since
+    /// any agent can add one.
     weight: usize,
 }
 
@@ -188,11 +215,6 @@ impl Question {
         choices: Vec<Choice>,
     ) -> Question {
         let id = digest(&[&[kind.as_str()], about].concat().into());
-        let whole = concerns
-            .iter()
-            .map(|id| shown_record(&pool.known[id], true));
-        let options = choices.iter().map(Choice::to_json);
-        let bytes: usize = whole.chain(options).map(|part| encode(&part).len()).sum();
         let stored = concerns.iter();
         let stored = stored.filter_map(|id| Some((id.clone(), pool.known[id].knowledge?)));
         Question {
@@ -203,36 +225,59 @@ impl Question {
             stored: stored.collect(),
             concerns,
             choices,
-            is_complete: bytes <= MAX_QUESTION_BYTES,
             weight: 0,
         }
     }
 
-    fn to_json(&self, pool: &Pool, answers: &[&Record]) -> Value {
-        let most = if self.is_complete {
-            usize::MAX
-        } else {
-            MAX_SHOWN
-        };
+    /// As much of the question as fits in `most` bytes. What others proposed is left out
+    /// before what the question is about.
+    fn within(&self, pool: &Pool, answers: &[&Record], most: usize) -> Value {
+        let details = [Detail::Whole, Detail::Records].into_iter();
+        let mut shown = details.map(|detail| self.to_json(pool, answers, detail));
+        shown
+            .find(|shown| encode(shown).len() <= most)
+            .unwrap_or_else(|| self.to_json(pool, answers, Detail::Announced))
+    }
+
+    fn to_json(&self, pool: &Pool, answers: &[&Record], detail: Detail) -> Value {
+        let is_whole = detail != Detail::Announced;
+        let most = if is_whole { usize::MAX } else { MAX_SHOWN };
+        let sizes: Vec<(&str, usize)> = self
+            .concerns
+            .iter()
+            .map(|id| (id.as_str(), encode(&says(&pool.known[id]).into()).len()))
+            .collect();
+        let bytes: usize = sizes.iter().map(|(_, bytes)| bytes).sum();
+        let incomplete = format!(
+            "Its records have {bytes} bytes and are not all here. Asked for by its id, an agent \
+             gets a question of up to {MAX_QUESTION_BYTES} bytes and the owner gets any"
+        );
+        // Nobody chooses between a claim and what it is about.
+        let about = &sizes[usize::from(self.kind == Kind::Claims)..];
         let concerns = self.concerns.iter().take(most);
+        let concerns = concerns.map(|id| shown_record(&pool.known[id], is_whole));
         let choices = self.choices.iter().take(most);
-        let incomplete = (!self.is_complete).then(incomplete);
-        let shown = answers.iter().take(MAX_SHOWN_ANSWERS);
+        let shown = match detail {
+            Detail::Whole => answers.iter().take(MAX_SHOWN_ANSWERS),
+            _ => answers.iter().take(0),
+        };
         object([
             ("id", self.id.as_str().into()),
-            ("fingerprint", self.fingerprint.as_str().into()),
+            // Who has it has been given all that it stands for.
+            (
+                "fingerprint",
+                is_whole.then_some(self.fingerprint.as_str()).into(),
+            ),
             ("kind", self.kind.as_str().into()),
             ("question", self.kind.question().into()),
             ("reasons", self.reasons.iter().cloned().collect()),
-            ("incomplete", incomplete.into()),
-            (
-                "concerns",
-                concerns
-                    .map(|id| shown_record(&pool.known[id], self.is_complete))
-                    .collect(),
-            ),
+            ("incomplete", (!is_whole).then_some(incomplete).into()),
+            ("concerns", concerns.collect()),
             ("concerns_total", self.concerns.len().into()),
-            ("options", choices.map(Choice::to_json).collect()),
+            (
+                "options",
+                choices.map(|choice| choice.to_json(about)).collect(),
+            ),
             ("options_total", self.choices.len().into()),
             (
                 "answers",
@@ -253,14 +298,6 @@ fn clip(text: &str, limit: usize) -> String {
     format!("{}…", &text[..text.floor_char_boundary(limit)])
 }
 
-fn incomplete() -> String {
-    format!(
-        "What this is about has more than {MAX_QUESTION_BYTES} bytes and is not all shown, so no \
-         answer can be confirmed. Shorten it in its source or settle it with another operation \
-         of the owner"
-    )
-}
-
 /// What a record says: all that an answer about it stands on.
 fn says(known: &Known) -> Record {
     let mut content = known.content.clone();
@@ -270,11 +307,12 @@ fn says(known: &Known) -> Record {
 
 /// A record with the start of its texts and, if it is `whole`, with all it says.
 fn shown_record(known: &Known, whole: bool) -> Value {
+    let (title, statement) = if whole { (200, 400) } else { (100, 200) };
     object([
         ("id", known.node.id.as_str().into()),
         ("type", known.node.kind.as_str().into()),
-        ("title", clip(&known.node.title, 200).into()),
-        ("statement", clip(&known.node.statement, 400).into()),
+        ("title", clip(&known.node.title, title).into()),
+        ("statement", clip(&known.node.statement, statement).into()),
         ("authority", known.authority.as_str().into()),
         ("observation", known.observation.as_str().into()),
         ("origin", known.origin.clone()),
@@ -346,7 +384,8 @@ fn reasons(known: &Known) -> BTreeSet<String> {
 }
 
 /// The questions about any of these records, or about all of them: first those that keep
-/// something from being settled, and of each kind of urgency the most connected.
+/// something from being settled, and of each kind of urgency the most connected. Those that
+/// exist because of a claim come last: any agent can make as many as it likes.
 fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Result<Open> {
     let asked = |id: &str| scope.is_none_or(|scope| scope.contains(id));
     let (conflicts, unexamined) = match pool.conflicts(&asked) {
@@ -421,7 +460,7 @@ fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Resul
         questions.push(Question::new(pool, kind, &about, concerns, none, choices));
     }
     let mut degree: HashMap<&str, usize> = HashMap::new();
-    for link in &pool.links {
+    for link in pool.links.iter().filter(|link| link.relation != "about") {
         *degree.entry(&link.source).or_default() += 1;
         *degree.entry(&link.target).or_default() += 1;
     }
@@ -430,7 +469,12 @@ fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Resul
         question.weight = ids.filter_map(|id| degree.get(id.as_str())).sum();
     }
     questions.sort_by(|a, b| {
-        let key = |q: &Question| (q.kind == Kind::Acceptance, Reverse(q.weight), q.kind);
+        let urgency = |kind: Kind| match kind {
+            Kind::Unsettled | Kind::Conflict => 0,
+            Kind::Acceptance => 1,
+            Kind::Claims => 2,
+        };
+        let key = |q: &Question| (urgency(q.kind), Reverse(q.weight), q.kind);
         key(a).cmp(&key(b)).then_with(|| a.id.cmp(&b.id))
     });
     Ok(Open {
@@ -473,43 +517,79 @@ fn waiting(answers: &[Record]) -> Result<HashMap<&str, Vec<&Record>>> {
     Ok(waiting)
 }
 
+/// Which open questions to show.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Query<'a> {
+    /// Only what this task needs or has to obey.
+    pub task_id: Option<&'a str>,
+    /// Only this one, wherever it is in the list.
+    pub question_id: Option<&'a str>,
+    pub limit: Option<i64>,
+    /// How many to pass over.
+    pub offset: Option<i64>,
+}
+
 /// The open questions, with the answers that wait for the owner. It only reads.
-pub fn open(plane: &Plane, task_id: Option<&str>, limit: Option<i64>) -> Result<Record> {
-    let limit = limit.unwrap_or(DEFAULT_OPEN);
+pub fn open(plane: &Plane, query: &Query<'_>, by_owner: bool) -> Result<Record> {
+    let limit = query.limit.unwrap_or(DEFAULT_OPEN);
+    let offset = query.offset.unwrap_or(0);
     require(
-        (1..=MAX_OPEN).contains(&limit),
+        (1..=MAX_OPEN).contains(&limit) && offset >= 0,
         "INVALID_QUERY",
-        &format!("Ask for 1 to {MAX_OPEN} questions"),
+        &format!("Ask for 1 to {MAX_OPEN} questions, after passing over 0 or more"),
     )?;
-    let (pool, found) = gather(plane, task_id)?;
+    let (pool, found) = gather(plane, query.task_id)?;
     let answers = plane.store.list(ANSWER)?;
     let waiting = waiting(&answers)?;
-    let mut by_kind: BTreeMap<&str, usize> = BTreeMap::new();
-    for question in &found.questions {
-        *by_kind.entry(question.kind.as_str()).or_default() += 1;
-    }
-    let (mut listed, mut bytes) = (Vec::new(), 0);
-    for question in found.questions.iter().take(limit as usize) {
-        let answers = waiting.get(question.fingerprint.as_str());
-        let shown = question.to_json(&pool, answers.map(Vec::as_slice).unwrap_or_default());
-        bytes += encode(&shown).len();
-        if bytes > MAX_OPEN_BYTES && !listed.is_empty() {
-            break;
+    let (page, most): (Vec<&Question>, usize) = match query.question_id {
+        None => {
+            let after = found.questions.iter().skip(offset as usize);
+            (after.take(limit as usize).collect(), MAX_LISTED_BYTES)
         }
-        listed.push(shown);
-    }
-    let by_kind: Record = by_kind
-        .into_iter()
-        .map(|(kind, count)| (kind.to_owned(), count.into()))
-        .collect();
+        Some(id) => {
+            let named = found.questions.iter().find(|question| question.id == id);
+            let named = named.ok_or_else(|| match &found.unexamined {
+                Some(why) => ControlError::new("CONTEXT_LIMIT", why.as_str()),
+                None => ControlError::new(
+                    "NOT_FOUND",
+                    "No open question has this id; it may be settled",
+                ),
+            })?;
+            let most = if by_owner {
+                usize::MAX
+            } else {
+                MAX_QUESTION_BYTES
+            };
+            (vec![named], most)
+        }
+    };
+    let count = |questions: &mut dyn Iterator<Item = &Question>| -> Record {
+        let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
+        for question in questions {
+            *kinds.entry(question.kind.as_str()).or_default() += 1;
+        }
+        let kinds = kinds.into_iter();
+        kinds.map(|(kind, n)| (kind.to_owned(), n.into())).collect()
+    };
+    let here: BTreeSet<&str> = page.iter().map(|question| question.id.as_str()).collect();
+    let others = found.questions.iter();
+    let omitted = count(&mut others.filter(|question| !here.contains(question.id.as_str())));
+    let next = offset.saturating_add(page.len() as i64);
+    let is_last = query.question_id.is_some() || next >= found.questions.len() as i64;
+    let listed = page.iter().map(|question| {
+        let answers = waiting.get(question.fingerprint.as_str());
+        question.within(&pool, answers.map(Vec::as_slice).unwrap_or_default(), most)
+    });
     Ok(record([
         ("reading", READING.into()),
-        ("task_id", task_id.into()),
+        ("task_id", query.task_id.into()),
         ("total", found.questions.len().into()),
-        ("by_kind", by_kind.into()),
-        ("truncated", (listed.len() < found.questions.len()).into()),
-        ("unexamined", found.unexamined.into()),
-        ("questions", listed.into()),
+        ("by_kind", count(&mut found.questions.iter()).into()),
+        ("truncated", (!omitted.is_empty()).into()),
+        ("omitted", omitted.into()),
+        ("next_offset", (!is_last).then_some(next).into()),
+        ("unexamined", found.unexamined.as_deref().into()),
+        ("questions", listed.collect()),
     ]))
 }
 
@@ -611,8 +691,10 @@ pub fn propose(plane: &mut Plane, given: &Proposal<'_>, by_owner: bool) -> Resul
 }
 
 /// The owner accepts an answer, and ADK does what its option says. Refused when the
-/// question is no longer the one that was answered, or when it does not show all of itself or
-/// this answer.
+/// question is no longer the one that was answered, or when it does not show this answer.
+///
+/// The fingerprint of the answer stands for all that the records say, and is only given
+/// together with it. Whoever calls this shows the owner what the option approves.
 pub fn confirm(plane: &mut Plane, id: &str, reason: &str) -> Result<Record> {
     require(
         !py_blank(reason),
@@ -630,7 +712,6 @@ pub fn confirm(plane: &mut Plane, id: &str, reason: &str) -> Result<Record> {
         let concerns = texts(&answer, "concerns")?;
         let question = current(store, &concerns, text(&answer, "question_id")?)?;
         let question = unchanged(question, text(&answer, "fingerprint")?)?;
-        require(question.is_complete, "INCOMPLETE_QUESTION", &incomplete())?;
         let answers = store.list(ANSWER)?;
         let waiting = waiting(&answers)?;
         let mut shown = waiting[question.fingerprint.as_str()]

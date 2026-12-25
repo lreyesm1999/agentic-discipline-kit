@@ -253,7 +253,15 @@ fn dispatch(plane: &mut Plane, name: &str, args: &Arguments, local: bool) -> Res
                     .unwrap_or(Level::L2),
             },
         )?,
-        "open_questions" => questions::open(plane, args.maybe("task_id"), args.integer("limit"))?,
+        "open_questions" => {
+            let query = questions::Query {
+                task_id: args.maybe("task_id"),
+                question_id: args.maybe("question_id"),
+                limit: args.integer("limit"),
+                offset: args.integer("offset"),
+            };
+            questions::open(plane, &query, local)?
+        }
         "propose_answer" => {
             let given = questions::Proposal {
                 question_id: args.text("question_id"),

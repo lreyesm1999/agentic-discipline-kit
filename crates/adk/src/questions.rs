@@ -9,7 +9,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::process::ExitCode;
 
-use adk_assurance_plane::questions::{ANSWER, DEFAULT_OPEN, MAX_OPEN};
+use adk_assurance::json::encode;
+use adk_assurance_plane::questions::{ANSWER, DEFAULT_OPEN, MAX_QUESTION_BYTES};
 use adk_assurance_plane::{Plane, Record, Store, StoreError, api};
 use clap::Args;
 use serde_json::{Value, json};
@@ -17,7 +18,8 @@ use serde_json::{Value, json};
 use crate::copy::Copy;
 use crate::report::{Common, Failure, Report, entries, joined, plain};
 
-/// The records of a kind of effect that are printed. With --json they all are.
+/// The records of a kind that are printed when they are not what is approved. With --json they
+/// all are.
 const SHOWN: usize = 20;
 /// What a confirmation can change in a record that was already there.
 const FIELDS: [&str; 6] = [
@@ -55,9 +57,15 @@ pub struct Questions {
     /// Only what this task needs or has to obey.
     #[arg(value_name = "TASK")]
     task: Option<String>,
-    /// The most questions to list.
+    /// Only this question, whole, wherever it is in the list.
+    #[arg(long, value_name = "QUESTION", conflicts_with_all = ["limit", "skip"])]
+    question: Option<String>,
+    /// The most questions to list, up to 50.
     #[arg(long, value_name = "N", default_value_t = DEFAULT_OPEN)]
     limit: i64,
+    /// How many of the first questions to pass over.
+    #[arg(long, value_name = "N", default_value_t = 0)]
+    skip: i64,
 }
 
 #[derive(Args)]
@@ -109,9 +117,12 @@ fn call(plane: &mut Plane, name: &str, arguments: Value) -> Result<Value, StoreE
 pub fn list(questions: &Questions) -> ExitCode {
     questions.common.answer("questions", |report, project| {
         let mut plane = Plane::open(project)?;
-        let arguments = json!({"task_id": questions.task, "limit": questions.limit});
+        let arguments = json!({
+            "task_id": questions.task, "question_id": questions.question,
+            "limit": questions.limit, "offset": questions.skip,
+        });
         let open = call(&mut plane, "open_questions", arguments)?;
-        describe_open(report, &open);
+        describe_open(report, &open, questions);
         report.value["project"] = json!(project.display().to_string());
         for (key, value) in open.as_object().into_iter().flatten() {
             report.value[key] = value.clone();
@@ -120,52 +131,95 @@ pub fn list(questions: &Questions) -> ExitCode {
     })
 }
 
-fn describe_open(report: &mut Report, open: &Value) {
+/// How the owner lists the same questions, to say how to see more of them.
+fn command(task: Option<&str>) -> String {
+    task.map_or("adk questions".into(), |task| {
+        format!("adk questions {task}")
+    })
+}
+
+fn describe_open(report: &mut Report, open: &Value, given: &Questions) {
     let listed = entries(&open["questions"]);
     report.line(format!("Open questions: {}", open["total"]));
     if let Some(why) = open["unexamined"].as_str() {
         report.line(format!("Contradictions were not looked for: {why}"));
     }
-    if listed.is_empty() {
-        return;
+    if !listed.is_empty() {
+        report.line(plain(&open["reading"]));
     }
-    report.line(plain(&open["reading"]));
+    let command = command(given.task.as_deref());
     for question in listed {
         report.line("");
-        describe(report, question);
+        describe(report, question, &command);
     }
-    report.line("");
-    if listed.iter().any(|question| !is_incomplete(question)) {
+    if listed.iter().any(|question| !is_announced(question)) {
+        report.line("");
         report.line(
             "The owner answers with `adk answer QUESTION --fingerprint FINGERPRINT --option \
              OPTION --reason REASON`.",
         );
     }
-    if open["truncated"] == true {
+    let kinds = open["omitted"].as_object().into_iter().flatten();
+    let kinds: Vec<String> = kinds.map(|(kind, n)| format!("{n} {kind}")).collect();
+    if given.question.is_some() || kinds.is_empty() {
+        return;
+    }
+    report.line("");
+    report.line(format!("Not listed here: {}.", kinds.join(", ")));
+    if !open["next_offset"].is_null() {
         report.line(format!(
-            "Only the first {} are here. Name a task or a larger --limit, up to {MAX_OPEN}.",
-            listed.len()
+            "See the next with `{command} --limit {} --skip {}`.",
+            given.limit, open["next_offset"]
+        ));
+    }
+    if given.skip > 0 {
+        report.line(format!(
+            "See the first with `{command} --limit {}`.",
+            given.limit
         ));
     }
 }
 
-/// Whether the plane could not show all that an answer would approve. It confirms none then.
-fn is_incomplete(question: &Value) -> bool {
+/// Whether the question is only said to be there. Alone, the plane gives the owner all of it.
+fn is_announced(question: &Value) -> bool {
     !question["incomplete"].is_null()
 }
 
-fn describe(report: &mut Report, question: &Value) {
-    report.line(format!(
-        "{}: {}",
-        plain(&question["id"]),
-        plain(&question["question"])
-    ));
-    let is_incomplete = is_incomplete(question);
-    if is_incomplete {
-        report.line(format!(
-            "  INCOMPLETE, so it cannot be answered: {}",
-            plain(&question["incomplete"])
-        ));
+/// A question that is too long to read whole, with only what `option` approves in full.
+fn narrowed(question: &Value, option: &Value) -> Value {
+    let mut question = question.clone();
+    if encode(&question["concerns"]).len() <= MAX_QUESTION_BYTES {
+        return question;
+    }
+    let mut options = entries(&question["options"]).to_vec();
+    options.retain(|one| one["option"] == *option);
+    let approved: Vec<&Value> = options
+        .iter()
+        .flat_map(|one| entries(&one["approves"]))
+        .collect();
+    let mut concerns = Vec::new();
+    for (index, record) in entries(&question["concerns"]).iter().enumerate() {
+        let is_approved = approved.contains(&&record["id"]);
+        if is_approved || index < SHOWN {
+            let mut record = record.clone();
+            if !is_approved {
+                record["content"] = Value::Null;
+            }
+            concerns.push(record);
+        }
+    }
+    question["concerns"] = concerns.into();
+    question["options"] = options.into();
+    question
+}
+
+fn describe(report: &mut Report, question: &Value, command: &str) {
+    let id = plain(&question["id"]);
+    let alone = format!("`{command} --question {id}`");
+    report.line(format!("{id}: {}", plain(&question["question"])));
+    let is_announced = is_announced(question);
+    if is_announced {
+        report.line(format!("  NOT ALL HERE: read it whole with {alone}."));
     } else {
         report.line(format!(
             "  Fingerprint: {}",
@@ -189,12 +243,10 @@ fn describe(report: &mut Report, question: &Value) {
         report.line(format!("    {}", standing(record)));
     }
     more(report, concerns.len(), &question["concerns_total"]);
-    if is_incomplete {
-        let waiting = &question["answers_total"];
-        if *waiting != 0 {
-            report.line(format!(
-                "  Answers proposed: {waiting}. None can be confirmed."
-            ));
+    let waiting = question["answers_total"].as_u64().unwrap_or(0);
+    if is_announced {
+        if waiting > 0 {
+            report.line(format!("  Answers proposed: {waiting}"));
         }
         return;
     }
@@ -210,6 +262,13 @@ fn describe(report: &mut Report, question: &Value) {
             plain(&option["option"]),
             plain(&option["consequence"])
         ));
+        let discarded = &option["discards"];
+        if discarded["records"] != 0 {
+            report.line(format!(
+                "    It approves nothing of these records: {}, with {} bytes",
+                discarded["records"], discarded["bytes"]
+            ));
+        }
     }
     more(report, options.len(), &question["options_total"]);
     let answers = entries(&question["answers"]);
@@ -220,35 +279,53 @@ fn describe(report: &mut Report, question: &Value) {
         ));
         describe_answer(report, answer);
     }
-    let total = question["answers_total"].as_u64().unwrap_or(0);
-    let hidden = total.saturating_sub(answers.len() as u64);
-    if hidden > 0 {
+    let hidden = waiting.saturating_sub(answers.len() as u64);
+    if answers.is_empty() && hidden > 0 {
+        report.line(format!(
+            "  Answers proposed: {hidden}. See them with {alone}"
+        ));
+    } else if hidden > 0 {
         report.line(format!(
             "  and {hidden} more proposed answers. They are not shown, so they cannot be confirmed"
         ));
     }
-    report.line("  In full, what an answer is about:");
-    for record in concerns {
-        let (kind, id) = (plain(&record["type"]), plain(&record["id"]));
-        report.line(format!("    {kind} {id}"));
-        let (mut fields, mut empty) = (Vec::new(), Vec::new());
-        flatten(String::new(), &record["content"], &mut fields, &mut empty);
-        let (first, rest): (Vec<_>, Vec<_>) = fields.into_iter().partition(|(path, _)| {
-            let mut heads = FIRST.iter().filter_map(|head| path.strip_prefix(head));
-            heads.any(|rest| rest.is_empty() || rest.starts_with(['.', '[']))
-        });
-        for (path, value) in first {
-            report.line(format!("      {path}: {value}"));
-        }
-        if !rest.is_empty() {
-            report.line("      Also recorded:");
-        }
-        for (path, value) in rest {
-            report.line(format!("        {path}: {value}"));
-        }
-        if !empty.is_empty() {
-            report.line(format!("      Empty: {}", empty.join(", ")));
-        }
+    let (full, cut): (Vec<&Value>, Vec<&Value>) = concerns
+        .iter()
+        .partition(|record| !record["content"].is_null());
+    if !cut.is_empty() {
+        report.line(format!(
+            "  Only what this option approves is in full. All of it: {alone}"
+        ));
+    }
+    if !full.is_empty() {
+        report.line("  In full, what an answer is about:");
+    }
+    for record in full {
+        describe_whole(report, record);
+    }
+}
+
+/// Every field of what a record says.
+fn describe_whole(report: &mut Report, record: &Value) {
+    let (kind, id) = (plain(&record["type"]), plain(&record["id"]));
+    report.line(format!("    {kind} {id}"));
+    let (mut fields, mut empty) = (Vec::new(), Vec::new());
+    flatten(String::new(), &record["content"], &mut fields, &mut empty);
+    let (first, rest): (Vec<_>, Vec<_>) = fields.into_iter().partition(|(path, _)| {
+        let mut heads = FIRST.iter().filter_map(|head| path.strip_prefix(head));
+        heads.any(|rest| rest.is_empty() || rest.starts_with(['.', '[']))
+    });
+    for (path, value) in first {
+        report.line(format!("      {path}: {value}"));
+    }
+    if !rest.is_empty() {
+        report.line("      Also recorded:");
+    }
+    for (path, value) in rest {
+        report.line(format!("        {path}: {value}"));
+    }
+    if !empty.is_empty() {
+        report.line(format!("      Empty: {}", empty.join(", ")));
     }
 }
 
@@ -348,11 +425,6 @@ pub fn answer(answer: &Answer) -> ExitCode {
 
 fn decide(report: &mut Report, project: &Path, given: &Answer) -> Result<(), Failure> {
     let mut plane = Plane::open(project)?;
-    let arguments = json!({"task_id": given.task, "limit": MAX_OPEN});
-    let open = call(&mut plane, "open_questions", arguments)?;
-    let mut listed = entries(&open["questions"]).iter();
-    let question = listed.find(|question| question["id"] == given.question.as_str());
-
     // Done first in a copy, also when it is to be applied: a refusal leaves nothing behind.
     let mut copy = Copy::of(&plane)?;
     // The questions of a task depend on files of the project too, which are only read.
@@ -365,14 +437,10 @@ fn decide(report: &mut Report, project: &Path, given: &Answer) -> Result<(), Fai
         .collect::<Result<_, StoreError>>()?;
     drop(copy);
 
-    // The plane lists only so many questions. The owner has not seen the content of the rest.
-    let question = question.ok_or_else(|| Failure {
-        code: "QUESTION_NOT_SHOWN",
-        message: format!(
-            "{} is not among the first questions, so what an answer approves cannot be shown",
-            given.question
-        ),
-    })?;
+    // Whole, however long it is and wherever it is in the list.
+    let arguments = json!({"task_id": given.task, "question_id": given.question});
+    let open = call(&mut plane, "open_questions", arguments)?;
+    let question = &open["questions"][0];
     let mut answer = rehearsed["answer"].clone();
     if given.apply {
         answer = given.confirm(&mut plane)?["answer"].clone();
@@ -383,7 +451,8 @@ fn decide(report: &mut Report, project: &Path, given: &Answer) -> Result<(), Fai
     }
 
     report.line(format!("Project: {}", project.display()));
-    describe(report, question);
+    let command = command(given.task.as_deref());
+    describe(report, &narrowed(question, &answer["option"]), &command);
     report.line("");
     report.line("The answer to confirm:");
     describe_answer(report, &answer);

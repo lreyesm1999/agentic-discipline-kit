@@ -1,6 +1,6 @@
 //! `adk questions` and `adk answer`.
 
-use adk_assurance_plane::api;
+use adk_assurance_plane::{Plane, api};
 use serde_json::{Value, json};
 
 use crate::{HOSTILE, Project, import, node, record};
@@ -87,17 +87,35 @@ fn listing_writes_nothing_and_says_whose_words_they_are() {
         (&one["total"], &one["truncated"]),
         (&json!(2), &json!(true))
     );
-    assert!(
-        project
-            .text(0, &["questions", "--limit", "1"])
-            .contains("Only the first 1 are")
+    let first = project.text(0, &["questions", "--limit", "1"]);
+    assert_has(
+        &first,
+        &[
+            "Not listed here: 1 unsettled.",
+            "See the next with `adk questions --limit 1 --skip 1`.",
+        ],
     );
+    assert!(!first.contains("See the first"));
+    let last = project.text(0, &["questions", "--limit", "1", "--skip", "1"]);
+    assert_has(&last, &["See the first with `adk questions --limit 1`."]);
+    assert!(!last.contains("See the next"));
+    // One is shown wherever it is, and nothing is said of the others.
+    let second = text(&open["questions"][1], "id");
+    let alone = project.json(0, &["questions", "--question", second]);
+    assert_eq!(alone["questions"], json!([open["questions"][1]]));
+    let alone = project.text(0, &["questions", "--question", second]);
+    assert!(alone.contains(second) && !alone.contains("Not listed here"));
+    for other in [["--limit", "1"], ["--skip", "1"]] {
+        let both = [&["questions", "--question", second][..], &other].concat();
+        assert_eq!(project.run(&both).status.code(), Some(2));
+    }
     // The task needs neither of them.
     assert_eq!(project.json(0, &["questions", &project.task])["total"], 0);
 
     let refused = |arguments: &[&str]| project.json(1, arguments)["error"]["code"].clone();
     assert_eq!(refused(&["questions", "TASK-none"]), "NOT_FOUND");
     assert_eq!(refused(&["questions", "--limit", "51"]), "INVALID_QUERY");
+    assert_eq!(refused(&["questions", "--question", "Q"]), "NOT_FOUND");
     assert_eq!(project.snapshot(), before);
 }
 
@@ -323,7 +341,8 @@ fn assert_has(text: &str, parts: &[&str]) {
 fn all_that_an_option_approves_is_printed() {
     let constraint = json!({"scope": "loans", "rule": "tls-off", "severity": "mandatory",
         "verification": "scan"});
-    let payload = json!({"constraint": constraint, "new_field": {"deep": [{"er": 7}]},
+    let payload = json!({"constraint": constraint, "new_field": {"deep": [{"er": 7}],
+            "words": ["a", "b"], "nothing": null, "no_fields": {}, "no_items": []},
         "x: 1\nOption holds": true});
     let statement = format!(
         "All traffic uses TLS{} unless nobody looks",
@@ -339,6 +358,7 @@ fn all_that_an_option_approves_is_printed() {
         "      obligations[1].severity: \"mandatory\"",
         "      obligations[1].verification: \"scan\"",
         "      node.payload.new_field.deep[1].er: 7",
+        "      node.payload.new_field.words: [\"a\",\"b\"]",
         r#"      node.payload."x: 1\nOption holds": true"#,
         "        node.status: \"contradicted\"",
         "      Empty: ",
@@ -356,6 +376,28 @@ fn all_that_an_option_approves_is_printed() {
         let at = |part: &str| screen.find(part).unwrap();
         assert!(at("  Option holds") < at("  Option retire"));
         assert!(at("  Option retire") < at("  In full, what"));
+        // What is decided on goes before the rest.
+        assert!(at("  In full, what") < at("      node.payload.new_field"));
+        assert!(at("      node.payload.new_field") < at("      Also recorded:"));
+        assert!(at("      Also recorded:") < at("        node.status:"));
+        let empty = screen
+            .lines()
+            .find(|line| line.starts_with("      Empty: "));
+        for field in ["nothing", "no_fields", "no_items"] {
+            assert_has(
+                empty.unwrap(),
+                &[&format!("node.payload.new_field.{field}")],
+            );
+        }
+        // Nothing is said of what there is none of.
+        for absent in [
+            "Answers proposed",
+            "more proposed answers",
+            "more like these",
+            "These need",
+        ] {
+            assert!(!screen.contains(absent), "{absent}: {screen}");
+        }
     }
 
     // No field is left out, whatever it is called.
@@ -400,57 +442,174 @@ fn a_long_claim_is_printed_whole() {
     assert_has(&listed, &[&line, "    It says: \"\\\"short\\\"\""]);
 }
 
+/// The question with this id, read whole.
+fn alone(project: &Project, id: &str) -> Value {
+    project.json(0, &["questions", "--question", id])["questions"][0].clone()
+}
+
+/// A claim as an agent records it.
+fn assert_claim(plane: &mut Plane, subject: &Value, predicate: &str, value: &str) -> String {
+    let claim = json!({"data": {
+        "subject": subject, "predicate": predicate, "value": value, "confidence": 0.5,
+        "source_ref": "brief.md", "authority": "inference", "observation": "INFERRED",
+    }});
+    let done = api::call(plane, "record_discovery", &record(claim), false).unwrap();
+    text(&done["data"], "id").into()
+}
+
+/// A rule that replaced a much longer one, which an import keeps next to it.
 #[test]
-fn an_incomplete_question_offers_no_answer() {
-    let project = project(&[blocked("REQ-1", &"x".repeat(41_000))]);
-    let question = question(&project);
-    let proposal = propose(&project, &question, "holds", "It is so");
-    let listed = project.text(0, &["questions"]);
+fn a_question_too_long_to_list_can_be_settled() {
+    let rule = |length: usize| {
+        let constraint = json!({"scope": "loans", "rule": "x".repeat(length),
+            "severity": "mandatory", "verification": "scan"});
+        node(
+            "TLS",
+            "constraint",
+            json!({"payload": {"constraint": constraint}}),
+        )
+    };
+    let long = format!("rule: \"{}\"", "x".repeat(41_000));
+    for option in ["holds", "retire"] {
+        let project = project(&[rule(41_000)]);
+        project.export(&[rule(20)]);
+        project.json(0, &import(&["--apply"]));
+        let id = text(&question(&project), "id").to_owned();
+        let listed = project.text(0, &["questions"]);
+        let whole = format!("NOT ALL HERE: read it whole with `adk questions --question {id}`.");
+        assert_has(&listed, &[&whole]);
+        for offer in ["adk answer", "Fingerprint", "Option ", "Answers proposed"] {
+            assert!(!listed.contains(offer), "{offer}: {listed}");
+        }
+        let whole = project.text(0, &["questions", "--question", &id]);
+        assert_has(
+            &whole,
+            &[&long, "Fingerprint", "Option retire", "adk answer"],
+        );
+
+        let read = alone(&project, &id);
+        propose(&project, &read, "holds", "I looked.");
+        assert_has(
+            &project.text(0, &["questions"]),
+            &["  Answers proposed: 1\n"],
+        );
+        let before = project.snapshot();
+        let shown = project.text(0, &answer(&read, &["--option", option]));
+        // Retiring it approves nothing of what it says, so only its size is there.
+        assert_eq!(shown.contains(&long), option == "holds");
+        let size = read["options"][1]["discards"]["bytes"].to_string();
+        let size = format!("approves nothing of these records: 1, with {size} bytes");
+        assert_eq!(shown.contains(&size), option == "retire", "{size}");
+        let cut = shown.contains("  Only what this option approves is in full.");
+        assert_eq!(cut, option == "retire");
+        assert_eq!(project.snapshot(), before);
+        project.json(0, &answer(&read, &["--option", option, "--apply"]));
+        assert_eq!(project.json(0, &["questions"])["total"], 0);
+    }
+}
+
+/// What a reviewer did, as an agent, to keep the owner from a question.
+#[test]
+fn an_agent_cannot_keep_the_owner_from_a_question() {
+    let clean = [
+        node("REQ-1", "requirement", json!({})),
+        node("REQ-2", "requirement", json!({})),
+    ];
+    let mut project = project(&clean);
+    let open = project.json(0, &["questions"]);
+    let ids: Vec<Value> = open["questions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|question| question["concerns"][0]["id"].clone())
+        .collect();
+    project.task = project.create_task(&[ids[0].as_str().unwrap(), ids[1].as_str().unwrap()]);
+    project.export(&[clean[0].clone(), blocked("REQ-2", "Two.")]);
+    project.json(0, &import(&["--apply"]));
+    let real = question(&project);
+    let about = ids
+        .iter()
+        .find(|id| **id != real["concerns"][0]["id"])
+        .unwrap();
+
+    let mut plane = project.plane();
+    for (predicate, letter) in [("a", "x"), ("a", "y"), ("b", "x"), ("b", "y")] {
+        assert_claim(&mut plane, about, predicate, &letter.repeat(17_000));
+    }
+    let mut last = String::new();
+    for number in 0..150 {
+        let value = format!("{number} {}", "x".repeat(1_500));
+        last = assert_claim(&mut plane, about, &format!("p{}", number % 5), &value);
+    }
+    drop(plane);
+    for number in 0..5 {
+        let reason = format!("{number}{}", "\u{1}".repeat(1_990));
+        propose(&project, &real, "holds", &reason);
+    }
+    let task = project.task.clone();
+    for scope in [&[][..], &[task.as_str()]] {
+        let open = project.json(0, &[&["questions"], scope].concat());
+        assert_eq!(
+            (&open["total"], &open["truncated"]),
+            (&json!(8), &json!(false))
+        );
+        let first = &open["questions"][0];
+        assert_eq!(
+            (&first["id"], &first["concerns"]),
+            (&real["id"], &real["concerns"])
+        );
+        let screen = project.text(0, &[&["questions"], scope].concat());
+        let more = [&["questions"], scope, &["--question", text(&real, "id")]].concat();
+        let more = format!(
+            "  Answers proposed: 5. See them with `adk {}`",
+            more.join(" ")
+        );
+        assert_has(&screen, &[&more]);
+    }
+    for scope in [&[][..], &["--task", &task]] {
+        let given = [&["--option", "retire"], scope].concat();
+        project.json(0, &answer(&real, &given));
+    }
+    project.json(0, &answer(&real, &["--option", "holds", "--apply"]));
+
+    // One claim of a group with 45.000 bytes, which is shown whole and alone.
+    let open = project.json(0, &["questions"]);
+    let mut listed = open["questions"].as_array().unwrap().iter();
+    let group = listed.find(|question| question["concerns_total"] == 31);
+    let mut group = alone(&project, text(group.unwrap(), "id"));
+    if !group["options"].to_string().contains(&last) {
+        let rest = open["questions"].as_array().unwrap().iter();
+        let groups = rest.filter(|question| question["concerns_total"] == 31);
+        let mut groups = groups.map(|question| alone(&project, text(question, "id")));
+        group = groups
+            .find(|group| group["options"].to_string().contains(&last))
+            .unwrap();
+    }
+    let option = format!("claim:{last}");
+    let shown = project.text(0, &answer(&group, &["--option", &option]));
+    let value = format!("      value: \"149 {}\"", "x".repeat(1_500));
+    // The first 20 records are named, and the one it approves wherever it is.
+    let mut records = group["concerns"].as_array().unwrap().iter();
+    let place = records.position(|record| record["id"] == last.as_str());
+    let others = 31 - 20 - usize::from(place.unwrap() >= 20);
+    let others = format!("  and {others} more like these that are not shown\n");
     assert_has(
-        &listed,
+        &shown,
         &[
-            "  INCOMPLETE, so it cannot be answered: ",
-            "  Answers proposed: 1. None can be confirmed.",
+            &value,
+            "approves nothing of these records: 29, with ",
+            "  and 29 more like these",
+            &others,
         ],
     );
-    for offer in ["adk answer", "Fingerprint", "Option ", &proposal] {
-        assert!(!listed.contains(offer), "{offer}: {listed}");
-    }
-    let before = project.snapshot();
-    for given in [["--option", "holds"], ["--proposal", &proposal]] {
-        for apply in [&[][..], &["--apply"]] {
-            let refusal = project.json(1, &answer(&question, &[&given[..], apply].concat()));
-            assert_eq!(refusal["error"]["code"], "INCOMPLETE_QUESTION");
-        }
-    }
-    assert_eq!(project.snapshot(), before);
+    assert_eq!(shown.matches(&"x".repeat(1_000)).count(), 1);
+    assert_eq!(shown.matches("\n  Option ").count(), 1);
+    project.json(0, &answer(&group, &["--option", &option, "--apply"]));
+    assert_eq!(stored(&project, &last)["authority"], "human");
 }
 
 #[test]
 fn what_was_not_shown_is_not_confirmed() {
-    let long = |n: usize| blocked(&format!("REQ-{n}"), &"x".repeat(12_000));
-    let all: Vec<Value> = (0..5).map(long).collect();
-    let crowded = project(&all);
-    let open = crowded.json(0, &["questions"]);
-    let listed = open["questions"].as_array().unwrap();
-    assert!(listed.len() < all.len());
-    // A question has the same id and fingerprint in every project.
-    let mut alone = all
-        .iter()
-        .map(|row| question(&project(std::slice::from_ref(row))));
-    let hidden = alone.find(|one| listed.iter().all(|shown| shown["id"] != one["id"]));
-    let hidden = hidden.unwrap();
-    let before = crowded.snapshot();
-    for more in [
-        &["--option", "holds"][..],
-        &["--option", "holds", "--apply"],
-    ] {
-        let refusal = crowded.json(1, &answer(&hidden, more))["error"].clone();
-        assert_eq!(refusal["code"], "QUESTION_NOT_SHOWN");
-        assert!(text(&refusal, "hint").contains("--task"));
-    }
-    assert_eq!(crowded.snapshot(), before);
-
     let project = project(&[blocked("REQ-1", "One.")]);
     let read = question(&project);
     let given: Vec<String> = (0..7)

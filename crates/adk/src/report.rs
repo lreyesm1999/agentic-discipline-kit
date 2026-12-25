@@ -242,9 +242,9 @@ fn hint(code: &str) -> Option<&'static str> {
              have the owner retire rules that no longer hold."
         }
         "INVALID_ANSWER" => "`adk questions` has the options, and says which take a --text.",
-        "STALE_ANSWER" => "Read it again with `adk questions` and use the fingerprint it has now.",
-        "QUESTION_NOT_SHOWN" => {
-            "Settle the questions before it, or name with --task a task that has it."
+        "STALE_ANSWER" => {
+            "Read it again with `adk questions --question QUESTION` and use the fingerprint it has \
+             now. If it is not there, it is settled."
         }
         "ANSWER_NOT_SHOWN" => "To say the same yourself, choose it with --option.",
         "BUSY" => "Wait until it ends and try again.",

@@ -178,7 +178,8 @@ Some things in the control plane need a decision: claims that disagree, knowledg
 
 ```sh
 adk questions
-adk questions TASK_ID --limit 20
+adk questions TASK_ID --limit 20 --skip 20
+adk questions --question QUESTION_ID
 adk answer QUESTION_ID --fingerprint FINGERPRINT --option holds --reason "I checked it"
 adk answer QUESTION_ID --fingerprint FINGERPRINT --option holds --reason "I checked it" --apply
 adk answer QUESTION_ID --fingerprint FINGERPRINT --proposal ANSWER_ID --reason "I agree" --apply
@@ -186,11 +187,11 @@ adk answer QUESTION_ID --fingerprint FINGERPRINT --proposal ANSWER_ID --reason "
 
 `adk questions` changes no record. It lists each question with its reasons, the records it is about, the options with their consequences, and up to five of the answers already proposed. After them it prints in full what each record says, with every field: the obligations with their rules, the whole text of a claim, the values of a conflict. That is what an option approves, so read it before you answer. Texts between quotation marks come from the records, not from ADK, and each record says who stands behind it and where it was written.
 
-A question with more than 40,000 bytes is marked `INCOMPLETE`. It is not all shown, so it cannot be answered: shorten the record in its source.
+Questions about claims come last, because any agent can record claims. When the list does not have every question, it says how many of each kind are left and the command for the next ones. A question that needs more than 8,000 bytes is only announced there, without its fingerprint. `--question` shows that one whole, however long it is.
 
-`adk answer` first shows the question again with the same full content, the whole answer and what it would do, tried on a temporary copy of the control database. Add `--apply` to confirm it. Choose an option yourself with `--option`, or accept an answer somebody proposed with `--proposal`. An option that says it needs a text takes it with `--text`. The fingerprint identifies the question as you read it: if what it is about changes, the answer is refused with `STALE_ANSWER` and you have to read the question again.
+`adk answer` first shows the question again, the whole answer and what it would do, tried on a temporary copy of the control database. If the records of the question have more than 40,000 bytes, only what your option approves is shown in full. What it leaves out is counted, with its size. So you can retire a record that is too long to read, or choose one claim among hundreds. Add `--apply` to confirm it. Choose an option yourself with `--option`, or accept an answer somebody proposed with `--proposal`. An option that says it needs a text takes it with `--text`. The fingerprint identifies the question as you read it: if what it is about changes, the answer is refused with `STALE_ANSWER` and you have to read the question again.
 
-What was not shown cannot be confirmed. A proposed answer that the question does not list is refused with `ANSWER_NOT_SHOWN`: choose the option yourself instead. A question too far down the list is refused with `QUESTION_NOT_SHOWN`: settle the ones before it, or name a task that has it with `--task`.
+What was not shown cannot be confirmed. A proposed answer that the question does not list is refused with `ANSWER_NOT_SHOWN`: choose the option yourself instead.
 
 **Confirming an answer is the act of the project owner, and it is recorded as theirs.** An agent can propose an answer through the MCP server, but it cannot confirm one there. ADK cannot tell the owner from an agent that runs local commands as them. Do not let an agent run `adk answer --apply` unless the decision is already yours.
 
