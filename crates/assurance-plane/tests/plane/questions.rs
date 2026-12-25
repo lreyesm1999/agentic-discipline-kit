@@ -685,9 +685,27 @@ fn an_approved_guess_is_no_longer_kept_out() {
     // It is still the source's own word, with what the owner settled next to it.
     let found = item(&context, &ids[0]).expect("the requirement");
     assert_eq!(found["authority"], "inference");
-    assert_eq!(found["content"]["settled"]["reasons"], json!(["inferred"]));
+    assert_eq!(found["settled"], json!(["inferred"]));
     assert_eq!(whys(&context, &ids[1]), json!(["constraint", "obligation"]));
     assert_eq!(questions(&mut project.plane, json!({}))["total"], 0);
+
+    // A claim that brings the same field, even with a decision that exists, is not settled.
+    let mark = found["content"]["settled"].clone();
+    let claims = [1, 2].map(|value| {
+        let mut data = json!({"subject": ids[0], "predicate": "limit", "value": value,
+            "source_ref": "brief.md", "authority": "inference", "confidence": 0.9,
+            "observation": "INFERRED"});
+        data["settled"] = mark.clone();
+        let data = json!({"data": data}).as_object().cloned().unwrap();
+        let done = api::call(&mut project.plane, "record_discovery", &data, false);
+        done.expect("a claim")["data"]["id"].clone()
+    });
+    let context = project.compile(&task, json!({}));
+    for id in &claims {
+        let found = item(&context, id.as_str().unwrap()).expect("the claim");
+        assert_eq!(found["content"]["settled"], mark);
+        assert_eq!(found.get("settled"), None);
+    }
 }
 
 #[test]

@@ -84,7 +84,9 @@ fn describe(report: &mut Report, context: &Value) {
         for (key, value) in item.as_object().into_iter().flatten() {
             match key.as_str() {
                 "id" | "type" => {}
-                "mandatory" | "blocked" => report.line(format!("  {key}: {}", joined(value))),
+                "mandatory" | "settled" | "blocked" => {
+                    report.line(format!("  {key}: {}", joined(value)))
+                }
                 _ => report.line(format!("  {key}: {}", plain(value))),
             }
         }
