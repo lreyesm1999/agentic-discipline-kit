@@ -96,6 +96,10 @@ fn float(rng: &mut Rng) -> f64 {
     if rng.chance(50) {
         return *rng.pick(&nice);
     }
+    if rng.chance(50) {
+        // A clock, often halfway between two texts.
+        return 1.7e9 + rng.below(1 << 27) as f64 + rng.below(1 << 10) as f64 / 1024.0;
+    }
     loop {
         let value = f64::from_bits(rng.next());
         if value.is_finite() {
