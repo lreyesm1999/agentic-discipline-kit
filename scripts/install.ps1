@@ -4,7 +4,7 @@
 #
 # Downloads the Windows x64 standalone build from the GitHub release, checks it against the
 # release's SHA256SUMS, copies both executables to %LOCALAPPDATA%\Programs\agentic-discipline\bin
-# and adds that folder to your user PATH. No administrator rights, no Python.
+# and adds that folder to your user PATH. No administrator rights, no other programs.
 # Nothing is installed when a download fails or a checksum does not match.
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 #
@@ -86,7 +86,7 @@ function Install-AgenticDiscipline {
     $arch = $env:PROCESSOR_ARCHITEW6432
     if (-not $arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
     if ($arch -notin @('AMD64', 'ARM64')) {
-        throw "There is no standalone build for $arch Windows. Install Python 3.11+ and run: pipx install agentic-discipline-kit"
+        throw "There is no build for $arch Windows; nothing was installed."
     }
     if ($arch -eq 'ARM64') { Write-Host 'Windows on ARM: installing the x64 build, which runs under emulation.' }
 

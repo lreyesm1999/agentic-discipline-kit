@@ -3,9 +3,9 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/lreyesm1999/agentic-discipline-kit/main/scripts/install.sh | sh
 #
-# Linux x64: downloads the standalone build from the GitHub release, checks it against the
-# release's SHA256SUMS and copies both executables to ~/.local/bin. No sudo, no Python.
-# Anywhere else (macOS, ARM): installs the Python package from PyPI with uv or pipx.
+# Linux x64 and ARM64: downloads the build from the GitHub release, checks it against the
+# release's SHA256SUMS and copies both executables to ~/.local/bin. No sudo, no other programs.
+# Anywhere else (macOS): says how to build it from source.
 # Nothing is installed when a download fails or a checksum does not match.
 #
 # Options are environment variables, because a piped script takes no arguments:
@@ -18,7 +18,6 @@
 set -eu
 
 repo=lreyesm1999/agentic-discipline-kit
-package=agentic-discipline-kit
 commands="agentic-discipline agentic"
 version=${AGENTIC_DISCIPLINE_VERSION:-}
 version=${version#v}
@@ -90,28 +89,16 @@ sha256() { # file
   fi
 }
 
-from_pypi() { # reason
-  spec=$package
-  [ -z "$version" ] || spec="$package==$version"
-  say "$1; installing $spec from PyPI."
-  if command -v uv >/dev/null 2>&1; then
-    uv tool install --force "$spec"
-  elif command -v pipx >/dev/null 2>&1; then
-    pipx install --force "$spec"
-  else
-    fail "install uv (https://docs.astral.sh/uv/) or pipx, then run this again, or run: pipx install $spec"
-  fi
-  say "Next: cd your-repository && agentic-discipline init"
+no_build() { # reason
+  fail "$1; nothing was installed. With Rust (https://rustup.rs) you can build it: cargo install --locked --git https://github.com/$repo adk-cli"
 }
 
 platform="$(uname -s)-$(uname -m)"
 case "$platform" in
   Linux-x86_64 | Linux-amd64) asset=agentic-discipline-Linux-X64.tar.gz ;;
+  Linux-aarch64 | Linux-arm64) asset=agentic-discipline-Linux-ARM64.tar.gz ;;
   MINGW* | MSYS* | CYGWIN*) fail "on Windows use scripts/install.ps1 from PowerShell" ;;
-  *)
-    from_pypi "There is no standalone build for $platform"
-    exit 0
-    ;;
+  *) no_build "there is no build for $platform yet" ;;
 esac
 
 if [ -n "$version" ]; then
@@ -145,8 +132,8 @@ for command in $commands; do
   [ -f "$work/unpacked/$command" ] || fail "$asset does not contain $command; nothing was installed"
 done
 
-# Run the new build before it replaces anything: the Linux build needs glibc 2.28 (2.38 up to
-# 2.1.0) and not musl, and an install that does not start is worse than the one it replaces.
+# Run the new build before it replaces anything: an install that does not start is worse than
+# the one it replaces. Releases up to 2.1.0 need glibc 2.38; later ones need no C library.
 for command in $commands; do
   chmod 755 "$work/unpacked/$command"
   if ! "$work/unpacked/$command" --version >"$work/check.log" 2>&1; then
@@ -154,8 +141,7 @@ for command in $commands; do
       say "The standalone $command in $asset does not run on this system:"
       sed -n '1,3p' "$work/check.log" | sed 's/^/  /'
     } >&2
-    from_pypi "Nothing was installed from $asset"
-    exit 0
+    no_build "$asset does not run here"
   fi
 done
 

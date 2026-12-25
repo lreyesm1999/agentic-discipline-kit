@@ -1,22 +1,24 @@
 #!/usr/bin/env bash
-# Run the Linux standalone archive on the oldest distributions it claims to support.
+# Run the Linux archive on old and unusual distributions, one of them without glibc.
 #
 #   bash packaging/linux/smoke-old-distros.sh agentic-discipline-Linux-X64.tar.gz
 #
 # Each image is a stock container plus git, which `agentic adopt` runs: the executables
-# have to start with the C library that distribution ships, and create and query the
+# have to start whatever the C library is, and create and query the
 # FTS5 store.
 set -euo pipefail
 
 archive="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
-images="${AGENTIC_SMOKE_IMAGES:-almalinux:8 debian:12 ubuntu:22.04}"
+images="${AGENTIC_SMOKE_IMAGES:-almalinux:8 debian:12 ubuntu:22.04 alpine:3}"
 
 for image in $images; do
   echo "::group::$image"
   docker run --rm -v "$archive:/archive.tar.gz:ro" "$image" sh -ec '
-    ldd --version 2>&1 | head -n 1
+    cat /etc/os-release | head -n 1
     if command -v apt-get >/dev/null; then
       apt-get update -qq && apt-get install -qq -y --no-install-recommends git >/dev/null
+    elif command -v apk >/dev/null; then
+      apk add --quiet git
     else
       dnf install -q -y git-core >/dev/null
     fi

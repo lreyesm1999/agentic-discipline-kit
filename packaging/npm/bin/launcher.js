@@ -6,7 +6,7 @@
  *
  * Each standalone archive holds both executables, `agentic-discipline` (install
  * and check the discipline) and `agentic` (the project control plane). A command
- * is resolved in this order, so the common case needs no network and no Python:
+ * is resolved in this order, so the common case needs no network:
  *   1. the same command already on PATH;
  *   2. a standalone build cached from a previous run;
  *   3. the standalone build for this platform, downloaded from the GitHub
@@ -25,10 +25,12 @@ const VERSION = require("../package.json").version;
 const IS_WINDOWS = process.platform === "win32";
 
 // Only the builds the release workflow produces. Anywhere else, the launcher
-// explains how to install the Python CLI instead of requesting a missing asset.
+// explains how to build the CLI instead of requesting a missing asset.
+const BUILD = `With Rust you can build it: cargo install --locked --git https://github.com/${REPOSITORY} adk-cli`;
 const ASSETS = {
   "win32-x64": `agentic-discipline-Windows-X64.zip`,
   "linux-x64": `agentic-discipline-Linux-X64.tar.gz`,
+  "linux-arm64": `agentic-discipline-Linux-ARM64.tar.gz`,
 };
 
 function executable(command) {
@@ -56,20 +58,14 @@ async function download(command) {
   const key = `${process.platform}-${process.arch}`;
   const asset = ASSETS[key];
   if (!asset) {
-    throw new Error(
-      `no standalone build for ${key}. Install the CLI with ` +
-        `"pipx install agentic-discipline-kit" instead.`
-    );
+    throw new Error(`there is no build for ${key} yet. ${BUILD}`);
   }
   const url = `https://github.com/${REPOSITORY}/releases/download/v${VERSION}/${asset}`;
   process.stderr.write(`Fetching agentic-discipline ${VERSION} for ${key}...\n`);
 
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok) {
-    throw new Error(
-      `download failed (${response.status}) from ${url}. ` +
-        `Install the CLI with "pipx install agentic-discipline-kit" instead.`
-    );
+    throw new Error(`download failed (${response.status}) from ${url}. ${BUILD}`);
   }
 
   const directory = cacheDirectory();
