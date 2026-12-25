@@ -2,7 +2,7 @@
 
 use crate::measure::{is_link, resolve_loosely};
 use crate::plane::Plane;
-use crate::record::{field, record};
+use crate::record::{field, record, shown};
 use crate::{Record, Result};
 use adk_assurance::error::require;
 use adk_assurance::json::{encode, object, py_str};
@@ -107,6 +107,6 @@ pub fn join(
     Ok(record([
         ("id", joined["id"].clone()),
         ("name", joined["name"].clone()),
-        ("session_file", path.to_string_lossy().into_owned().into()),
+        ("session_file", shown(path).into()),
     ]))
 }

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import gc
 import dataclasses
 import http.client
 import io
@@ -194,6 +195,9 @@ def discard(root: Path) -> None:
     for path in (root / ".git").rglob("*"):
         if path.is_file():
             path.chmod(0o600)
+    # A database that v2 refused to open stays open until it is collected, and Windows does not
+    # delete open files.
+    gc.collect()
     shutil.rmtree(root)
 
 

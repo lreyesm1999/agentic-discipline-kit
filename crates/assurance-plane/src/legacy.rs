@@ -3,7 +3,7 @@
 
 use crate::contract::entity_contract;
 use crate::plane::Plane;
-use crate::record::{field, integer, record, text, texts, version, with};
+use crate::record::{field, integer, record, shown, text, texts, version, with};
 use crate::requirement_graph::problems;
 use crate::{Record, Result, Store};
 use adk_assurance::error::require;
@@ -30,7 +30,7 @@ pub fn import_legacy(plane: &mut Plane, path: &Path, dry_run: bool) -> Result<Re
         &errors.join("; "),
     )?;
     let source = crate::measure::resolve(path)?;
-    let source: Value = source.to_string_lossy().into_owned().into();
+    let source: Value = shown(source).into();
     let source_hash: Value = digest(&graph).into();
     for import in plane.store.list("import")? {
         if field(&import, "source_hash")? == &source_hash {

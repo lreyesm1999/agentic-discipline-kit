@@ -10,7 +10,7 @@ use crate::api::{API_VERSION, call};
 use crate::host::Host;
 use crate::knowledge::{self, Query};
 use crate::plane::Plane;
-use crate::record::{field, flag, list, record, text, texts, with};
+use crate::record::{field, flag, list, record, shown, text, texts, with};
 use crate::session_file::{join, read_input, read_session, write_session};
 use crate::{Record, Result, StoreError, legacy, start, work};
 use adk_assurance::ControlError;
@@ -326,7 +326,7 @@ impl Shell {
             Command::Backup { path } => {
                 plane.store.backup(path)?;
                 Ok(plain(record([
-                    ("backup", path.to_string_lossy().into_owned().into()),
+                    ("backup", shown(path).into()),
                     ("audit", plane.store.audit()?.to_json()),
                 ])))
             }

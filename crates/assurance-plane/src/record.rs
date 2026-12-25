@@ -4,6 +4,7 @@
 use adk_assurance::json::truthy;
 use adk_assurance_store::{Record, Result, StoreError};
 use serde_json::Value;
+use std::path::{Component, Path, PathBuf};
 
 /// A stored record that does not have the shape v2 gives it.
 pub fn malformed(detail: impl std::fmt::Display) -> StoreError {
@@ -65,4 +66,34 @@ pub fn with<const N: usize>(record: &Record, changes: [(&str, Value); N]) -> Rec
 /// `{key: value, ...}`.
 pub fn record<const N: usize>(pairs: [(&str, Value); N]) -> Record {
     with(&Record::new(), pairs)
+}
+
+/// `str(Path(path))`: the separators of the system, and nothing that says no more than ".".
+pub(crate) fn shown(path: &Path) -> String {
+    let parts = path.components().filter(|part| *part != Component::CurDir);
+    let path: PathBuf = parts.collect();
+    if path.as_os_str().is_empty() {
+        return ".".into();
+    }
+    path.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shown;
+    use std::path::Path;
+
+    #[test]
+    fn a_path_is_shown_as_python_shows_it() {
+        let separator = std::path::MAIN_SEPARATOR_STR;
+        for (path, parts) in [
+            ("a/b", &["a", "b"][..]),
+            ("./a//b/./c/", &["a", "b", "c"]),
+            ("../a", &["..", "a"]),
+            ("", &["."]),
+            ("./", &["."]),
+        ] {
+            assert_eq!(shown(Path::new(path)), parts.join(separator), "{path}");
+        }
+    }
 }
