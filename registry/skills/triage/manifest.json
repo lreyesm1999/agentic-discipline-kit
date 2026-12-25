@@ -36,7 +36,7 @@
   ],
   "default_enabled": false,
   "file_hashes": {
-    "SKILL.md": "sha256:45aafb257cc5304fdaf4a44ea1d39f8a823f2468fe846b08245d2c7d59dd16b4",
+    "SKILL.md": "sha256:e5735105aa9077f964b84b00d3ffacdecf741512760cf3db8197d9fbd2be742b",
     "agents/openai.yaml": "sha256:0d99a85ef3b86cdd2ec0eeb501d6f40fde1373101c78b28f202009d075701b0d"
   },
   "applicable_tasks": [
@@ -55,8 +55,8 @@
   ],
   "estimated_context_size": {
     "unit": "utf8-bytes-lf",
-    "entrypoint": 921,
-    "total": 921
+    "entrypoint": 952,
+    "total": 952
   },
   "mandatory_conditions": [
     "The work is not implemented during triage.",
@@ -69,6 +69,7 @@
     "license": "MIT",
     "modifications": [
       "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
       "manifest.json: catalogue fields added and $schema path changed"
     ],
     "lineage": [

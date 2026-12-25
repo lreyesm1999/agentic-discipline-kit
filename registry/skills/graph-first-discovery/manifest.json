@@ -36,7 +36,7 @@
   ],
   "default_enabled": false,
   "file_hashes": {
-    "SKILL.md": "sha256:fea924de9a2aa074dc586f9cf9436bdb3cdfc8eeaa46c9ef4ce8899f5f1e092f",
+    "SKILL.md": "sha256:631130dff57414dddf0ae781cacb2e2cf7acdc6dc0a87eb3eec25ea3ef88a3d7",
     "agents/openai.yaml": "sha256:8a6ff3f3684cdb9daadeb89b907c6d3f650890a616c857eeb2c7ef3b01fde735"
   },
   "applicable_tasks": [
@@ -57,8 +57,8 @@
   ],
   "estimated_context_size": {
     "unit": "utf8-bytes-lf",
-    "entrypoint": 2000,
-    "total": 2000
+    "entrypoint": 2031,
+    "total": 2031
   },
   "mandatory_conditions": [
     "Decisive details are confirmed in source before editing."
@@ -70,6 +70,7 @@
     "license": "MIT",
     "modifications": [
       "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
       "manifest.json: catalogue fields added and $schema path changed"
     ],
     "lineage": []

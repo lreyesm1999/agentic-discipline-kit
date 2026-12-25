@@ -36,7 +36,7 @@
   ],
   "default_enabled": false,
   "file_hashes": {
-    "SKILL.md": "sha256:7c458f2a3868ff3431ef9eac85c87b4f198dbcce8d3db53ac78da7e7841a7f8a",
+    "SKILL.md": "sha256:4d47267c1d17e2bdad3bb3bf31d9c511f5b5a9b806ae08ab97b675d991ccf496",
     "agents/openai.yaml": "sha256:e6d76e2586c9c816bfd56bfdb301331074683b61dc9cf6fe5e951285447bf2a9"
   },
   "applicable_tasks": [
@@ -55,8 +55,8 @@
   ],
   "estimated_context_size": {
     "unit": "utf8-bytes-lf",
-    "entrypoint": 947,
-    "total": 947
+    "entrypoint": 978,
+    "total": 978
   },
   "mandatory_conditions": [
     "The answers are not already available in the repository."
@@ -68,6 +68,7 @@
     "license": "MIT",
     "modifications": [
       "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
       "manifest.json: catalogue fields added and $schema path changed"
     ],
     "lineage": [

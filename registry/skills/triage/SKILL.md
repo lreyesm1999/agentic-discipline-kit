@@ -1,6 +1,7 @@
 ---
 name: triage
 description: "Classify an issue, report, or external change by validity, impact, reproducibility, ownership, urgency, and next action. Use when incoming work needs evidence-backed routing before planning or implementation."
+disable-model-invocation: true
 ---
 
 # Triage

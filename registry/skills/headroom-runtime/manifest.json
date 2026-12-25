@@ -40,7 +40,7 @@
   ],
   "default_enabled": false,
   "file_hashes": {
-    "SKILL.md": "sha256:5a4280ad5d3800037c22cfc2fe2db48eced3e9e527c183d446c45e0f6aaa49fc",
+    "SKILL.md": "sha256:e0202bb41da6b00e9ca1c9dea96920da318bac11f0d653bcc88a2e2bddb366da",
     "agents/openai.yaml": "sha256:421f05e850a0e165241ac2311e4ad7745ffac8a90d0b81b17d6d047a01558d79",
     "references/policy.md": "sha256:2d7dd28048030524d653c04916fdd8a1fad38b4912a6c49afafc60970f1c1678"
   },
@@ -58,8 +58,8 @@
   ],
   "estimated_context_size": {
     "unit": "utf8-bytes-lf",
-    "entrypoint": 1914,
-    "total": 4241
+    "entrypoint": 1945,
+    "total": 4272
   },
   "mandatory_conditions": [
     "Installing the runtime, starting a proxy or changing the environment has explicit user authorization.",
@@ -73,6 +73,7 @@
     "license": "MIT",
     "modifications": [
       "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
       "manifest.json: catalogue fields added and $schema path changed"
     ],
     "lineage": [

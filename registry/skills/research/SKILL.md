@@ -1,6 +1,7 @@
 ---
 name: research
 description: "Investigate a technical or product question using current, high-trust primary sources and produce a cited decision-ready summary. Use when facts are uncertain, version-sensitive, externally defined, or expensive to rediscover."
+disable-model-invocation: true
 ---
 
 # Research

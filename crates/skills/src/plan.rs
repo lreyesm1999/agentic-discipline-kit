@@ -5,9 +5,11 @@
 //! already checked, but the disk can change after planning, so [`crate::apply`] looks at
 //! every target again and compares it with `before`.
 //!
-//! Installing a skill never turns it on. No manifest can ask for that, but a file for an
-//! agent can, and then the plan says so in a warning.
+//! Installing a skill puts files where agents look for them, and an agent may then start it
+//! unasked. A manifest cannot ask for that, but only the agent decides: a warning names
+//! each agent that the files do not clearly stop, or that cannot be stopped.
 
+use crate::activation;
 use crate::apply::missing_directories;
 use crate::catalog::Catalog;
 use crate::disk::{Found, Obstacle, read_below, read_optional};
@@ -346,6 +348,7 @@ pub fn plan_install(
         skills: BTreeMap::new(),
         created_directories: BTreeSet::new(),
     };
+    let mut installed = BTreeMap::new();
     for skill in &resolution.skills {
         let destinations: Vec<String> = roots
             .iter()
@@ -355,14 +358,10 @@ pub fn plan_install(
         for file in &skill.files {
             let content = installed_content(project, registry, overrides.as_deref(), skill, file)?;
             files.insert(file.clone(), content_hash(&content));
-            if starts_on_its_own(file, &content) {
-                let id = &skill.id;
-                warnings.push(format!(
-                    "{id} asks agents to start it on their own ({file})"
-                ));
-            }
             for destination in &destinations {
-                planner.write(&skill.id, file, format!("{destination}/{file}"), &content)?;
+                let path = format!("{destination}/{file}");
+                planner.write(&skill.id, file, path.clone(), &content)?;
+                installed.insert(path, content.clone());
             }
         }
         let locked = LockedSkill {
@@ -374,6 +373,7 @@ pub fn plan_install(
         };
         lock.skills.insert(skill.id.clone(), locked);
     }
+    warnings.extend(activation::warnings(&roots, &installed));
     let plan = planner.finish(lock)?;
     Ok(InstallPlan {
         skills: resolution
@@ -620,24 +620,6 @@ fn installed_content(
         content.extend(text);
     }
     Ok(content)
-}
-
-/// Whether a YAML file for an agent lets it start the skill unasked. This is a search in
-/// each line, not a parser: any value but `false` counts.
-fn starts_on_its_own(file: &str, content: &[u8]) -> bool {
-    const KEY: &str = "allow_implicit_invocation";
-    let name = file.to_ascii_lowercase();
-    if !name.ends_with(".yaml") && !name.ends_with(".yml") {
-        return false;
-    }
-    String::from_utf8_lossy(content).lines().any(|line| {
-        let line = line.split('#').next().unwrap_or("");
-        line.split_once(KEY).is_some_and(|(_, rest)| {
-            let value = rest.trim_start_matches(['"', '\'', ' ', '\t', ':']);
-            let end = value.find(|c: char| !c.is_ascii_alphanumeric());
-            !value[..end.unwrap_or(value.len())].eq_ignore_ascii_case("false")
-        })
-    })
 }
 
 /// Read one declared file of a package and hold it to the hash the package promises.

@@ -1,6 +1,7 @@
 ---
 name: headroom-runtime
 description: "Reduce oversized tool outputs with an optional Headroom runtime. Use when JSON, logs, search results, or tables consume substantial context and important details must remain recoverable."
+disable-model-invocation: true
 ---
 
 # Headroom runtime

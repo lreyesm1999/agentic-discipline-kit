@@ -1,6 +1,7 @@
 ---
 name: teach
 description: "Teach a technical concept or workspace capability through a calibrated explanation, worked example, and a small verification exercise. Use when the user wants understanding or practice rather than only a finished artifact."
+disable-model-invocation: true
 ---
 
 # Teach

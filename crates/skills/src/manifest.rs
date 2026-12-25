@@ -85,7 +85,7 @@ pub struct Manifest {
 /// The fields that ADK's catalogue adds; all of them or none.
 ///
 /// `default_enabled` and `evaluation_results` are checked but not kept: today the only
-/// values allowed are `false` and an empty list, so no skill can ask to be active.
+/// values allowed are `false` and an empty list, so no manifest can ask to be active.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Catalogue {
     /// Content hash of every file but the manifest, by path.
@@ -411,6 +411,14 @@ mod tests {
         let (parent, field) = pointer.rsplit_once('/').unwrap();
         manifest.pointer_mut(parent).unwrap()[field] = value.clone();
         Manifest::parse(&manifest).unwrap_err().code
+    }
+
+    #[test]
+    fn a_description_may_have_1024_characters() {
+        let mut value = plain();
+        // Characters, not bytes.
+        value["description"] = json!("é".repeat(1024));
+        assert!(Manifest::parse(&value).is_ok());
     }
 
     #[test]

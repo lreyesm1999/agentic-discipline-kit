@@ -313,6 +313,25 @@ fn nothing_is_written_without_apply() {
 }
 
 #[test]
+fn a_skill_that_an_agent_may_start_unasked_is_reported_first() {
+    let project = Project::new();
+    let before = project.snapshot();
+    let claude = ["install", "research", "--agent", "claude-code"];
+    assert_eq!(project.json(0, &claude)["warnings"], json!([]));
+
+    let external = External::new();
+    let warning = "Warning: Claude Code can start .claude/skills/three on its own: ";
+    let install = ["install", "three", "--agent", "claude-code"];
+    let plan = project.text(0, &with(&install, &["--registry", external.path()]));
+    assert!(plan.contains(warning), "{plan}");
+
+    let plan = project.text(0, &["install", "research", "--agent", "antigravity"]);
+    let warning = "Warning: Antigravity can start the skills in .agent/skills on its own: ";
+    assert!(plan.contains(warning), "{plan}");
+    assert_eq!(project.snapshot(), before);
+}
+
+#[test]
 fn installing_twice_changes_nothing() {
     let project = Project::new();
     let install = ["install", "research", "--agent", "codex", "--apply"];

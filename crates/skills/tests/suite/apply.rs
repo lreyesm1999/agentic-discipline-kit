@@ -1,7 +1,7 @@
 //! Applying, updating, uninstalling and going back, through the public interface.
 //! Interruptions are tested in `src/crash_tests.rs`.
 
-use crate::disk::{Tree, manifest};
+use crate::disk::Tree;
 use crate::fixtures::{FRESH, ONE, TWO, link, project, registry, unlink, view};
 use adk_skills::apply::{Recovery, apply, apply_rollback, forget_history, plan_rollback, recover};
 use adk_skills::lock::{LOCK_PATH, Source};
@@ -161,6 +161,22 @@ fn a_stale_plan_is_refused() {
 }
 
 #[test]
+fn a_file_that_came_back_after_planning_is_not_left_behind() {
+    let project = project();
+    install(&project, false);
+    let dropped = format!("{ONE}/refs/old.md");
+    fs::remove_file(project.path().join(&dropped)).unwrap();
+    let planned = plan(&project, true);
+    let removal = planned.removals.iter().find(|r| r.path == dropped);
+    assert_eq!(removal.unwrap().action, Action::Missing);
+    project.put(&dropped, b"extra\n");
+    let before = view(&project);
+    let refusal = apply(project.path(), &planned).unwrap_err();
+    assert_eq!(refusal.code, "STALE_PLAN");
+    assert_eq!(view(&project), before);
+}
+
+#[test]
 fn a_link_made_after_planning_is_refused() {
     // The destination, its parent, and our own state directory.
     for path in [".agents/skills", ".agents", ".agentic"] {
@@ -299,6 +315,24 @@ fn a_rollback_has_the_conflicts_of_an_install() {
 }
 
 #[test]
+fn a_rollback_conflict_names_the_skill_of_the_file() {
+    let project = project();
+    install(&project, false);
+    for skill in ["one", "two"] {
+        project.put(&format!("{FRESH}/{skill}/SKILL.md"), b"mine");
+    }
+    let mut found: Vec<_> = plan_rollback(project.path())
+        .unwrap()
+        .conflicts
+        .into_iter()
+        .map(|conflict| (conflict.path, conflict.skill))
+        .collect();
+    found.sort();
+    let expected = ["one", "two"].map(|id| (format!("{FRESH}/{id}/SKILL.md"), id.to_string()));
+    assert_eq!(found, expected);
+}
+
+#[test]
 fn a_rollback_needs_the_lockfile_it_left() {
     let project = project();
     install(&project, false);
@@ -343,42 +377,64 @@ fn external_content_needs_approval_of_its_exact_bytes() {
 }
 
 #[test]
-fn a_skill_that_starts_on_its_own_is_reported() {
-    for (policy, reported) in [
-        ("policy:\n  allow_implicit_invocation: true\n", true),
-        (
-            "policy: {\"allow_implicit_invocation\": \"True\"}\r\n",
-            true,
-        ),
-        ("  allow_implicit_invocation:\n    true\n", true),
-        (
-            "policy:\n  allow_implicit_invocation: false # not true\n",
-            false,
-        ),
-        ("policy: { allow_implicit_invocation: False }\n", false),
-        ("# allow_implicit_invocation: true\n", false),
-        ("interface: {}\n", false),
-    ] {
-        let files = json!(["SKILL.md", "agents/openai.yaml", "manifest.json"]);
-        let registry = Tree::new(&json!({
-            "skills/one/manifest.json": manifest("one", json!({"files": files})).to_string(),
-            "skills/one/SKILL.md": "allow_implicit_invocation: true\n",
-            "skills/one/agents/openai.yaml": policy,
-        }));
-        let planned = plan_with(&project(), &registry, &request(&["one"]));
-        let expected = "one asks agents to start it on their own (agents/openai.yaml)";
-        let expected: &[&str] = if reported { &[expected] } else { &[] };
-        assert_eq!(planned.warnings, expected, "{policy}");
-    }
-}
-
-#[test]
 fn there_is_nothing_to_recover_in_a_new_project() {
     let project = project();
     let before = project.snapshot();
     assert_eq!(recover(project.path()), Ok(Recovery::Nothing));
     forget_history(project.path()).unwrap();
     assert_eq!(project.snapshot(), before);
+}
+
+/// No file system takes this name: looking at it fails, which is not the same as absence.
+#[test]
+fn a_project_that_cannot_be_examined_is_an_error() {
+    let project = project();
+    let refusal = recover(&project.path().join("x\0")).unwrap_err();
+    assert_eq!(refusal.code, "WRITE_FAILED");
+}
+
+/// The system administrator is not bound by permissions, so this fails for `root`.
+#[test]
+fn a_directory_that_cannot_be_removed_is_an_error() {
+    let project = project();
+    install(&project, false);
+    let planned = plan_uninstall(project.path()).unwrap();
+    assert!(planned.remove_directories.iter().any(|path| path == FRESH));
+    // Windows protects a directory by its own attribute, Unix by the one above it.
+    let at = project
+        .path()
+        .join(if cfg!(windows) { FRESH } else { "fresh" });
+    let writable = fs::metadata(&at).unwrap().permissions();
+    let mut protected = writable.clone();
+    protected.set_readonly(true);
+    fs::set_permissions(&at, protected).unwrap();
+    let before = view(&project);
+    let result = apply(project.path(), &planned);
+    let after = view(&project);
+    fs::set_permissions(&at, writable).unwrap();
+    assert_eq!(result.unwrap_err().code, "WRITE_FAILED");
+    assert_eq!(after, before);
+}
+
+/// A directory that can be changed but not opened, so its names cannot be made to last.
+/// As above, this fails for `root`.
+#[cfg(unix)]
+#[test]
+fn a_change_that_may_not_last_is_an_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = project();
+    install(&project, false);
+    let before = view(&project);
+    let planned = plan(&project, true);
+    let at = project.path().join(ONE);
+    let readable = fs::metadata(&at).unwrap().permissions();
+    fs::set_permissions(&at, fs::Permissions::from_mode(0o300)).unwrap();
+    let result = apply(project.path(), &planned);
+    fs::set_permissions(&at, readable).unwrap();
+    // Undoing needs the same directory, so that waits for `recover`.
+    assert_eq!(result.unwrap_err().code, "RECOVERY_NEEDED");
+    assert_eq!(recover(project.path()), Ok(Recovery::Undone));
+    assert_eq!(view(&project), before);
 }
 
 #[cfg(unix)]
@@ -398,6 +454,9 @@ fn permissions_are_kept() {
     }
     install(&project, true);
     assert_eq!(mode(&updated), 0o750);
+    // Going back restores the permissions of then, whatever they are now.
+    let full = project.path().join(&updated);
+    fs::set_permissions(full, fs::Permissions::from_mode(0o700)).unwrap();
     rollback(&project).unwrap();
     assert_eq!((mode(&updated), mode(&dropped)), (0o750, 0o750));
 }

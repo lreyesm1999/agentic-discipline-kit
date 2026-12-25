@@ -1,6 +1,7 @@
 ---
 name: handoff
 description: "Create a compact continuation record for another agent or session. Use when work must pause, context is near its limit, or responsibility moves while preserving decisions, repository state, evidence, and next actions."
+disable-model-invocation: true
 ---
 
 # Handoff

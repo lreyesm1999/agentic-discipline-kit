@@ -1,6 +1,7 @@
 ---
 name: writing-for-agents
 description: "Write or revise agent instructions, skills, policies, and handoff documents so scope, authority, triggers, resources, and verification are precise without wasting context. Use for AGENTS.md, SKILL.md, or comparable agent-facing material."
+disable-model-invocation: true
 ---
 
 # Writing for Agents

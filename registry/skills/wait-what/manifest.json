@@ -35,7 +35,7 @@
   ],
   "default_enabled": false,
   "file_hashes": {
-    "SKILL.md": "sha256:5ae1aaf1e1088b525245a911ab42d4dc255f813642df3a4fa6187f8cb81646b6",
+    "SKILL.md": "sha256:858e03fd0a8f61e52deadcec1653c0515a28f3819c01de87b6634e2051a39b74",
     "agents/openai.yaml": "sha256:07a89f4bbfc57258ccb8f93c6aa82687a4868c721a83fafb8de98866c4926f70"
   },
   "applicable_tasks": [
@@ -54,8 +54,8 @@
   ],
   "estimated_context_size": {
     "unit": "utf8-bytes-lf",
-    "entrypoint": 666,
-    "total": 666
+    "entrypoint": 697,
+    "total": 697
   },
   "mandatory_conditions": [
     "The user signalled confusion or asked for a clearer explanation."
@@ -67,6 +67,7 @@
     "license": "MIT",
     "modifications": [
       "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
       "manifest.json: catalogue fields added and $schema path changed"
     ],
     "lineage": [

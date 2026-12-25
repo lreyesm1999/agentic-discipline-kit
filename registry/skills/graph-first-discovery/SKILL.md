@@ -1,6 +1,7 @@
 ---
 name: graph-first-discovery
 description: "Navigate unfamiliar code with an available knowledge graph before text search. Use when locating symbols, tracing callers or callees, mapping architecture, or reducing broad repository scans."
+disable-model-invocation: true
 ---
 
 # Graph-first discovery

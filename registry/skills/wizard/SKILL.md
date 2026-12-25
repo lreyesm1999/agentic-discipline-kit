@@ -1,6 +1,7 @@
 ---
 name: wizard
 description: "Create a human-operated setup or cutover wizard for steps that require credentials, dashboards, approvals, migrations, or other actions the agent cannot safely perform. Use when reproducibility and guarded manual execution matter."
+disable-model-invocation: true
 ---
 
 # Wizard

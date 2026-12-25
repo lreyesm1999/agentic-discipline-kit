@@ -1,6 +1,7 @@
 ---
 name: context-efficiency
 description: "Coordinate token-efficient agent work across skill discovery, graph retrieval, runtime compression, and handoffs. Use when context size, tool-output volume, or repeated instructions are slowing work."
+disable-model-invocation: true
 ---
 
 # Context efficiency

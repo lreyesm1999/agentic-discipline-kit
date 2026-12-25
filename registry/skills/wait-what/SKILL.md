@@ -1,6 +1,7 @@
 ---
 name: wait-what
 description: "Pause and re-explain the immediately preceding answer when it did not land. Use when the user signals confusion or asks for a clearer re-pitch; do not expand the scope or continue the prior task automatically."
+disable-model-invocation: true
 ---
 
 # Wait What

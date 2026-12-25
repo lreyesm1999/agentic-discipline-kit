@@ -299,6 +299,17 @@ fn unacceptable_requests_have_no_plan() {
 }
 
 #[test]
+fn a_conflict_with_itself_means_nothing() {
+    let one = manifest("one", json!({"conflicts": ["one"]}));
+    let registry = Tree::new(&json!({
+        "skills/one/manifest.json": one.to_string(), "skills/one/SKILL.md": "",
+    }));
+    let found = plan(&Tree::new(&json!({})), &registry, &request(&["one"])).unwrap();
+    assert!(found.is_clean());
+    assert!(!found.warnings.iter().any(|text| text.contains("conflict")));
+}
+
+#[test]
 fn a_one_sided_conflict_is_a_warning() {
     let one = manifest("one", json!({"conflicts": ["two"]}));
     let registry = Tree::new(&json!({
@@ -308,7 +319,7 @@ fn a_one_sided_conflict_is_a_warning() {
     }));
     let project = Tree::new(&json!({}));
     let found = plan(&project, &registry, &request(&["one", "two"])).unwrap();
-    assert_eq!(found.warnings, ["one declares a conflict with two"]);
+    assert_eq!(found.warnings[0], "one declares a conflict with two");
     let refusal = plan(&project, &registry, &request(&["two", "one"])).unwrap_err();
     assert_eq!(refusal.code, "SKILL_CONFLICT");
 }

@@ -2,7 +2,7 @@
 
 Una skill es un texto de guía para un agente. Este catálogo reúne skills opcionales, separadas de las 20 disciplinas de ADK (`skills/`).
 
-- **Ninguna está activa por defecto.** Que una skill esté aquí no la instala ni la activa: alguien tiene que elegirla.
+- **Ninguna se instala sola.** Que una skill esté aquí no la instala: alguien tiene que elegirla. Una vez instalada, si puede activarse sola depende del agente (ver [Activación](#activación)).
 - **Ninguna está medida.** No sabemos todavía si mejoran el resultado de un agente. Por eso `evaluation_results` está vacío en todas.
 - **El texto externo no es de confianza** hasta que una persona lo lee y pasa las comprobaciones. Una skill no da permisos, no cambia estados de ADK y no cuenta como evidencia.
 
@@ -45,7 +45,20 @@ El esquema acepta un manifiesto de SkillMesh 1.1.0 tal cual. Para entrar en este
 
 `applicable_tasks`, `risk_levels` y `mandatory_conditions` se escribieron para ADK a partir del texto de cada skill. Son un juicio, no una medición.
 
-El único cambio en los archivos copiados es `allow_implicit_invocation`, que pasa de `true` a `false` en `agents/openai.yaml`. Ese ajuste solo lo lee Codex; en otros agentes, una skill instalada puede activarse sola.
+Los archivos copiados solo tienen dos cambios, y los dos sirven para que el agente no active la skill por su cuenta. El texto de las skills no cambia.
+
+## Activación
+
+| Agente | Qué ajuste obedece | ¿Puede activar solo una skill de este catálogo? |
+| --- | --- | --- |
+| Claude Code | `disable-model-invocation: true` en `SKILL.md` | No, según su documentación |
+| Cursor | `disable-model-invocation: true` en `SKILL.md` | No, según su documentación |
+| Codex | `allow_implicit_invocation: false` en `agents/openai.yaml` | No, según su documentación. Ignora el ajuste de `SKILL.md` |
+| Antigravity | Ninguno documentado | **Sí** |
+
+Se consultó el 2026-12-24 y no se ha probado en los agentes. Un agente puede leer también carpetas de otro: Cursor lee `.claude/skills`, y Antigravity lee `.agents/skills`, la carpeta de Codex. Por eso `adk skills install` mira la carpeta de destino y avisa en el plan de cada caso que no queda desactivado.
+
+`default_enabled: false` es una declaración del catálogo. Ningún agente la lee.
 
 ## Cómo entra una skill
 
@@ -53,7 +66,8 @@ El único cambio en los archivos copiados es `allow_implicit_invocation`, que pa
 2. Comprobar que la licencia permite publicarla y añadir su aviso a `NOTICE` si hace falta.
 3. Comprobar que no contiene claves, datos personales, rutas locales ni nombres de proyectos privados.
 4. Copiarla en `skills/<id>/` y escribir el manifiesto. El id no puede empezar por `agentic-`, que está reservado.
-5. Comprobar que sus dependencias ya están en el catálogo.
-6. Ejecutar `python -m pytest tests/test_skill_registry.py`.
+5. Desactivar que se active sola: `disable-model-invocation: true` en `SKILL.md` y `allow_implicit_invocation: false` en `agents/openai.yaml`.
+6. Comprobar que sus dependencias ya están en el catálogo.
+7. Ejecutar `python -m pytest tests/test_skill_registry.py`.
 
 La prueba no puede detectar información privada ni instrucciones dañinas. Esa revisión la hace una persona.

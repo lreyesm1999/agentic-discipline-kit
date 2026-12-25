@@ -36,7 +36,7 @@
   ],
   "default_enabled": false,
   "file_hashes": {
-    "SKILL.md": "sha256:74f6c7c53c2a0c14e3c5c860229978ceb8ef970af06bb700960264364b931d5f",
+    "SKILL.md": "sha256:58358ca660eecdd13fa8db5395b88035db632e8dee2dbb9fb6115c9d7aac5950",
     "agents/openai.yaml": "sha256:750975419c4e90281c184532ab09197383748ee2d78485efa68fb8e170c2cde6"
   },
   "applicable_tasks": [
@@ -56,8 +56,8 @@
   ],
   "estimated_context_size": {
     "unit": "utf8-bytes-lf",
-    "entrypoint": 1027,
-    "total": 1027
+    "entrypoint": 1058,
+    "total": 1058
   },
   "mandatory_conditions": [
     "Running the wizard has separate user authorization.",
@@ -70,6 +70,7 @@
     "license": "MIT",
     "modifications": [
       "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
       "manifest.json: catalogue fields added and $schema path changed"
     ],
     "lineage": [

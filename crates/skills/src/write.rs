@@ -136,7 +136,7 @@ pub(crate) fn replace(
     expected: Option<&str>,
 ) -> Result<(), SkillError> {
     let mut content = content.clone();
-    if content.mode.is_none() && expected.is_some() {
+    if content.mode.is_none() {
         content.mode = mode(&root.join(path));
     }
     create(root, temporary, &content)?;

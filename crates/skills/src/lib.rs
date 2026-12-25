@@ -11,6 +11,7 @@
 //! recorded answers of the original. Where this crate refuses more than the original did,
 //! the comment on the check says why.
 
+mod activation;
 pub mod apply;
 pub mod audit;
 pub mod catalog;

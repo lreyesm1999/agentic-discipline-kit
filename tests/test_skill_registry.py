@@ -163,7 +163,11 @@ def _activation_problems(registry: Path) -> list[str]:
         if manifest.get("default_enabled") is not False:
             problems.append(f"{folder}: enabled by default")
         if "allow_implicit_invocation: false" not in agent:
-            problems.append(f"{folder}: implicit invocation allowed")
+            problems.append(f"{folder}: implicit invocation allowed in Codex")
+        entry = (registry / "skills" / folder / manifest["entrypoint"]).read_text("utf-8")
+        frontmatter = entry.split("\n---\n")[0].splitlines()
+        if "disable-model-invocation: true" not in frontmatter:
+            problems.append(f"{folder}: implicit invocation allowed in Claude Code and Cursor")
     return problems
 
 
@@ -174,7 +178,10 @@ def _declaration_problems(registry: Path) -> list[str]:
         entry = (registry / "skills" / folder / manifest["entrypoint"]).read_text("utf-8")
         if manifest["supported_agents"] != manifest["compatibility"]["agents"]:
             problems.append(f"{folder}: supported agents differ")
-        header = f'---\nname: {folder}\ndescription: "{manifest["description"]}"\n---\n'
+        header = (
+            f'---\nname: {folder}\ndescription: "{manifest["description"]}"\n'
+            "disable-model-invocation: true\n---\n"
+        )
         if not entry.startswith(header):
             problems.append(f"{folder}: frontmatter differs from the manifest")
         for source in manifest["provenance"]["lineage"]:
@@ -286,7 +293,12 @@ def test_undeclared_origin_measurement_and_activation_are_reported(copy: Path) -
     agent = copy / "skills/triage/agents/openai.yaml"
     agent.write_text("policy:\n  allow_implicit_invocation: true\n", encoding="utf-8")
     assert len(_schema_problems(copy)) == 1
+    # In the text, the same words protect nothing.
+    entry = copy / "skills/wizard/SKILL.md"
+    field = "disable-model-invocation: true\n"
+    entry.write_text(entry.read_text("utf-8").replace(field, "") + field, encoding="utf-8")
     assert sorted(_activation_problems(copy)) == [
         "teach: enabled by default",
-        "triage: implicit invocation allowed",
+        "triage: implicit invocation allowed in Codex",
+        "wizard: implicit invocation allowed in Claude Code and Cursor",
     ]

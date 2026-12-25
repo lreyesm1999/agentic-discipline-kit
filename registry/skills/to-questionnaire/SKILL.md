@@ -1,6 +1,7 @@
 ---
 name: to-questionnaire
 description: "Convert unresolved decisions into a short questionnaire another person can answer without reconstructing the entire project. Use when progress depends on product, policy, domain, or operational choices outside the current agent's authority."
+disable-model-invocation: true
 ---
 
 # To Questionnaire

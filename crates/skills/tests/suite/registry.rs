@@ -23,17 +23,33 @@ fn every_catalogue_skill_can_be_planned() {
     assert_eq!(catalog.alias_errors(), Vec::<String>::new());
 
     let project = Tree::new(&json!({}));
-    let request = InstallRequest {
-        skills: ids.clone(),
-        preset: None,
-        destinations: vec![".agents/skills".into()],
-        overrides: None,
-        source: Source::bundled(),
-        approval: None,
+    let antigravity = |root: &str| {
+        format!(
+            "Antigravity can start the skills in {root} on its own: \
+             it has no known way to turn that off"
+        )
     };
-    let plan = plan_install(project.path(), &registry, &catalog, &request).unwrap();
-    assert!(plan.is_clean() && plan.warnings.is_empty());
-    assert_eq!(plan.skills.len(), ids.len());
+    // No agent that can be told to leave our skills alone starts one unasked.
+    for (root, warnings) in [
+        (".claude/skills", vec![]),
+        (".cursor/skills", vec![]),
+        (".codex/skills", vec![]),
+        (".agents/skills", vec![antigravity(".agents/skills")]),
+        (".agent/skills", vec![antigravity(".agent/skills")]),
+    ] {
+        let request = InstallRequest {
+            skills: ids.clone(),
+            preset: None,
+            destinations: vec![root.into()],
+            overrides: None,
+            source: Source::bundled(),
+            approval: None,
+        };
+        let plan = plan_install(project.path(), &registry, &catalog, &request).unwrap();
+        assert!(plan.is_clean());
+        assert_eq!(plan.warnings, warnings);
+        assert_eq!(plan.skills.len(), ids.len());
+    }
 
     let audit = audit_context(&registry, &catalog, &ids, &AuditOptions::default()).unwrap();
     assert_eq!(audit.skills.len(), ids.len());

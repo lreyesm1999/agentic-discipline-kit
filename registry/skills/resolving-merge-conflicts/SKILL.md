@@ -1,6 +1,7 @@
 ---
 name: resolving-merge-conflicts
 description: "Resolve Git merge or rebase conflicts by reconstructing both sides' intent, preserving compatible behavior, and verifying the combined result. Use only when a merge or rebase is actually in progress or requested."
+disable-model-invocation: true
 ---
 
 # Resolving Merge Conflicts
