@@ -485,7 +485,7 @@ fn text_and_front_matter() {
         "# Title",
         "body",
         "ß",
-        "ǆ",
+        "é",
         "it's",
         "\t",
         "\u{200b}",

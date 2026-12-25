@@ -30,6 +30,7 @@
 //!   looked up, `(?t)` is accepted with any pattern, and at most 200 groups may be nested.
 //! - A `NaN` time limit of a gate is refused.
 //! - `repr` and `isprintable` follow the Unicode tables of the Rust libraries.
+//! - `title` gives the upper case of a letter such as `ǆ`, which has a title case of its own.
 //!
 //! Files:
 //! - Every file is written beside its place and then renamed, so none is ever half written.

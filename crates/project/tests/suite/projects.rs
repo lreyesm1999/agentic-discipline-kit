@@ -36,6 +36,9 @@ impl Drop for Scratch {
 fn write(root: &Path, name: &str, content: impl AsRef<[u8]>) {
     let path = root.join(name);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
+    if path.is_dir() {
+        fs::remove_dir_all(&path).unwrap();
+    }
     fs::write(path, content).unwrap();
 }
 
