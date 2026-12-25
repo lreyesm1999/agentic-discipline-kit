@@ -15,7 +15,7 @@ En cada una, `repo/` es lo que recibe el agente, `request.md` es la petición, `
 
 ## Contextos
 
-`context.txt` es lo que imprime `adk context --role backend-implementer` para una tarea creada con `agentic work start` y la petición, en una copia de `repo/`. Al crear la tarea se excluyeron los archivos que instala ADK, porque la versión 2.1.0 los confunde con el alcance de la petición. Un agente de verdad se encontraría hoy con esa pregunta.
+`context.txt` es lo que imprime `adk context --role backend-implementer` para una tarea creada con `agentic work start` y la petición, en una copia de `repo/`. La versión 2.1.0 se detiene en tres de las cuatro peticiones; hace falta el arreglo de `agentic work start` que figura en el CHANGELOG.
 
 ## Ejecutarlo
 

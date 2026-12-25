@@ -334,19 +334,34 @@ def test_the_next_ready_task_is_one_the_plane_would_let_start(plane: Any) -> Non
     assert ready["id"] == first
 
 
-def test_index_search_asks_for_eight_code_hits_and_keeps_twelve(plane: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_index_search_uses_eight_code_hits_a_word_and_keeps_twelve(
+    plane: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     calls: list[dict[str, Any]] = []
 
     def query(**kwargs: Any) -> list[dict[str, str]]:
         calls.append(kwargs)
-        return [{"path": f"src/f{index}.py"} for index in range(13)]
+        return [{"path": f"{kwargs['text']}/f{index}.py"} for index in range(9)]
 
     monkeypatch.setattr(plane.knowledge, "query", query)
-    found = work._from_knowledge(plane, "compute_total", {f"src/f{index}.py" for index in range(13)})
+    known = {f"{word}/f{index}.py" for word in ("one", "two") for index in range(9)}
 
-    assert calls[0]["graph"] == "code"
-    assert calls[0]["limit"] == 8
-    assert len(found) == 12
+    assert work._from_knowledge(plane, "one", known) == [f"one/f{i}.py" for i in range(8)]
+    assert calls == [{"text": "one", "graph": "code", "limit": 500}]
+    assert work._from_knowledge(plane, "one two", known) == [
+        *(f"one/f{i}.py" for i in range(8)),
+        *(f"two/f{i}.py" for i in range(4)),
+    ]
+
+
+def test_what_the_kit_installs_is_not_a_guess_and_takes_no_place(
+    plane: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kit = [f".agentic/skills/{index}/SKILL.md" for index in range(20)]
+    hits = [*kit, "AGENTS.md", "src/app.py"]
+    monkeypatch.setattr(plane.knowledge, "query", lambda **_: [{"path": path} for path in hits])
+
+    assert work._from_knowledge(plane, "orders", set(hits)) == ["src/app.py"]
 
 
 def test_a_trailing_slash_on_a_protected_directory_still_covers_its_children(plane: Any) -> None:
