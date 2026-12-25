@@ -836,9 +836,13 @@ const DAMAGES: [Damage; 47] = [
         sql(root, "DELETE FROM records WHERE kind = 'policy'")
     }),
     ("another place", |root| {
+        // With its drive: a path without one is read from the folder of each process.
+        let other = if cfg!(windows) { "C:/other" } else { "/other" };
         sql(
             root,
-            "UPDATE records SET payload = replace(payload, '\"root\":\"', '\"root\":\"/other')",
+            &format!(
+                "UPDATE records SET payload = replace(payload, '\"root\":\"', '\"root\":\"{other}')"
+            ),
         );
     }),
     ("never indexed", |root| {

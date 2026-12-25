@@ -1724,8 +1724,8 @@
     },
     {
       "path": "crates/project/tests/suite/projects.rs",
-      "sha256": "71cd441f5329b1ed3097e1ad57c7b638becf52fdb75635c14a9a3d8a44daf636",
-      "bytes": 41238
+      "sha256": "bb3e74bc9e39a461b3e142d2c88d397bc58af0bbec1013e67ab349374ff03cef",
+      "bytes": 41437
     },
     {
       "path": "crates/skills/Cargo.lock",
