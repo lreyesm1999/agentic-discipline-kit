@@ -1,6 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
+  "generated_at_utc": "2026-12-25T23:55:16.892169+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -4929,8 +4930,8 @@
     },
     {
       "path": "tests/control/test_work_scope.py",
-      "sha256": "0313c9160373839f81ef96c698e482ee39938efa75760ec0c50ec829a11e617d",
-      "bytes": 12229
+      "sha256": "aaa8723d16a1c612452c770e14555a33b6025bcfbcd03331f4b01b21e8095f66",
+      "bytes": 15758
     },
     {
       "path": "tests/control/test_workspace_records.py",

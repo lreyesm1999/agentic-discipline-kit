@@ -54,6 +54,13 @@ def _start(plane: Any, request: str = "Change shop/orders.py") -> tuple[str, str
     return started["task"]["id"], str(started["session"])
 
 
+def _change(plane: Any, task: str, fields: dict[str, Any], without: tuple[str, ...] = ()) -> None:
+    stored = plane.store.get(task, "task")
+    kept = {k: v for k, v in stored.items() if k not in without}
+    with plane.store.transaction():
+        plane.store.put("task", {**kept, **fields}, expected=stored["version"])
+
+
 def _refuses(code: str, call: Any, *args: Any) -> str:
     with pytest.raises(ControlError) as caught:
         call(*args)
@@ -134,6 +141,39 @@ def test_a_file_that_was_there_is_never_added_by_itself(plane: Any, name: str) -
     assert "scope_changes" not in plane.store.get(task, "task")
 
 
+def test_every_file_outside_the_scope_is_named(plane: Any) -> None:
+    task, session = _start(plane)
+    _put(plane.root, "loose.py")
+    _put(plane.root, "web/latest.py")
+    message = _refuses("SCOPE_EXCEEDED", work.verify, plane, task, session)
+    assert message.startswith("Changes outside task scope: loose.py, web/latest.py. Undo them")
+
+
+def test_the_neighbours_are_those_of_the_same_folder(plane: Any) -> None:
+    _put(plane.root, "web/deep/form.py")
+    task, session = _start(plane, "Change web/deep/form.py")
+    _put(plane.root, "web/deep/field.py")
+    work._admit_new_files(plane, task, session)
+    assert plane.store.get(task, "task")["scope"] == ["web/deep/form.py", "web/deep/field.py"]
+    _put(plane.root, "web/latest.py")
+    assert "web/latest.py" in _refuses("SCOPE_EXCEEDED", work.verify, plane, task, session)
+
+
+def test_a_link_that_was_there_is_not_a_new_file(plane: Any) -> None:
+    task, session = _start(plane)
+    _change(plane, task, {"initial_links": {"shop/refunds.py": "link"}})
+    _put(plane.root, "shop/refunds.py")
+    assert "shop/refunds.py" in _refuses("SCOPE_EXCEEDED", work.verify, plane, task, session)
+
+
+def test_a_task_from_before_files_were_recorded_takes_nothing_in(plane: Any) -> None:
+    task, session = _start(plane)
+    _change(plane, task, {}, without=("initial_files", "initial_links"))
+    _put(plane.root, "shop/refunds.py")
+    work._admit_new_files(plane, task, session)
+    assert plane.store.get(task, "task")["scope"] == ["shop/orders.py"]
+
+
 def test_a_new_file_in_the_root_of_a_project_is_not_a_neighbour(plane: Any) -> None:
     task, session = _start(plane, "Change pyproject.toml")
     _put(plane.root, "extra.py")
@@ -175,6 +215,12 @@ def test_widening_is_recorded_with_its_reason_and_lets_the_work_finish(plane: An
     assert widened["budget"]["max_files"] == files + 2
     entry = {"paths": ["shop/mail.py", "web"], "reason": "a refund sends a mail"}
     assert plane.store.get(task, "task")["scope_changes"] == [entry]
+    written, recorded = plane.store.db.execute(
+        "SELECT actor, action FROM events WHERE action IN ('task.write', 'work.widen')"
+        " ORDER BY seq DESC LIMIT 2"
+    ).fetchall()[::-1]
+    assert (written[1], recorded[1]) == ("task.write", "work.widen")
+    assert written[0] == recorded[0]
     rows = plane.store.db.execute(
         "SELECT actor, payload FROM events WHERE action='work.widen'"
     ).fetchall()
@@ -205,9 +251,21 @@ def test_widening_is_recorded_with_its_reason_and_lets_the_work_finish(plane: An
 def test_what_cannot_be_added(plane: Any, code: str, paths: list[str], reason: str) -> None:
     task, session = _start(plane)
     message = _refuses(code, work.widen, plane, task, session, paths, reason)
-    if code == "PROTECTED_CHANGE":
-        assert message == "Protected contracts cannot be added: policies/risk.md"
+    said = {
+        "REASON_REQUIRED": "Say why the task needs these paths",
+        "PROTECTED_CHANGE": "Protected contracts cannot be added: policies/risk.md",
+    }
+    if paths in ([], ["."]):
+        assert message == "Name the files or directories to add"
+    assert message == said.get(code, message)
     assert plane.store.get(task, "task")["scope"] == ["shop/orders.py"]
+
+
+def test_every_protected_contract_is_named(plane: Any) -> None:
+    task, session = _start(plane)
+    paths = ["policies/risk.md", "policies/other.md"]
+    message = _refuses("PROTECTED_CHANGE", work.widen, plane, task, session, paths, "why")
+    assert message.endswith("cannot be added: policies/other.md, policies/risk.md")
 
 
 def test_a_schema_without_obligations_has_no_plan_to_update(
@@ -235,8 +293,13 @@ def test_a_task_without_a_plan_gets_none_from_widening(plane: Any) -> None:
 def test_only_the_owner_of_work_in_progress_widens_it(plane: Any) -> None:
     task, session = _start(plane)
     _refuses("UNAUTHORIZED", work.widen, plane, task, "someone else", ["web"], "why")
+    said = "Only the scope of a task that is being worked on can be widened"
+    _change(plane, task, {"active_run": "RUN-1"})
+    args = (plane, task, session, ["web"], "why")
+    assert _refuses("INVALID_TRANSITION", work.widen, *args) == said
+    _change(plane, task, {"active_run": None})
     work.verify(plane, task, session)
-    _refuses("INVALID_TRANSITION", work.widen, plane, task, session, ["web"], "why")
+    assert _refuses("INVALID_TRANSITION", work.widen, *args) == said
 
 
 def test_a_failed_check_can_be_repaired_in_another_file(
@@ -260,10 +323,21 @@ def test_what_another_agent_works_on_cannot_be_added(plane: Any) -> None:
         rival = plane.store.put("task", {**kept, "scope": ["web/pages.py"]})
         lease = {"task_id": rival["id"], "agent_id": "x", "expires_at": 0, "state": "ACTIVE"}
         active = plane.store.put("lease", lease)
-    _refuses("PARALLEL_CONFLICT", work.widen, plane, task, session, ["web"], "why")
+    message = _refuses("PARALLEL_CONFLICT", work.widen, plane, task, session, ["web"], "why")
+    assert message == "Another agent is working on these paths"
+    apart = work.widen(plane, task, session, ["shop/mail.py"], "nobody else is there")
+    assert apart["added"] == ["shop/mail.py"]
     with plane.store.transaction():
         plane.store.put("lease", {**active, "state": "ENDED"}, expected=active["version"])
     assert work.widen(plane, task, session, ["web"], "why")["added"] == ["web"]
+
+
+def test_a_lease_of_something_that_is_not_a_task_is_refused(plane: Any) -> None:
+    task, session = _start(plane)
+    with plane.store.transaction():
+        lease = {"agent_id": "x", "expires_at": 0, "state": "ACTIVE"}
+        plane.store.put("lease", {**lease, "task_id": plane.authenticate(session)["id"]})
+    _refuses("NOT_FOUND", work.widen, plane, task, session, ["web"], "why")
 
 
 # --- where an agent meets it --------------------------------------------------------------
