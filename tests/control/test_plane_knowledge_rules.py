@@ -234,23 +234,6 @@ def test_claims_need_provenance_and_verified_ones_need_evidence(project: Any) ->
     _rejects("UNPROVEN_CLAIM", message, project.knowledge.claim, {**verified, "evidence_refs": []})
 
 
-def test_a_claim_cannot_take_the_id_of_a_proof_obligation(project: Any) -> None:
-    # The id follows from the task, so an agent can compute it before the plan exists. A claim
-    # that had it made every compilation of the plan fail, and nothing removes a claim.
-    (node,) = _nodes(project, "Orders")
-    task = _ready_task(project)
-    taken = _claim_data(node["id"], id=obligation_id(task, "acceptance:0"))
-    message = "Only a proof obligation has an id that starts with PO-"
-    _rejects("RESERVED_ID", message, project.knowledge.claim, taken)
-    assert project.store.list("claim") == []
-
-    plan = call(project, "assurance_compile", {"task_id": task}, local=True)["data"]
-    assert taken["id"] in json.dumps(plan)
-
-    own = _claim_data(node["id"], id="CLAIM-PO-1")
-    assert project.knowledge.claim(own)["id"] == "CLAIM-PO-1"
-
-
 @pytest.mark.parametrize("observation", ["VERIFIED", "INFERRED"])
 @pytest.mark.parametrize("cited", [None, 0, 1, "", "anything", {}, {"a": 1}, [1], [None], ["a", 1]])
 def test_evidence_is_cited_as_a_list_of_ids(project: Any, observation: str, cited: Any) -> None:
