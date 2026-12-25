@@ -496,7 +496,7 @@
       ],
       "status": "PLANNED",
       "blockers": [],
-      "next_action": "The owner sets the budget and the model of the pilot in benchmarks/agent_trial; repeat the Observer measurement on an idle machine"
+      "next_action": "The owner sets the budget and the model of the pilot in benchmarks/agent_trial; decide whether the 2 % goal of the Observer is kept, after two inconclusive measurements"
     },
     {
       "id": "ADK3-510",
