@@ -36,6 +36,9 @@ impl Drop for Scratch {
 fn write(root: &Path, name: &str, content: impl AsRef<[u8]>) {
     let path = root.join(name);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
+    if path.is_dir() {
+        fs::remove_dir_all(&path).unwrap();
+    }
     fs::write(path, content).unwrap();
 }
 
@@ -268,8 +271,10 @@ fn state(path: &Path) -> String {
 /// name of the project itself stays: it may be written in more than one way.
 fn neutral(text: &str, root: &Path) -> String {
     let place = root.parent().unwrap().to_string_lossy();
-    // Inside JSON, a `\\` is doubled.
-    text.replace(&place.replace('\\', "\\\\"), "<place>")
+    // Each layer of quotes, `repr` and JSON, doubles every `\\`.
+    let once = place.replace('\\', "\\\\");
+    text.replace(&once.replace('\\', "\\\\"), "<place>")
+        .replace(&once, "<place>")
         .replace(&*place, "<place>")
 }
 

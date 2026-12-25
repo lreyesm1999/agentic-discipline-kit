@@ -1,7 +1,7 @@
 //! `validation.py`: documents, their schemas and the quality configuration.
 
 use crate::error::{Error, Result, agentic};
-use crate::files::{decode_file, os, show};
+use crate::files::{decode_file, opened, show};
 use crate::json::{Json, loads};
 use crate::text::str_repr;
 use crate::{payload, regex_syntax, schema};
@@ -21,7 +21,7 @@ pub fn load_json(path: &Path, label: &str) -> Result<Json> {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             return agentic(format!("{label} not found: {}", show(path)));
         }
-        other => other.map_err(os(path))?,
+        other => other.map_err(opened(path))?,
     };
     match loads(&decode_file(&bytes)?) {
         Err(invalid) => agentic(format!(
