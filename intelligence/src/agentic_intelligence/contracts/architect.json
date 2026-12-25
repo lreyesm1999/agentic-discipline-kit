@@ -1,0 +1,1 @@
+{"name":"architect","required_types":["requirement","decision","constraint"],"optional_types":["pattern","anti_pattern","risk","evidence"],"excluded_types":["raw_source"],"min_confidence":0.6,"min_applicability":0.55,"max_tokens":7000,"max_depth":4}

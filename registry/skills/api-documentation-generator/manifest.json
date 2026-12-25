@@ -1,0 +1,85 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "api-documentation-generator",
+  "name": "API Documentation Generator",
+  "version": "2.0.0",
+  "description": "Generate or synchronize OpenAPI and human-readable REST API documentation from verified implementation behavior. Use after endpoint or contract changes, or when an API reference is incomplete or stale.",
+  "category": "documentation",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "fastapi",
+    "openapi"
+  ],
+  "dependencies": [
+    "documentation",
+    "api-design"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "documentation",
+    "api",
+    "openapi"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:3a8a4cb3c83aa121f1b83798e5b72bbc05b69303a0e7ee889650d1197f10ea45",
+    "agents/openai.yaml": "sha256:44350e60201d41f17d28e5a31b6b12bd62b36898041213d13c88db0cc7323a9f"
+  },
+  "applicable_tasks": [
+    "updating OpenAPI and REST documentation"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1612,
+    "total": 1612
+  },
+  "mandatory_conditions": [
+    "Unimplemented behavior is not documented as supported.",
+    "Credentials and protected data stay out of the examples."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/api-documentation-generator",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

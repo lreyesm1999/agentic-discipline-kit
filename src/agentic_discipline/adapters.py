@@ -464,6 +464,18 @@ ADAPTERS = {
 }
 
 
+# Files at a fixed path that the kit writes, or keeps a block in.
+INSTALLED = {"AGENTS.md", "GEMINI.md", ".github/copilot-instructions.md", "agentic.config.json"}
+
+
+def is_installed(path: str) -> bool:
+    """Whether the kit put this file of an adopting project there, rather than the project."""
+
+    first, *rest = path.split("/")
+    generated = any(part.startswith(GENERATED_PREFIX) for part in rest)
+    return path in INSTALLED or first == ".agentic" or (first in MARKERS.values() and generated)
+
+
 def resolve_adapters(names: Iterable[str]) -> list[str]:
     """Map aliases onto their dialect and drop duplicates, preserving order."""
 

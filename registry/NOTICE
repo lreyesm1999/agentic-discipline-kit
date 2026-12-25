@@ -1,0 +1,172 @@
+ADK skill registry - notices
+
+The skills in this folder come from SkillMesh at commit
+3b5ee01527126d80dcf3c07f93082ecbef24b961, distributed under the MIT License.
+Every manifest records its origin, commit, licence and changes.
+
+--------------------------------------------------------------------------------
+mattpocock/skills (MIT)
+https://github.com/mattpocock/skills
+Release v1.2.3, commit 84fdeffd12f2ee307994d1eb6feb48173b6e0502
+
+These skills descend from that project and were later rewritten:
+
+  - codebase-design
+  - decision-interview
+  - domain-modeling
+  - handoff
+  - prototype
+  - research
+  - resolving-merge-conflicts
+  - systematic-debugging
+  - teach
+  - test-driven-development
+  - to-questionnaire
+  - to-spec
+  - to-tickets
+  - triage
+  - wait-what
+  - wayfinder
+  - wizard
+  - writing-for-agents
+
+Original notice:
+
+MIT License
+
+Copyright (c) 2026 Matt Pocock
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+DietrichGebert/ponytail (MIT)
+https://github.com/DietrichGebert/ponytail
+Release v4.8.4, commit 16f29800fd2681bdf24f3eb4ccffe38be3baec6b
+
+engineering-simplicity descends from that project and was later rewritten.
+
+Original notice:
+
+MIT License
+
+Copyright (c) 2026 DietrichGebert
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+vudovn/ag-kit (MIT)
+https://github.com/vudovn/ag-kit
+Release v2026.8.31, commit 549ba3dc2eb1d40fccb5b6d792eba4101c80cd69
+
+The script of i18n-localization shares a small part of its text with the one in
+that project.
+
+Original notice:
+
+MIT License
+
+Copyright (c) 2026 VUDOVN
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+obra/superpowers (MIT)
+https://github.com/obra/superpowers
+Reviewed at commit 522986dabe61efd8bee711a6ffe30df679cf6195
+
+systematic-debugging and test-driven-development follow the structure and ideas
+of the skills of the same name in that project, written in other words.
+
+Original notice:
+
+MIT License
+
+Copyright (c) 2025 Jesse Vincent
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+Headroom (Apache License 2.0)
+https://github.com/headroomlabs-ai/headroom
+
+The skill headroom-runtime describes how to use Headroom, a separate program.
+SkillMesh consulted that project to write it. No Headroom code is included here,
+and Headroom is not installed or required by ADK.
+Licence text: https://www.apache.org/licenses/LICENSE-2.0
+
+--------------------------------------------------------------------------------
+Projects consulted for the UI skills
+
+SkillMesh consulted these projects to write design-evidence-loop,
+ui-experience-forge and ui-design. None of their files is included here.
+
+  - https://github.com/leonxlnx/taste-skill (MIT)
+  - https://github.com/pbakaus/impeccable (Apache-2.0)
+  - https://github.com/VoltAgent/awesome-design-md (MIT)
+  - https://github.com/img2threejs/img2threejs (Apache-2.0)
+  - https://github.com/nextlevelbuilder/ui-ux-pro-max-skill (MIT)
+  - https://playwright.dev/agent-cli/introduction

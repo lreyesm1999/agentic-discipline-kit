@@ -1,0 +1,7 @@
+interface:
+  display_name: "Wayfinder"
+  short_description: "Map large work into decisions and checkpoints"
+  default_prompt: "Use $wayfinder to map this large initiative into decisions, slices, and checkpoints."
+
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,86 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "triage",
+  "name": "Triage",
+  "version": "2.0.0",
+  "description": "Classify an issue, report, or external change by validity, impact, reproducibility, ownership, urgency, and next action. Use when incoming work needs evidence-backed routing before planning or implementation.",
+  "category": "workflow",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "triage",
+    "issues",
+    "routing"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:e5735105aa9077f964b84b00d3ffacdecf741512760cf3db8197d9fbd2be742b",
+    "agents/openai.yaml": "sha256:0d99a85ef3b86cdd2ec0eeb501d6f40fde1373101c78b28f202009d075701b0d"
+  },
+  "applicable_tasks": [
+    "classifying issues, reports or external changes"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 952,
+    "total": 952
+  },
+  "mandatory_conditions": [
+    "The work is not implemented during triage.",
+    "Sensitive report details are not exposed in public artifacts."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/triage",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

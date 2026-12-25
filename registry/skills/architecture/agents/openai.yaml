@@ -1,0 +1,7 @@
+interface:
+  display_name: "Software Architecture"
+  short_description: "Plan a software change through explicit boundaries, data..."
+  default_prompt: "Use $architecture to help with this software architecture task."
+
+policy:
+  allow_implicit_invocation: false

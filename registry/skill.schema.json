@@ -1,0 +1,367 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ADK skill manifest",
+  "description": "Accepts a SkillMesh 1.1.0 manifest as it is. A manifest that declares any catalogue field must declare them all; every entry of this registry does.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "version",
+    "description",
+    "category",
+    "entrypoint",
+    "dependencies",
+    "conflicts",
+    "files"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "default_enabled",
+        "file_hashes",
+        "applicable_tasks",
+        "supported_agents",
+        "risk_levels",
+        "estimated_context_size",
+        "mandatory_conditions",
+        "provenance",
+        "evaluation_results"
+      ]
+    },
+    {
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "default_enabled"
+            ]
+          },
+          {
+            "required": [
+              "file_hashes"
+            ]
+          },
+          {
+            "required": [
+              "applicable_tasks"
+            ]
+          },
+          {
+            "required": [
+              "supported_agents"
+            ]
+          },
+          {
+            "required": [
+              "risk_levels"
+            ]
+          },
+          {
+            "required": [
+              "estimated_context_size"
+            ]
+          },
+          {
+            "required": [
+              "mandatory_conditions"
+            ]
+          },
+          {
+            "required": [
+              "provenance"
+            ]
+          },
+          {
+            "required": [
+              "evaluation_results"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "$ref": "#/$defs/skillId"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "category": {
+      "enum": [
+        "backend",
+        "delivery",
+        "documentation",
+        "engineering",
+        "frontend",
+        "performance",
+        "planning",
+        "quality",
+        "security",
+        "workflow"
+      ]
+    },
+    "entrypoint": {
+      "$ref": "#/$defs/relativePath"
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agents",
+        "platforms"
+      ],
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "technologies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/skillId"
+      },
+      "uniqueItems": true
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/skillId"
+      },
+      "uniqueItems": true
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relativePath"
+      },
+      "uniqueItems": true,
+      "minItems": 2
+    },
+    "sourceRepositories": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "default_enabled": {
+      "description": "A skill is never active until someone chooses it.",
+      "const": false
+    },
+    "file_hashes": {
+      "description": "SHA-256 of every listed file except manifest.json, which cannot contain its own hash. Text is hashed as UTF-8 with LF line endings.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/relativePath"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^sha256:[0-9a-f]{64}$"
+      }
+    },
+    "applicable_tasks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "supported_agents": {
+      "description": "Declared by the origin, not tested here. Must equal compatibility.agents.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "risk_levels": {
+      "description": "ADK risk profiles of the tasks in which the skill may be offered.",
+      "type": "array",
+      "items": {
+        "enum": [
+          "LOW",
+          "STANDARD",
+          "HIGH",
+          "CRITICAL"
+        ]
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "estimated_context_size": {
+      "description": "UTF-8 bytes with LF line endings, not tokens. entrypoint is the entrypoint file; total adds everything under references/. Dependencies are not included.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "entrypoint",
+        "total"
+      ],
+      "properties": {
+        "unit": {
+          "const": "utf8-bytes-lf"
+        },
+        "entrypoint": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "mandatory_conditions": {
+      "description": "Conditions that must hold to use the skill. Empty when its text states none.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "commit",
+        "path",
+        "license",
+        "modifications",
+        "lineage"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modifications": {
+          "description": "Every change made to the files of the origin.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "lineage": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "repository",
+              "relation",
+              "commit",
+              "license"
+            ],
+            "properties": {
+              "repository": {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              "relation": {
+                "enum": [
+                  "rewritten-from",
+                  "reference"
+                ]
+              },
+              "release": {
+                "type": "string",
+                "minLength": 1
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "license": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "evaluation_results": {
+      "description": "Must stay empty until a paired evaluation exists; its format will be defined with the first measurement.",
+      "type": "array",
+      "maxItems": 0
+    }
+  },
+  "$defs": {
+    "skillId": {
+      "type": "string",
+      "pattern": "^(?!agentic-)[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?!.*(?:^|/)\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$"
+    }
+  }
+}

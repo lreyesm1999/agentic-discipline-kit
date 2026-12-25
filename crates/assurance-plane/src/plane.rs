@@ -338,6 +338,17 @@ pub(crate) fn of_task(store: &Store, kind: &str, task_id: &str) -> Result<Vec<Re
     Ok(records)
 }
 
+/// The most bytes a context may be asked for.
+pub const MAX_CONTEXT_BYTES: i64 = 1_000_000;
+
+/// What a task record keeps for ADK's own comparisons, and no reader needs.
+pub(crate) const MEASURED: [&str; 4] = [
+    "initial_files",
+    "initial_links",
+    "initial_line_counts",
+    "integration",
+];
+
 /// Whether a line of a task's context is one `work start` writes to say what it derived the
 /// task from, and not a reference to knowledge that has to exist.
 pub(crate) fn is_note(reference: &str) -> bool {
@@ -445,7 +456,7 @@ fn size(value: &Record) -> usize {
     encode(&Value::Object(value.clone())).len()
 }
 
-fn without(record: &Record, hidden: &[&str]) -> Record {
+pub(crate) fn without(record: &Record, hidden: &[&str]) -> Record {
     record
         .iter()
         .filter(|(key, _)| !hidden.contains(&key.as_str()))
@@ -853,16 +864,7 @@ impl Plane {
     pub fn context(&self, task_id: &str, budget: i64) -> Result<Record> {
         let store = &self.store;
         let task = store.get(task_id, Some("task"))?;
-        let checkpoint = latest(of_task(store, "checkpoint", task_id)?, |checkpoint| {
-            checkpoint["payload"]["timestamp"].clone()
-        });
-        if let Some(checkpoint) = &checkpoint {
-            require(
-                digest(field(checkpoint, "payload")?) == text(checkpoint, "content_hash")?,
-                "CHECKPOINT_CORRUPT",
-                "Checkpoint content does not match its hash",
-            )?;
-        }
+        let checkpoint = self.last_checkpoint(task_id)?;
         let requirements = texts(&task, "requirements")?
             .iter()
             .map(|id| store.get(id, Some("entity")))
@@ -904,14 +906,8 @@ impl Plane {
             Some(Value::Object(integration)) => without(integration, &["merged_files"]),
             _ => Record::new(),
         };
-        let measured = [
-            "initial_files",
-            "initial_links",
-            "initial_line_counts",
-            "integration",
-        ];
         let mut mandatory = record([
-            ("task", without(&task, &measured).into()),
+            ("task", without(&task, &MEASURED).into()),
             ("integration", integration.into()),
             ("requirements", requirements.into()),
             ("required_context", references.into()),
@@ -928,7 +924,7 @@ impl Plane {
         let needed = size(&mandatory);
         let limit = usize::try_from(budget).unwrap_or(0);
         require(
-            needed <= limit && budget <= 1_000_000,
+            needed <= limit && budget <= MAX_CONTEXT_BYTES,
             "CONTEXT_BUDGET",
             &format!("Mandatory context needs {needed} bytes; never truncate it"),
         )?;
@@ -961,8 +957,24 @@ impl Plane {
         ]))
     }
 
+    /// The latest checkpoint of a task, refused when its content was changed.
+    pub(crate) fn last_checkpoint(&self, task_id: &str) -> Result<Option<Record>> {
+        let checkpoints = of_task(&self.store, "checkpoint", task_id)?;
+        let checkpoint = latest(checkpoints, |checkpoint| {
+            checkpoint["payload"]["timestamp"].clone()
+        });
+        if let Some(checkpoint) = &checkpoint {
+            require(
+                digest(field(checkpoint, "payload")?) == text(checkpoint, "content_hash")?,
+                "CHECKPOINT_CORRUPT",
+                "Checkpoint content does not match its hash",
+            )?;
+        }
+        Ok(checkpoint)
+    }
+
     /// The latest record of each verifier that did not pass, with its untampered output.
-    fn current_failures(&self, task_id: &str) -> Result<Vec<Value>> {
+    pub(crate) fn current_failures(&self, task_id: &str) -> Result<Vec<Value>> {
         let mut history = of_task(&self.store, "evidence", task_id)?;
         history.sort_by(|a, b| {
             py_number_cmp(

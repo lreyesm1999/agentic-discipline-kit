@@ -24,7 +24,7 @@ Correcciones respecto al corte del 2026-12-04:
 - **ADK.** El pin `2a78554` no es el commit del tag `v2.1.0` (`d9c1529`), sino nueve commits posteriores. El pyproject sigue declarando la versión 2.1.0. La etiqueta "v2.1.0" del inventario debe leerse como "versión declarada 2.1.0".
 - **Intelligence.** `2be61585` es `main`, la revisión auditada en su día. La que se integra es `codex/v1-intelligence` en `c888bb0799f16c50fe188d5c0deef50f2b59641b` (59 commits), bajo MIT por decisión del titular ([decisiones](../execution/DECISION_LOG.md)). Se publica solo código filtrado, nunca el historial.
 - **SkillMesh.** El checkout local de inspección estaba en `4cb7b95`, que no contiene el pin; el 2026-12-24 ya está en `3b5ee01`. El pin existe en el remoto y coincide con el tag `v1.1.0`. Toda reproducción debe partir del remoto o de un clon completo, no de ese checkout.
-- **Intelligence.** La copia local examinada no es un repositorio Git. El pin se verificó en el remoto privado.
+- **Intelligence.** El 2026-12-24 la copia local es un repositorio Git con la rama integrada. La nota anterior, según la cual no lo era, ya no vale.
 
 Los cuatro historiales tienen una sola raíz y no son superficiales. Las identidades de autor son la dirección noreply del titular y, en ADK y LatticeLog, la de Dependabot, y ADK y LatticeLog incluyen trailers `Co-Authored-By` de agentes (288 y 158). Ninguno de esos hechos transfiere titularidad a terceros. Los commits firmados son 29/318 en ADK, 10/10 en Intelligence, 7/35 en SkillMesh y 69/87 en LatticeLog. El 2026-12-24 se comprobó la firma de cada commit con el veredicto que publica la API de GitHub, que la contrasta con las claves registradas en las cuentas:
 
@@ -46,7 +46,14 @@ Una sola dependencia de ejecución, `jsonschema>=4.23`. Las dependencias de desa
 
 ### Agentic Intelligence Kit
 
-Un paquete Python (`agentic-intelligence-kit` 0.1.0) con dependencia de ejecución `jsonschema>=4.23`. El código, los fixtures y las plantillas están bajo licencia propietaria. Su incorporación a ADK, que es MIT y público, requiere una licencia escrita del titular. Mientras no exista, solo se pueden reutilizar ideas y contratos reimplementados desde cero, no código, fixtures ni texto.
+Un paquete Python (`agentic-intelligence-kit` 0.1.0) con dependencia de ejecución `jsonschema>=4.23`. El repositorio de origen lleva una licencia propietaria; el titular decidió el 2026-12-05 incorporarlo a ADK bajo MIT ([decisión](../execution/DECISION_LOG.md)).
+
+**Import filtrado (2026-12-24).** `intelligence/` contiene 63 archivos de `c888bb0` (árbol `47bb46f7`), elegidos con una lista de permitidos: los módulos que la fase 3 porta o usa como oráculo, los que estos importan y las pruebas que los cubren. No se empaqueta ni se ejecuta en ADK. [`provenance/intelligence-import.json`](../../provenance/intelligence-import.json) da la ruta, el blob, el SHA-256 y el destino de cada archivo, y las categorías excluidas.
+
+- 57 archivos son idénticos a su blob. En `research_providers.py` se quitó un comentario que silenciaba al comprobador de tipos, que ADK no admite. En cinco archivos de pruebas se quitaron nueve pruebas que necesitan la línea de comandos, no importada, y las importaciones que quedaron sin uso.
+- Gitleaks 8.30.1 sobre los archivos importados: 0 hallazgos. Una búsqueda propia de correos, rutas absolutas, IP, identificadores de sesión, nombres de usuario y nombres de otros proyectos del titular solo encontró valores de prueba reservados (`example.org`, direcciones de bucle local y privadas).
+- El historial completo se guarda fuera del repositorio en un `git bundle` privado. Aquí solo consta su SHA-256.
+- `tests/test_intelligence_import.py` comprueba los hashes, que no haya archivos sin declarar y que el paquete de ADK no incluya la carpeta.
 
 ### SkillMesh: 53 paquetes de skills
 

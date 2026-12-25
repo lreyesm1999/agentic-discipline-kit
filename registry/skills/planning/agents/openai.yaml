@@ -1,0 +1,7 @@
+interface:
+  display_name: "Implementation Planning"
+  short_description: "Create an executable implementation plan with ordered slices..."
+  default_prompt: "Use $planning to help with this implementation planning task."
+
+policy:
+  allow_implicit_invocation: false

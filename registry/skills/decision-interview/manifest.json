@@ -1,0 +1,87 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "decision-interview",
+  "name": "Decision Interview",
+  "version": "1.0.0",
+  "description": "Stress-test a plan, specification, or product decision by exposing assumptions, contradictions, missing evidence, and irreversible choices. Use when the user asks to be challenged or when a consequential decision is not yet sufficiently defined.",
+  "category": "planning",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "references/modes.md",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "decisions",
+    "requirements",
+    "interview"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:625acd40e34f62ee572222ed68635420ff9fbd3853c62869f5e149858180d683",
+    "agents/openai.yaml": "sha256:560134b3c21d9ca76c4f8366e2d247541ab6f74d52e6a7230119a640554dafbf",
+    "references/modes.md": "sha256:f48c794b7b28fad52af6214c54d3f840b5b3b6109622ed5a072820d6ba009d6f"
+  },
+  "applicable_tasks": [
+    "challenging a plan, specification or product decision"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1551,
+    "total": 2247
+  },
+  "mandatory_conditions": [
+    "A tentative answer does not become a permanent project rule without confirmation.",
+    "A routine, well-scoped task is not blocked with a questionnaire."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/decision-interview",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation: false added",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

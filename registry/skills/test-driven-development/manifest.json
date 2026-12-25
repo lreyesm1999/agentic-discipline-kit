@@ -1,0 +1,93 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "test-driven-development",
+  "name": "Test-Driven Development",
+  "version": "2.0.0",
+  "description": "Implement behavior through a focused red-green-refactor loop using an existing automated test harness.",
+  "category": "quality",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [
+    "testing"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "tdd",
+    "testing",
+    "red-green-refactor"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:1c81dd60f02bff6add46c21a8cb66717139df1cd0af2bcad983e06af71535938",
+    "agents/openai.yaml": "sha256:bafd93e85d2a39fca3379c234b228dd75476f6b9cc75549fd8e09b78ec27c765"
+  },
+  "applicable_tasks": [
+    "implementing behavior with a red-green-refactor loop"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 4021,
+    "total": 4021
+  },
+  "mandatory_conditions": [
+    "It applies only where an automated test harness exists."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/test-driven-development",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      },
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "relation": "rewritten-from",
+        "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

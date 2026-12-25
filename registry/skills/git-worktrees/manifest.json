@@ -1,0 +1,81 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "git-worktrees",
+  "name": "Git Worktrees",
+  "version": "1.0.0",
+  "description": "Create, inspect, use, or remove isolated Git worktrees for concurrent or branch-specific work without disturbing the current checkout.",
+  "category": "workflow",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "git"
+  ],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "git",
+    "worktree",
+    "isolation"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:0db2c8dbce76563ad06632477e4a6ad1a65210106c08ca54aa95f3a99c019582",
+    "agents/openai.yaml": "sha256:1729800e5265cd7dee39310bb363a04c56dddbc10ca2460568b1ce9299c7a863"
+  },
+  "applicable_tasks": [
+    "creating, using or removing Git worktrees"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2398,
+    "total": 2398
+  },
+  "mandatory_conditions": [
+    "A worktree with uncommitted or unpushed work is not removed without explicit authorization.",
+    "A branch is deleted only when the user authorized it."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/git-worktrees",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

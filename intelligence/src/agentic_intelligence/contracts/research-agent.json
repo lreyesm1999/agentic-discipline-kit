@@ -1,0 +1,1 @@
+{"name":"research-agent","required_types":["requirement","evidence"],"optional_types":["source","risk","pattern","anti_pattern"],"excluded_types":[],"min_confidence":0.45,"min_applicability":0.4,"max_tokens":7000,"max_depth":4}

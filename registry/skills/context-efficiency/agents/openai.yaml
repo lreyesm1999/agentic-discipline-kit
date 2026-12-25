@@ -1,0 +1,7 @@
+interface:
+  display_name: "Context Efficiency"
+  short_description: "Route context reduction to the right layer"
+  default_prompt: "Use $context-efficiency to identify and reduce the active source of context waste."
+
+policy:
+  allow_implicit_invocation: false

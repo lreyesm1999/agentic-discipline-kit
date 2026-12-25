@@ -1,0 +1,83 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "writing-for-agents",
+  "name": "Writing for Agents",
+  "version": "2.0.0",
+  "description": "Write or revise agent instructions, skills, policies, and handoff documents so scope, authority, triggers, resources, and verification are precise without wasting context. Use for AGENTS.md, SKILL.md, or comparable agent-facing material.",
+  "category": "documentation",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "agents",
+    "instructions",
+    "context"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:b5d2c8d1cb4d9219dfc6c0a0fb4826020196664f8f0eea880a1d64697753c11a",
+    "agents/openai.yaml": "sha256:5312e936cbc72493000a4871186c1e9079bc8bf554425acb6e626d7f5a78b420"
+  },
+  "applicable_tasks": [
+    "writing or revising agent instructions, skills, policies or handoffs"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1175,
+    "total": 1175
+  },
+  "mandatory_conditions": [],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/writing-for-agents",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

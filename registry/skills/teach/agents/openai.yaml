@@ -1,0 +1,7 @@
+interface:
+  display_name: "Teach"
+  short_description: "Teach concepts through explanation and practice"
+  default_prompt: "Use $teach to explain this concept at my level and give me a small way to verify it."
+
+policy:
+  allow_implicit_invocation: false

@@ -11,6 +11,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 def create_archive(binary: Path, target: str, output: Path) -> Path:
     directory = Path(__file__).resolve().parent
     license_file = directory.parents[2] / "LICENSE"
+    # The executable contains the skills these notices belong to.
+    notice_file = directory.parents[2] / "registry" / "NOTICE"
     windows = target.startswith("windows-")
     suffix = "zip" if windows else "tar.gz"
     archive = output / f"adk-{target}.{suffix}"
@@ -23,6 +25,7 @@ def create_archive(binary: Path, target: str, output: Path) -> Path:
             package.writestr("adk.exe", executable)
             package.write(directory / "install.ps1", "install.ps1")
             package.write(license_file, "LICENSE")
+            package.write(notice_file, "NOTICE")
             package.write(directory.parent / "README.md", "README.md")
             package.writestr("adk.sha256", f"{digest}\n")
     else:
@@ -33,6 +36,7 @@ def create_archive(binary: Path, target: str, output: Path) -> Path:
             package.addfile(binary_record, BytesIO(executable))
             package.add(directory / "install.sh", arcname="install.sh")
             package.add(license_file, arcname="LICENSE")
+            package.add(notice_file, arcname="NOTICE")
             package.add(directory.parent / "README.md", arcname="README.md")
             checksum = f"{digest}\n".encode("ascii")
             record = tarfile.TarInfo("adk.sha256")

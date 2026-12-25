@@ -1,0 +1,7 @@
+interface:
+  display_name: "Git Worktrees"
+  short_description: "Create, inspect, use, or remove isolated Git worktrees for..."
+  default_prompt: "Use $git-worktrees to help with this git worktrees task."
+
+policy:
+  allow_implicit_invocation: false

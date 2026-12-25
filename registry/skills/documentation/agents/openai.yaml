@@ -1,0 +1,7 @@
+interface:
+  display_name: "Technical Documentation"
+  short_description: "Create or update verified technical documentation for..."
+  default_prompt: "Use $documentation to help with this technical documentation task."
+
+policy:
+  allow_implicit_invocation: false

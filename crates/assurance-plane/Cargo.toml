@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 adk-assurance = { path = "../assurance" }
 adk-assurance-store = { path = "../assurance-store" }
+adk-knowledge = { path = "../knowledge" }
 getrandom = "0.3"
 ruff_python_ast = "=0.0.25"
 ruff_python_parser = "=0.0.25"

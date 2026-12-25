@@ -167,8 +167,8 @@ async fn local_only(State(state): State<Dashboard>, request: Request, next: Next
             status,
             Json(serde_json::json!({
                 "error": {
-                    "status": status.as_u16(),
                     "message": status.canonical_reason().unwrap_or("Request failed"),
+                    "status": status.as_u16(),
                 }
             })),
         )
@@ -364,12 +364,12 @@ async fn status(
     let demo = state.demo;
     read(state, &headers, move |database| {
         Some(serde_json::json!({
-            "revision": logged(store::revision(&database))?.to_string(),
+            "architecture": std::env::consts::ARCH,
             "demo": demo,
             "mode": "observer",
-            "version": env!("CARGO_PKG_VERSION"),
             "platform": std::env::consts::OS,
-            "architecture": std::env::consts::ARCH,
+            "revision": logged(store::revision(&database))?.to_string(),
+            "version": env!("CARGO_PKG_VERSION"),
         }))
     })
     .await

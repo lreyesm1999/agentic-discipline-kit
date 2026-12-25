@@ -1,0 +1,7 @@
+interface:
+  display_name: "Testing Workflow"
+  short_description: "Design or improve automated tests for observable behavior..."
+  default_prompt: "Use $testing to help with this testing workflow task."
+
+policy:
+  allow_implicit_invocation: false

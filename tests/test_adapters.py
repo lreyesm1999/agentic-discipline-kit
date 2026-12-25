@@ -8,6 +8,7 @@ import pytest
 from agentic_discipline.adapters import (
     EMITTERS,
     detect_adapters,
+    is_installed,
     resolve_adapters,
     sync_adapters,
 )
@@ -94,6 +95,23 @@ def test_every_emitter_produces_output(tmp_path: Path) -> None:
         result = sync_adapters(project, [name])
         assert result["status"] == "PASS"
         assert any(str(action).startswith(("WRITE", "UPDATE")) for action in result["actions"])
+
+
+def test_every_installed_file_is_told_from_the_files_of_the_project(tmp_path: Path) -> None:
+    initialize_project(tmp_path)
+    # The plugin is how the kit packages itself; it is not installed in a project.
+    sync_adapters(tmp_path, [name for name in EMITTERS if name != "claude-plugin"])
+    files = [p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()]
+    assert len(files) > 100
+    assert [path for path in files if not is_installed(path) and path != ".gitignore"] == []
+    for path in (
+        "src/agentic-orders/app.py",
+        "docs/AGENTS.md",
+        ".github/workflows/ci.yml",
+        ".claude/skills/mine/SKILL.md",
+        "agentic/app.py",
+    ):
+        assert not is_installed(path)
 
 
 def test_agents_md_keeps_user_content(tmp_path: Path) -> None:

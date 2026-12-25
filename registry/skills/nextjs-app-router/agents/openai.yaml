@@ -1,0 +1,7 @@
+interface:
+  display_name: "Next.js App Router"
+  short_description: "Next.js App Router workflow and guidance"
+  default_prompt: "Use $nextjs-app-router to help with this next.js app router task."
+
+policy:
+  allow_implicit_invocation: false

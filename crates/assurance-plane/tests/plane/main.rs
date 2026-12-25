@@ -6,11 +6,14 @@
 //! the random part.
 
 mod common;
+mod compiled_context;
 mod details;
 mod differential;
 mod discovery;
 mod engine;
 mod faults;
+mod knowledge_import;
 mod odd;
 mod operations;
+mod questions;
 mod random;

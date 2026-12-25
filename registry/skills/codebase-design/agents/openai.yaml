@@ -1,0 +1,7 @@
+interface:
+  display_name: "Codebase Design"
+  short_description: "Improve boundaries and codebase navigation"
+  default_prompt: "Use $codebase-design to assess these module boundaries and propose the smallest structural improvement."
+
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Design Evidence Loop"
+  short_description: "Build or review web UI through visual direction, real-browser..."
+  default_prompt: "Use $design-evidence-loop to help with this design evidence loop task."
+
+policy:
+  allow_implicit_invocation: false

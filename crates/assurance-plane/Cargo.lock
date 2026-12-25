@@ -17,6 +17,7 @@ version = "0.1.0"
 dependencies = [
  "adk-assurance",
  "adk-assurance-store",
+ "adk-knowledge",
  "getrandom",
  "ruff_python_ast",
  "ruff_python_parser",
@@ -32,6 +33,14 @@ version = "0.1.0"
 dependencies = [
  "adk-assurance",
  "rusqlite",
+ "serde_json",
+]
+
+[[package]]
+name = "adk-knowledge"
+version = "3.0.0-alpha.3"
+dependencies = [
+ "adk-assurance",
  "serde_json",
 ]
 

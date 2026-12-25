@@ -1,0 +1,7 @@
+interface:
+  display_name: "Domain Modeling"
+  short_description: "Clarify domain language and invariants"
+  default_prompt: "Use $domain-modeling to clarify this domain and its invariants before implementation."
+
+policy:
+  allow_implicit_invocation: false

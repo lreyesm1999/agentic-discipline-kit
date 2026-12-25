@@ -1,0 +1,7 @@
+interface:
+  display_name: "Feature Delivery"
+  short_description: "Deliver a user-visible feature as a verified vertical slice..."
+  default_prompt: "Use $feature-delivery to help with this feature delivery task."
+
+policy:
+  allow_implicit_invocation: false

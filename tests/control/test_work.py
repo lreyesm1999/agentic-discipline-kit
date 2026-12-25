@@ -159,6 +159,24 @@ def test_a_protected_contract_needs_authority_that_is_not_the_system_s(plane: An
     assert plane.store.list("task") == []
 
 
+@pytest.mark.parametrize(
+    "request_",
+    [
+        "Users report that their reservations end in the middle of their work. Fix the cause",
+        "The report of reservations sometimes has fewer than the file. Make it reliable",
+        "Change the title of reservations. Update what depends on it",
+    ],
+)
+def test_an_ordinary_request_is_not_taken_for_a_change_to_the_kit(
+    plane: Any, request_: str
+) -> None:
+    result = work.start(plane, request_)
+
+    assert (result["state"], result["decisions"]) == ("READY", [])
+    scope = sorted(result["task"]["scope"])
+    assert scope == ["src/reservations.py", "tests/test_reservations.py"]
+
+
 def test_critical_work_waits_for_a_person_to_accept_it(plane: Any) -> None:
     root = Path(plane.root)
     (root / "src" / "payments.py").write_text(

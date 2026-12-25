@@ -129,16 +129,23 @@ def _paths_in(request: str, known: set[str]) -> list[str]:
 
 
 def _from_knowledge(plane: Any, request: str, known: set[str]) -> list[str]:
-    """Files the project's own index associates with the words of the request."""
+    """Files the project's own index associates with the words of the request.
 
+    The files the kit installs are left out: they talk about orders, sessions and titles too,
+    and only a request that names one of them can mean it.
+    """
+
+    from ..adapters import is_installed
+
+    own = {path for path in known if not is_installed(path)}
     found: list[str] = []
     # The index sanitises what it is asked, and these terms are plain words and paths, so a
     # query here answers rather than raising.
     for term in terms(request)[:6]:
-        for entity in plane.knowledge.query(text=term, graph="code", limit=8):
-            path = entity.get("path")
-            if path and path in known and path not in found:
-                found.append(path)
+        # Filtered before it is cut, so that what is left out takes no place.
+        hits = plane.knowledge.query(text=term, graph="code", limit=500)
+        paths = [entity["path"] for entity in hits if entity.get("path") in own]
+        found += [path for path in dict.fromkeys(paths[:8]) if path not in found]
     return found[:12]
 
 

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Handoff"
+  short_description: "Compact work into a continuation record"
+  default_prompt: "Use $handoff to create a concise continuation record for the next agent."
+
+policy:
+  allow_implicit_invocation: false

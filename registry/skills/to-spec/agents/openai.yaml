@@ -1,0 +1,7 @@
+interface:
+  display_name: "To Spec"
+  short_description: "Turn confirmed intent into a durable spec"
+  default_prompt: "Use $to-spec to turn the confirmed decisions into an implementation-independent specification."
+
+policy:
+  allow_implicit_invocation: false

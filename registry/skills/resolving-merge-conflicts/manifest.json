@@ -1,0 +1,87 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "resolving-merge-conflicts",
+  "name": "Resolving Merge Conflicts",
+  "version": "2.0.0",
+  "description": "Resolve Git merge or rebase conflicts by reconstructing both sides' intent, preserving compatible behavior, and verifying the combined result. Use only when a merge or rebase is actually in progress or requested.",
+  "category": "workflow",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "git",
+    "merge",
+    "conflicts"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:77fc150d59a1270966a25a64f9cfe4272c9244579db1b8d2b86dba13daed8ef7",
+    "agents/openai.yaml": "sha256:7c3d902aef3f66685e4fe1ac0d1382fab24fb1032477a4df159b02f5fb3fc591"
+  },
+  "applicable_tasks": [
+    "resolving Git merge conflicts",
+    "resolving Git rebase conflicts"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1076,
+    "total": 1076
+  },
+  "mandatory_conditions": [
+    "A Git merge or rebase is in progress or was requested.",
+    "Discarding local changes, rewriting history or a destructive reset has explicit authorization."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/resolving-merge-conflicts",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

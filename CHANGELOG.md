@@ -18,6 +18,10 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - **`SHA256SUMS` on every release**, covering each asset, written by the release workflow.
 
 ### Fixed
+- **`agentic work start` no longer takes the files of the kit for the scope of a request.**
+  In a small project, ordinary words such as "report" or "title" matched the files under
+  `.agentic/`, and the work stopped to ask for permission to change them. A request that
+  names one of those files still asks.
 - **A claim cites its evidence as a list of ids, or is refused.** Text or an object in
   `evidence_refs` was read letter by letter or key by key, and a number ended in an internal
   error. It is now refused with `INVALID_CLAIM`.

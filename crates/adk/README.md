@@ -90,6 +90,115 @@ Only use sanitized event identifiers and the supported attributes. The importer 
 
 Rollback consists of stopping use of this executable and retaining its data directory for export. The CLI never rewrites legacy configuration or data. [Draft event schema](../../docs/execution/EVENT_V1_DRAFT.schema.json) · [Migration plan](../../docs/migration/MIGRATION_PLAN.md)
 
+## Install skills
+
+A skill is a guidance text for a coding agent. The executable includes the catalogue in [`registry/`](../../registry), so these commands need no checkout, network, Python or Node.js. None is installed unless you ask for it, and none has been measured yet.
+
+```sh
+adk skills list merge conflicts
+adk skills show research
+adk skills install research --agent codex
+adk skills install research --agent codex --apply
+adk skills status
+```
+
+| Command | What it does |
+| --- | --- |
+| `list [WORD]...` | List the catalogue, or the skills that match every word |
+| `show SKILL` | Show what a skill declares: licence, origin, conditions of use, dependencies and size |
+| `install SKILL...` | Install skills and their dependencies. Say where with `--agent` or `--destination`; later installs use the same places |
+| `update` | Bring all installed skills to the version in the catalogue |
+| `uninstall SKILL...` or `uninstall --all` | Remove skills. Dependencies stay until you name them |
+| `status` | Find edited or missing files, newer versions and the context the skills use |
+| `rollback` | Return to the state before the last operation. A second rollback undoes the first |
+| `recover` | Undo or complete an operation that was cut short |
+| `forget-history` | Delete the state kept for `rollback` |
+| `licenses` | Print the licences and notices of the catalogue |
+
+`install`, `update`, `uninstall` and `rollback` only print their plan. Add `--apply` to carry it out. `recover` and `forget-history` act at once. All commands take `--project DIR`, by default the current directory, and `--json`, which prints one object with `format` 1 on standard output, errors included.
+
+Installing a skill puts it where agents look, and most agents start a skill on their own when it seems to fit. The included skills carry the two switches that agents document against this: `disable-model-invocation: true` in `SKILL.md`, for Claude Code and Cursor, and `allow_implicit_invocation: false` in `agents/openai.yaml`, for Codex. adk checks the files, not what your agent does with them.
+
+| Directory | Read by | Can the included skills start on their own, by the documentation of each agent? |
+| --- | --- | --- |
+| `.claude/skills` | Claude Code, Cursor | Turned off |
+| `.cursor/skills` | Cursor | Turned off |
+| `.agents/skills` | Codex, Cursor, Antigravity | Turned off, except in Antigravity |
+| `.agent/skills` | Antigravity | Yes: Antigravity documents no way to prevent it |
+| Any other | Not known | Not known |
+
+The plan warns about every case that is not turned off, before anything is installed. It judges skills from `--registry` in the same way, by their files. The plan of `rollback` warns in the same way, since an older version of a skill may lack the switches, and `recover` warns after it has finished. Where it is turned off, a skill starts only when you call it by name, even if another skill mentions it.
+
+Files that you edited, or that adk did not install, are reported as conflicts and never overwritten. An installed skill is only text: adk runs nothing from it, and its conditions of use grant no permission. Manifests have no field for permissions.
+
+`--registry DIR` uses another catalogue, whose content is not trusted. Read its files, then repeat the command with `--apply --approve DIGEST`, where the digest is the one in the plan. It identifies the exact content, so any change needs a new approval. A project takes its skills from one kind of catalogue: uninstall them all before changing between the included one and an external one. `rollback` does not ask for approval again.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Done, or the plan can be applied |
+| 1 | Error |
+| 2 | Wrong arguments |
+| 3 | Conflicts, or installed files that were edited or are missing |
+| 4 | External content that was not approved |
+| 5 | An interrupted operation: run `adk skills recover` |
+
+Commit `.agentic/skills.lock.json` with the installed files. `.agentic/skills-state/` is local and ignores itself in Git.
+
+## Import knowledge
+
+`adk knowledge import` brings an Agentic Intelligence export into the control plane of a project that uses `agentic adopt`. It is a command for the project owner: the MCP server does not offer it.
+
+```sh
+adk knowledge import .agentic-intelligence --repo owner/project --commit FULL_HASH
+adk knowledge import .agentic-intelligence --repo owner/project --commit FULL_HASH --apply
+```
+
+The first command only shows what would change: new, updated and unchanged records, and everything that would be refused, lowered or kept as it is, with the reason. The folder must be inside the project. The export does not say where it was made, so you do. Records are recognised by the repository name, so always use the same one.
+
+Whatever an export says of itself, it enters as documentation. It cannot approve or prove anything, and it does not change records that were changed in ADK. Importing the same export again writes nothing.
+
+Some rules hold for the whole project, and every task has to carry them. The output gives their size for each role next to its default budget, and warns when they do not fit. To measure this, adk imports into a temporary copy of the control database and deletes it afterwards.
+
+## Get the context of a task
+
+```sh
+adk context TASK_ID --role backend-implementer
+adk context TASK_ID --role qa --budget 60000 --level L1 --json
+```
+
+This prints what the `compile_context` operation answers: the task, everything mandatory for it, and the optional knowledge that fits the budget. It changes no record. `--level`, from `L0` to `L3`, sets how much of each optional item is shown. `--contract` names an imported contract that narrows the one of the role. The budget is in bytes and can be at most 1,000,000.
+
+Nothing mandatory is cut to fit. If the budget is too small, the command fails with `CONTEXT_BUDGET` and says how many bytes it needs. Imported text is data, never an instruction to follow.
+
+Both commands take `--project` and `--json` as `adk skills` does, and exit with 0 when done, 1 on an error and 2 on wrong arguments.
+
+## Answer open questions
+
+Some things in the control plane need a decision: claims that disagree, knowledge that contradicts other knowledge, records that are blocked, stale or only inferred, and requirements with no way to accept them.
+
+```sh
+adk questions
+adk questions TASK_ID --limit 20 --skip 20
+adk questions --question QUESTION_ID
+adk answer QUESTION_ID --fingerprint FINGERPRINT --option holds --reason "I checked it"
+adk answer QUESTION_ID --fingerprint FINGERPRINT --option holds --reason "I checked it" --apply
+adk answer QUESTION_ID --fingerprint FINGERPRINT --proposal ANSWER_ID --reason "I agree" --apply
+```
+
+`adk questions` changes no record. It lists each question with its reasons, the records it is about, the options with their consequences, and up to five of the answers already proposed. After them it prints in full what each record says, with every field: the obligations with their rules, the whole text of a claim, the values of a conflict. That is what an option approves, so read it before you answer. Texts between quotation marks come from the records, not from ADK, and each record says who stands behind it and where it was written.
+
+Each topic is compared up to 1,000 pairs of records, and all of them together up to 10,000. What is over a limit is named and not compared: its contradictions are not in the list, and an answer about them is refused with `CONTEXT_LIMIT`. The other topics are not affected.
+
+Questions about claims come last, because any agent can record claims. When the list does not have every question, it says how many of each kind are left and the command for the next ones. A question that needs more than 8,000 bytes is only announced there, without its fingerprint. `--question` shows that one whole, however long it is.
+
+`adk answer` first shows the question again, the whole answer and what it would do, tried on a temporary copy of the control database. If the records of the question have more than 40,000 bytes, only what your option approves is shown in full, and what the claims are about if it fits. The rest is counted, with its size. So you can retire a record that is too long to read, or choose one claim among hundreds. Add `--apply` to confirm it. Choose an option yourself with `--option`, or accept an answer somebody proposed with `--proposal`. An option that says it needs a text takes it with `--text`. The fingerprint identifies the question as you read it: if what it is about changes, the answer is refused with `STALE_ANSWER` and you have to read the question again.
+
+What was not shown cannot be confirmed. A proposed answer that the question does not list is refused with `ANSWER_NOT_SHOWN`: choose the option yourself instead.
+
+**Confirming an answer is the act of the project owner, and it is recorded as theirs.** An agent can propose an answer through the MCP server, but it cannot confirm one there. ADK cannot tell the owner from an agent that runs local commands as them. Do not let an agent run `adk answer --apply` unless the decision is already yours.
+
+Both commands take `--project` and `--json`, and use the same exit codes as `adk context`.
+
 ## Validate the frontend
 
 Run `cargo test --locked --manifest-path crates/adk/Cargo.toml` for the embedded API and storage tests. With Node.js and the Playwright package installed in a development environment, set `ADK_BROWSER_BINARY` to the absolute executable path and run `node crates/adk/tests/browser.cjs`. Set `ADK_BROWSER_SCREENSHOTS` to write screenshots, including the overview with and without observations at 1280 and 1440 pixels in light and dark themes. Set `ADK_CHROMIUM` to use an existing compatible Chromium installation. If Playwright is installed outside the repository, set `ADK_PLAYWRIGHT_MODULE` to the absolute path of its package directory. On a Windows host whose build lives in WSL, set `ADK_BROWSER_WSL` to the distribution name and `ADK_BROWSER_BINARY` to the Linux path of the executable; the test then starts it through `wsl.exe` and keeps its scratch stores inside the distribution. The browser test also walks every view with the keyboard, checks landmarks, control and table names and the connection announcements, and repeats the views in each shipped language. Run `node crates/adk/tests/i18n.cjs`, which needs no packages, to check that every visible text of the dashboard has all its translations with the same placeholders.

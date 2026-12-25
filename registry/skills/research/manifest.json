@@ -1,0 +1,86 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "research",
+  "name": "Research",
+  "version": "2.1.0",
+  "description": "Investigate a technical or product question using current, high-trust primary sources and produce a cited decision-ready summary. Use when facts are uncertain, version-sensitive, externally defined, or expensive to rediscover.",
+  "category": "documentation",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "references/library-documentation.md",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "research",
+    "evidence",
+    "documentation"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:bb6155ddb3d633683443c04ba6c4aa7e30970803548f9aca116e45f859e24485",
+    "agents/openai.yaml": "sha256:f16e7b4e968cffc145d24294f5e9cd4dadd1ddf385d9eb034d6dc33a3c9ff22e",
+    "references/library-documentation.md": "sha256:c8ce164ee58aed2a13b6c15aa8ca00966213ea81d9c52bc02248bc1c0a683307"
+  },
+  "applicable_tasks": [
+    "investigating a technical or product question",
+    "checking version-sensitive facts"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1138,
+    "total": 1994
+  },
+  "mandatory_conditions": [],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/research",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

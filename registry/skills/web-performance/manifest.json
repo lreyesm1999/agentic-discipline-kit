@@ -1,0 +1,86 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "web-performance",
+  "name": "Web Performance",
+  "version": "1.0.0",
+  "description": "Measure and improve web performance, loading, rendering, responsiveness, asset delivery, and Core Web Vitals with before-and-after evidence.",
+  "category": "performance",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "web-vitals",
+    "lighthouse",
+    "nextjs"
+  ],
+  "dependencies": [
+    "frontend",
+    "testing"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "performance",
+    "web-vitals",
+    "lighthouse"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:51843dc468f3a677564bcac9a017649a96c27e7cf2be79d578bb5242abe101ec",
+    "agents/openai.yaml": "sha256:1e8261ab6fbb41a48714a565348f3186297861f4e90850418d3b2edc1f70a209"
+  },
+  "applicable_tasks": [
+    "measuring and improving web performance"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2446,
+    "total": 2446
+  },
+  "mandatory_conditions": [
+    "Correctness, accessibility and security are preserved.",
+    "Lab results are not reported as field results."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/web-performance",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "SKILL.md: reference to a file that does not exist removed",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

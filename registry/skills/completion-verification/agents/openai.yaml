@@ -1,0 +1,7 @@
+interface:
+  display_name: "Completion Verification"
+  short_description: "Run the final evidence gate before declaring a task, fix..."
+  default_prompt: "Use $completion-verification to help with this completion verification task."
+
+policy:
+  allow_implicit_invocation: false

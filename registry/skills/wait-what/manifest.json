@@ -1,0 +1,84 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "wait-what",
+  "name": "Wait What",
+  "version": "2.0.0",
+  "description": "Pause and re-explain the immediately preceding answer when it did not land. Use when the user signals confusion or asks for a clearer re-pitch; do not expand the scope or continue the prior task automatically.",
+  "category": "workflow",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "clarity",
+    "communication"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:858e03fd0a8f61e52deadcec1653c0515a28f3819c01de87b6634e2051a39b74",
+    "agents/openai.yaml": "sha256:07a89f4bbfc57258ccb8f93c6aa82687a4868c721a83fafb8de98866c4926f70"
+  },
+  "applicable_tasks": [
+    "re-explaining the previous answer"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 697,
+    "total": 697
+  },
+  "mandatory_conditions": [
+    "The user signalled confusion or asked for a clearer explanation."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/wait-what",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

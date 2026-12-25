@@ -1,0 +1,26 @@
+{
+ "format": "adk-knowledge-vectors/1",
+ "kind": "deviations",
+ "generator": "generate.py",
+ "source": {
+  "repository": "agentic-intelligence-kit",
+  "commit": "c888bb0799f16c50fe188d5c0deef50f2b59641b"
+ },
+ "deviations": [
+{"id": "resolution-not-accepted", "in_vectors": true, "reason": "Python marks a conflict resolved when the knowledge holds an approved user decision about it. That approval is self-declared, and only the owner settles a conflict in ADK, so Rust keeps the conflict open and returns a notice."},
+{"id": "model-review-not-evaluated", "in_vectors": true, "reason": "Python counts a contradiction proposed by a model once its review is approved and its operand hashes match. Model-based conflicts are deferred, so Rust reports the edge as a notice instead of a conflict."},
+{"id": "date-forms", "in_vectors": true, "reason": "Python also reads compact dates, ISO week dates and two malformed times (a fraction after the minutes, a fourth colon group). Rust reads YYYY-MM-DD forms only; it treats the others as an open bound and returns a notice, which can add a conflict but not hide one."},
+{"id": "stale-status-excluded", "in_vectors": true, "reason": "Python admits a node whose status is stale or needs_revalidation when its freshness says otherwise, while its contradiction detector ignores that node, so its conflicts stay hidden. Rust excludes it, naming the status, unless stale knowledge is allowed."},
+{"id": "threshold-text", "in_vectors": true, "reason": "A minimum confidence written as the integer 1 or 0 appears as 1.0 or 0.0 in the exclusion reason, because Rust keeps it as a float."},
+{"id": "conflict-order", "in_vectors": false, "reason": "Python lists conflicts in discovery order, which follows node priority. Rust sorts them by node ids so that input order does not matter. The vectors are sorted."},
+{"id": "closed-input", "in_vectors": false, "reason": "Rust refuses a node with an absent or unknown status, epistemic type or freshness, or a ratio outside 0..1. In Python the schema of the store does it, not the models."},
+{"id": "root-not-exempt", "in_vectors": true, "reason": "Python selects the root whatever the firewall says. Rust refuses the selection and names the item and the reason, as for any other mandatory item."},
+{"id": "narrow-duplicates", "in_vectors": true, "reason": "Python drops any later node with the same words, even of another type or when the first one was itself excluded, so the statement can vanish. Rust compares admitted nodes of one type, domain, kind of statement and payload, and keeps the best ranked."},
+{"id": "out-of-reach-listed", "in_vectors": true, "reason": "Python says nothing about nodes it did not reach from the root. Rust lists them among the excluded."},
+{"id": "byte-budget", "in_vectors": false, "reason": "Python decides in tokens, estimated from characters, and can leave out a mandatory constraint. Rust decides in encoded bytes, counts the conflicts that travel along, and refuses when mandatory content does not fit."},
+{"id": "score-ties", "in_vectors": false, "reason": "Python keeps equal scores in traversal order. Rust orders them by id."},
+{"id": "tagged-knowledge", "in_vectors": false, "reason": "Python adds unconnected nodes that share a tag with the task. Rust selects what the edges reach or the caller marks; matching tags is left to the caller."},
+{"id": "view-per-item", "in_vectors": false, "reason": "Python levels choose which types of item a whole pack shows. Rust levels choose how much of each optional item is shown, so nothing selected is hidden. Views also carry the title and the authority ADK gives the node."},
+{"id": "source-rows", "in_vectors": false, "reason": "Python adds the URI and licence of each source at L3. Rust gives source ids and the exact origin; the caller holds the source nodes."},
+{"id": "duplicate-ids", "in_vectors": false, "reason": "Rust refuses to compare two nodes with the same id. The Python store cannot hold them."}
+]}

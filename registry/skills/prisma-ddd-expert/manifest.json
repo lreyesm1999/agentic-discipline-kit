@@ -1,0 +1,84 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "prisma-ddd-expert",
+  "name": "Prisma DDD Expert",
+  "version": "2.0.0",
+  "description": "Apply domain boundaries over Prisma in TypeScript while keeping entities, invariants, use cases, and repository contracts independent of the ORM. Use when a Prisma-backed feature needs domain-first modeling rather than direct CRUD.",
+  "category": "backend",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "prisma",
+    "postgresql",
+    "typescript"
+  ],
+  "dependencies": [
+    "architecture",
+    "prisma-data-modeling"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "prisma",
+    "ddd",
+    "domain-modeling"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:b14d6fadd2fdfd419aa852941e5bac7b78a03eaa2c1b227239e03471817e7f59",
+    "agents/openai.yaml": "sha256:902998e672da19ce4b4821bd40370e05f9b8489d3b5fb2a6cc73817859593eae"
+  },
+  "applicable_tasks": [
+    "keeping domain code independent of Prisma"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1522,
+    "total": 1522
+  },
+  "mandatory_conditions": [
+    "Existing boundaries are kept unless their cost justifies a reviewed change."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/prisma-ddd-expert",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Internationalization and Localization"
+  short_description: "Implement or review localization, locale routing, messages..."
+  default_prompt: "Use $i18n-localization to help with this internationalization and localization task."
+
+policy:
+  allow_implicit_invocation: false

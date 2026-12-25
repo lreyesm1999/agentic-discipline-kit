@@ -1,0 +1,7 @@
+interface:
+  display_name: "Mermaid Expert"
+  short_description: "Create focused, valid Mermaid diagrams"
+  default_prompt: "Use $mermaid-expert to create or repair a focused Mermaid diagram and verify it renders."
+
+policy:
+  allow_implicit_invocation: false

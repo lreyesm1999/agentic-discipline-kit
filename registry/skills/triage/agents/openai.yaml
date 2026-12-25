@@ -1,0 +1,7 @@
+interface:
+  display_name: "Triage"
+  short_description: "Route incoming work with evidence and ownership"
+  default_prompt: "Use $triage to classify this incoming work and produce the next actionable state."
+
+policy:
+  allow_implicit_invocation: false

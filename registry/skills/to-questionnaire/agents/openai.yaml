@@ -1,0 +1,7 @@
+interface:
+  display_name: "To Questionnaire"
+  short_description: "Turn blocked decisions into answerable questions"
+  default_prompt: "Use $to-questionnaire to turn these unresolved decisions into a concise questionnaire."
+
+policy:
+  allow_implicit_invocation: false

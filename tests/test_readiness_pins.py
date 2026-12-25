@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from legacy_code_page import use_legacy_code_page
 
 from agentic_discipline import __version__, readiness
 from agentic_discipline.bootstrap import PAYLOAD_SCHEMA, initialize_project
@@ -529,3 +530,55 @@ def test_knowledge_scanned_failure_name_is_exact(tmp_path: Path, monkeypatch: py
     assert "disk full" in check.detail
 
 
+def test_version_reads_the_payload_as_utf8_on_a_legacy_code_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = tmp_path / readiness.PAYLOAD_CONFIG
+    config.parent.mkdir(parents=True, exist_ok=True)
+    # cp1252 has no character for the second byte of this letter, so it cannot read the file.
+    config.write_text('{"schema_version": 999, "name": "\u00c1"}', encoding="utf-8")
+    use_legacy_code_page(monkeypatch)
+    assert readiness._version(tmp_path, "project").status == "FAIL"
+
+
+def test_version_lists_every_leftover_of_an_earlier_layout(tmp_path: Path) -> None:
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "policies").mkdir()
+    check = readiness._version(tmp_path, "project")
+    assert check.detail.startswith(
+        "an earlier layout is still in the repository root: skills, policies. "
+    )
+
+
+def test_an_adopted_project_reports_what_it_is_in_full(tmp_path: Path) -> None:
+    root = _project(tmp_path).resolve()
+    adopt(root)
+    plane, store = readiness._control_plane(root, "project", "full")
+    try:
+        assert plane == _check(
+            "control_plane", "PASS", f"schema {store.schema_version}, audit verified"
+        )
+        assert readiness._project_adoption(root, store) == _check(
+            "project_adoption", "PASS", f"{store.list('project')[0]['name']} at {root}"
+        )
+    finally:
+        store.close()
+
+
+def test_a_deep_scan_reports_the_files_with_or_without_a_project_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class FakeStore:
+        projects: list[dict[str, Any]] = []
+
+        def list(self, kind: str) -> list[dict[str, Any]]:
+            return [{"graph": "code", "path": "app.py"}] if kind == "entity" else self.projects
+
+    monkeypatch.setattr(
+        "agentic_discipline.control.discovery.scan", lambda root: {"fingerprint": "f"}
+    )
+    store = FakeStore()
+    expected = _check("knowledge", "PASS", "1 files indexed")
+    assert readiness._knowledge(tmp_path, store, deep=True) == expected
+    store.projects = [{"last_fingerprint": "f"}]
+    assert readiness._knowledge(tmp_path, store, deep=True) == expected

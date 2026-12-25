@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgenticIntelligenceHandoff",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "nodes",
+    "edges",
+    "blocking_unknowns",
+    "ready_for_agentic_discipline"
+  ],
+  "properties": {
+    "format": {
+      "const": "agentic-intelligence-handoff"
+    },
+    "version": {
+      "type": "integer"
+    },
+    "nodes": {
+      "type": "integer"
+    },
+    "edges": {
+      "type": "integer"
+    },
+    "blocking_unknowns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ready_for_agentic_discipline": {
+      "type": "boolean"
+    },
+    "instructions": {
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Prisma DDD Expert"
+  short_description: "Keep Prisma behind domain boundaries"
+  default_prompt: "Use $prisma-ddd-expert to design domain behavior and Prisma adapters without leaking ORM details."
+
+policy:
+  allow_implicit_invocation: false

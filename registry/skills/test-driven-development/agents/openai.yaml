@@ -1,0 +1,7 @@
+interface:
+  display_name: "Test-Driven Development"
+  short_description: "Implement behavior through a focused red-green-refactor loop..."
+  default_prompt: "Use $test-driven-development to help with this test-driven development task."
+
+policy:
+  allow_implicit_invocation: false

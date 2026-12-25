@@ -1,0 +1,7 @@
+interface:
+  display_name: "API Design"
+  short_description: "Design or review API contracts and integration boundaries"
+  default_prompt: "Use $api-design to help with this api design task."
+
+policy:
+  allow_implicit_invocation: false

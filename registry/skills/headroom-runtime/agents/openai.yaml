@@ -1,0 +1,7 @@
+interface:
+  display_name: "Headroom Runtime"
+  short_description: "Compress large tool outputs with recovery"
+  default_prompt: "Use $headroom-runtime to assess and safely compress this oversized tool output."
+
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Systematic Debugging"
+  short_description: "Find the root cause of reproducible bugs, failing builds or..."
+  default_prompt: "Use $systematic-debugging to help with this systematic debugging task."
+
+policy:
+  allow_implicit_invocation: false

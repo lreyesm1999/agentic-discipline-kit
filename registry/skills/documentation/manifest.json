@@ -1,0 +1,79 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "documentation",
+  "name": "Technical Documentation",
+  "version": "1.1.0",
+  "description": "Create or update verified technical documentation for behavior, setup, configuration, operations, migration, recovery, or engineering handoff.",
+  "category": "documentation",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "references/visual-structure.md",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "documentation",
+    "handoff"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:88d7fdc1520ef9231a9392c6d0ceaa71668b4a98cd92796cb97ec389dc164a8b",
+    "agents/openai.yaml": "sha256:c111d3425f983665a69519d5697e33fcea03ebeebf6f8fc11c2e74ab9357f00a",
+    "references/visual-structure.md": "sha256:3b166f3a9551f79642555c6af38b89ae330412cb0d26179bbd57676cb493dafd"
+  },
+  "applicable_tasks": [
+    "writing or updating technical documentation"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1906,
+    "total": 2738
+  },
+  "mandatory_conditions": [
+    "Secrets and private data are not documented."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/documentation",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

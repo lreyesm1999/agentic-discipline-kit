@@ -4,7 +4,9 @@ use crate::common::{Builder, entity, oracle};
 use crate::differential::{claim, code, contract, knowledge_entity, progress, run};
 use crate::engine::{FAILS, HOLDS, Held, PASSES, verifier, work};
 use crate::random::Rng;
-use adk_assurance_plane::api::{CATALOGUE, NOT_PORTED};
+use adk_assurance::mcp::Tool;
+use adk_assurance_plane::api::{ADDED, CATALOGUE, NOT_PORTED};
+use adk_knowledge::contract::ContextContract;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
@@ -17,11 +19,41 @@ fn remote(name: &str, arguments: Value) -> Value {
     json!({"do": "call", "name": name, "arguments": arguments, "local": false})
 }
 
+/// The operations both runtimes have.
+fn shared() -> impl Iterator<Item = &'static Tool> {
+    let added = |tool: &&Tool| ADDED.contains(&tool.name.as_str());
+    CATALOGUE.iter().filter(move |tool| !added(tool))
+}
+
+#[test]
+fn four_operations_are_added_to_those_of_v2() {
+    let added: Vec<_> = CATALOGUE.iter().skip(shared().count()).collect();
+    let expected = [
+        ("compile_context", true, false),
+        ("open_questions", true, false),
+        ("propose_answer", false, false),
+        ("confirm_answer", false, true),
+    ];
+    assert_eq!(ADDED, expected.map(|(name, ..)| name));
+    let shown = added
+        .iter()
+        .map(|t| (t.name.as_str(), t.read_only, t.local_only));
+    assert_eq!(shown.collect::<Vec<_>>(), expected);
+    for tool in &added {
+        assert_eq!(tool.input_schema["additionalProperties"], false);
+    }
+    let tool = added[0];
+    let properties = &tool.input_schema["properties"];
+    let names: Vec<&String> = properties.as_object().expect("properties").keys().collect();
+    assert_eq!(names, ["task_id", "role", "contract", "budget", "level"]);
+    let roles = ContextContract::role_names().to_vec();
+    assert_eq!(properties["role"]["enum"], json!(roles));
+}
+
 #[test]
 fn the_catalogue_is_the_one_of_v2() {
     let answer = oracle(&[json!({"op": "mcp_catalogue"})]).remove(0);
-    let ours: Vec<Value> = CATALOGUE
-        .iter()
+    let ours: Vec<Value> = shared()
         .map(|tool| {
             json!({"name": tool.name, "schema": tool.input_schema,
                 "read_only": tool.read_only, "local_only": tool.local_only})
@@ -51,7 +83,7 @@ fn arguments_are_refused_in_the_same_words() {
         json!({}),
         json!({"a": [null, false]}),
     ];
-    for tool in CATALOGUE.iter() {
+    for tool in shared() {
         let properties = tool.input_schema["properties"]
             .as_object()
             .expect("properties");
@@ -65,11 +97,11 @@ fn arguments_are_refused_in_the_same_words() {
     for local in [true, false] {
         s.step(json!({"do": "call", "name": "no_such", "arguments": {}, "local": local}));
     }
-    for tool in CATALOGUE.iter().filter(|tool| tool.local_only) {
+    for tool in shared().filter(|tool| tool.local_only) {
         s.step(remote(&tool.name, json!({"unknown": 1})));
     }
     let results = run("arguments", s);
-    let denied = CATALOGUE.iter().filter(|tool| tool.local_only).count();
+    let denied = shared().filter(|tool| tool.local_only).count();
     let count = |wanted: &str| results.iter().filter(|r| code(r) == wanted).count();
     assert_eq!(count("PERMISSION_DENIED"), denied);
     assert_eq!(count("UNKNOWN_OPERATION"), 2);
