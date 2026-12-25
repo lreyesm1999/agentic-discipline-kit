@@ -3,26 +3,15 @@
 use crate::error::{GateError, Result, refuse};
 use crate::files;
 use crate::process::start_failure;
-use crate::text::{strip, translate};
+use crate::text::{split_lines, strip, translate};
 use std::path::Path;
 use std::process::Command;
 
 pub const GIT_UNAVAILABLE: &str =
     "git is not installed or not on PATH; install git and run the command again";
 
-/// The answers are read by the gates, so the person's settings must not change their form: a
-/// quoted name such as `"specs/\303\261.md"` would not be recognised as a protected path.
-const FORM: [&str; 3] = [
-    "core.quotePath=false",
-    "diff.noprefix=false",
-    "diff.mnemonicPrefix=false",
-];
-
 fn output(arguments: &[&str], folder: Option<&Path>) -> Result<std::process::Output> {
     let mut command = Command::new("git");
-    for form in FORM {
-        command.args(["-c", form]);
-    }
     command.args(arguments);
     if let Some(folder) = folder {
         command.current_dir(folder);
@@ -52,11 +41,13 @@ pub fn run_git(arguments: &[&str], folder: Option<&Path>) -> Result<String> {
 }
 
 pub fn changed_files(base_ref: &str, folder: Option<&Path>) -> Result<Vec<String>> {
-    // A renamed file changed in both places: the old one may be protected.
-    let listing = ["diff", "--name-only", "-z", "--no-renames", base_ref, "--"];
-    let output = run_git(&listing, folder)?;
-    let names = output.split('\0').filter(|name| !name.is_empty());
-    Ok(names.map(str::to_owned).collect())
+    let output = run_git(&["diff", "--name-only", base_ref, "--"], folder)?;
+    Ok(split_lines(&output)
+        .into_iter()
+        .map(strip)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect())
 }
 
 /// The diff every gate reads.

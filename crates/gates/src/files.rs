@@ -41,7 +41,9 @@ fn windows_path(text: &str) -> String {
     let next = |from: usize| Some(text.get(from..)?.find('\\')? + from);
     let bytes = text.as_bytes();
     let (drive, mut root, rest) = if text.starts_with(r"\\") {
-        let device = text.get(..8).is_some_and(|start| start.eq_ignore_ascii_case(r"\\?\UNC\"));
+        let device = text
+            .get(..8)
+            .is_some_and(|start| start.eq_ignore_ascii_case(r"\\?\UNC\"));
         let share = next(if device { 8 } else { 2 }).and_then(|server| next(server + 1));
         match share {
             Some(end) => (&text[..end], r"\", &text[end + 1..]),
@@ -60,7 +62,7 @@ fn windows_path(text: &str) -> String {
     if root.is_empty() && drive.starts_with('\\') && !drive.ends_with('\\') {
         // `\\server\share` is the root of that share.
         let parts: Vec<&str> = drive.split('\\').collect();
-        if parts.len() == 6 || parts.len() == 4 && !matches!(parts[2], "?" | ".") {
+        if parts.len() == 6 || parts.len() == 4 && !matches!(parts[2], "" | "?" | ".") {
             root = r"\";
         }
     }
@@ -69,7 +71,12 @@ fn windows_path(text: &str) -> String {
         .filter(|part| !matches!(*part, "" | "."))
         .collect();
     let mut shown = parts.join(r"\");
-    if drive.is_empty() && root.is_empty() && parts.first().is_some_and(|part| part.as_bytes().get(1) == Some(&b':')) {
+    if drive.is_empty()
+        && root.is_empty()
+        && parts
+            .first()
+            .is_some_and(|part| part.as_bytes().get(1) == Some(&b':'))
+    {
         // `.\c:x` is not a path in the drive `c:`.
         shown.insert_str(0, r".\");
     }
@@ -540,6 +547,7 @@ mod tests {
             ("./c:a", r".\c:a"),
             ("/a", r"\a"),
             ("//server", r"\\server"),
+            ("///server", r"\\\server"),
             ("//server/", r"\\server\"),
             ("//server/share", r"\\server\share\"),
             ("//server/share//a", r"\\server\share\a"),
