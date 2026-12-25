@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-25T05:25:37.420788+00:00",
+  "generated_at_utc": "2026-12-25T05:36:42.753909+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -105,8 +105,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "4a6af746cd64b087d8417f382dda558032237cd23cdb2f6925dfa07597f602e4",
-      "bytes": 30726
+      "sha256": "bf62380974cf0acbddc0f9f92d41ecefbde6a74abd01f2a9ee4949fc0ac90f18",
+      "bytes": 30420
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -275,23 +275,23 @@
     },
     {
       "path": "crates/adk/Cargo.lock",
-      "sha256": "eeecf4262e3204fcd90ad78bf57440ad4d933ad231d57161271a5dbe7f7755fc",
-      "bytes": 37197
+      "sha256": "4d80996386423eb942ee7aa6362538d2b36cb4d3492433f18c4f38162e67d71e",
+      "bytes": 25439
     },
     {
       "path": "crates/adk/Cargo.toml",
-      "sha256": "50a83478d608c7b341ed2cab341ab0ade42c7fce93069708122e29651121637a",
-      "bytes": 1081
+      "sha256": "36f23daaf8b699e4eef05c335486dbdee2a425937339d0dbe833d29c6cb37f8c",
+      "bytes": 777
     },
     {
       "path": "crates/adk/README.md",
-      "sha256": "ce7bd444fb12cb1fcf33e4abe9da1af04a0b881688c4203c099f4bd3b9a2f027",
-      "bytes": 22608
+      "sha256": "dd5027e054deb7d36255c13b2547d0d7d1f2d1c2ed6ee5a9f2df51bbec594082",
+      "bytes": 13375
     },
     {
       "path": "crates/adk/build.rs",
-      "sha256": "f67b979bbaf64dace8813d40fd343b87e613247a1cab1117f13d3930e427e90d",
-      "bytes": 3106
+      "sha256": "d96b6892c1a30f0d427a3aa51a475c97fde70d41707f3d071f50788396da57d1",
+      "bytes": 791
     },
     {
       "path": "crates/adk/dashboard/404.html",
@@ -355,8 +355,8 @@
     },
     {
       "path": "crates/adk/install/package.py",
-      "sha256": "e3d9313a0d3f85089ec8d0f2bc380c6ff9cdc30de0daf76c2ae39fc922adb349",
-      "bytes": 2762
+      "sha256": "24ebb1fe1f5a8858b25a0f64ac9470b930e07d7f1832455cb90fe2f2e920d80e",
+      "bytes": 2529
     },
     {
       "path": "crates/adk/src/analysis.rs",
@@ -370,23 +370,13 @@
     },
     {
       "path": "crates/adk/src/claude.rs",
-      "sha256": "89bd8a9116213edc41cc7c260e452172d9395d4642d39ebc6e19d4ea1bedc114",
-      "bytes": 19564
+      "sha256": "29217e7638f977cb00bbf6c534bece2cc55643fa611bd0aa486ff7ad7234b316",
+      "bytes": 19515
     },
     {
       "path": "crates/adk/src/codex.rs",
-      "sha256": "f2aafe726fa0dbf1f224185dfd315a8c4ea3d4aa019e2a50ae71b759daa7b422",
-      "bytes": 21468
-    },
-    {
-      "path": "crates/adk/src/context.rs",
-      "sha256": "8700edf4d5e32d772f63cbabb0f510600becd35e49233020fd54beaf19f3415d",
-      "bytes": 4128
-    },
-    {
-      "path": "crates/adk/src/copy.rs",
-      "sha256": "de62e87f1342ea8f0d4c2d6524c59c9be1e1303318c1da775cf748a63e872baa",
-      "bytes": 947
+      "sha256": "15bc0900e651fbddaace6e2b94ea9dffb9b3ef24167066d4c178c59aa10a2bac",
+      "bytes": 21419
     },
     {
       "path": "crates/adk/src/event.rs",
@@ -394,14 +384,9 @@
       "bytes": 8542
     },
     {
-      "path": "crates/adk/src/knowledge.rs",
-      "sha256": "f8158ef6568545966c13869bb0f89076ad0f4839c23d3bfa1a8bf324d299b623",
-      "bytes": 9471
-    },
-    {
       "path": "crates/adk/src/main.rs",
-      "sha256": "b30af2016fe88b14d0766f0d69f4037adbcb7ddd8a49292fbf0d847c85ba611b",
-      "bytes": 9229
+      "sha256": "41d2a6bb3d6212070cb013d9fe9e172d19315d8d34a15a5beb0da0a3e5a3c0f7",
+      "bytes": 8027
     },
     {
       "path": "crates/adk/src/project.rs",
@@ -409,24 +394,9 @@
       "bytes": 1746
     },
     {
-      "path": "crates/adk/src/questions.rs",
-      "sha256": "89c4146729e0c7e1d5764a3d5d42f32462a7a0e3deda497ddec34cacde4fac47",
-      "bytes": 23091
-    },
-    {
-      "path": "crates/adk/src/report.rs",
-      "sha256": "f2553bad4ac51f6e36a9d37a74280783223c04a5367834f1de5b9e99c9cbe837",
-      "bytes": 9350
-    },
-    {
       "path": "crates/adk/src/scan.rs",
       "sha256": "a72c46962c4cc9e5cfd8c52f6dbf6512982da3ef934e6464046fd0997af8942a",
       "bytes": 7705
-    },
-    {
-      "path": "crates/adk/src/skills.rs",
-      "sha256": "b546d8c414dfbb5bcab7d8149ece625050d89e2652100842b3e135c72cebe42e",
-      "bytes": 34213
     },
     {
       "path": "crates/adk/src/store.rs",
@@ -440,7 +410,7 @@
     },
     {
       "path": "crates/adk/src/web.rs",
-      "sha256": "f20fc26654954230df76456d9db3433a7ba9e894c77f637c9d06884d9c502572",
+      "sha256": "5641fd46cdf8d41767db920fe10232e1acf0a1e1b63783bda61de1d8a0742e93",
       "bytes": 15776
     },
     {
@@ -469,24 +439,9 @@
       "bytes": 7990
     },
     {
-      "path": "crates/adk/tests/knowledge_cli.rs",
-      "sha256": "1ad553b4dff8466b109052784385269b0018cc884fb1188baf7f0c9ed43cdbef",
-      "bytes": 19699
-    },
-    {
-      "path": "crates/adk/tests/knowledge_cli/questions.rs",
-      "sha256": "59e7fd6e84458ebc81589a1e8deab0e807678d30dec1a822f22f0ebdddf8227d",
-      "bytes": 36768
-    },
-    {
       "path": "crates/adk/tests/observer_cli.rs",
       "sha256": "e4202458a34ed47001b18845a438c846d38dbe6305ee7304007170a6ac9e693c",
       "bytes": 16720
-    },
-    {
-      "path": "crates/adk/tests/skills_cli.rs",
-      "sha256": "a4a5bf562252d65846f51510f2a1d25121b0ab1c3506090ab51ca1135b2f6235",
-      "bytes": 30806
     },
     {
       "path": "crates/adk/tests/storage_cli.rs",
@@ -495,23 +450,18 @@
     },
     {
       "path": "crates/assurance-plane/Cargo.lock",
-      "sha256": "7e70bc77fb224f07af94cfcd2c2de4941186a4224a59ce6df76903ffece5ca09",
-      "bytes": 20882
+      "sha256": "da5a8d32a1669ead0fb7cf659f2d4d8d24ef9c4553ca5de946d6dbd828915616",
+      "bytes": 20750
     },
     {
       "path": "crates/assurance-plane/Cargo.toml",
-      "sha256": "30c763e05d419dc2315c105f7777d0affc3c12fa6dfb964972291979cdf16fdb",
-      "bytes": 685
-    },
-    {
-      "path": "crates/assurance-plane/src/additions.json",
-      "sha256": "0867147af28a63e4b5f3384739236adbca7ec85e98a7bb7e3db42e928ad898b7",
-      "bytes": 1669
+      "sha256": "26692fd750d3a0c6f1639f1f5aa288f8d5a595b381d7cf7ec1893d585c5b44a0",
+      "bytes": 643
     },
     {
       "path": "crates/assurance-plane/src/api.rs",
-      "sha256": "461411ac3a696b40ac7ed9ab8c836d366d424ba40aecb1c27cf0b485ebfd8aba",
-      "bytes": 17275
+      "sha256": "84a7ff19696969a5f616f58a43dce35641b06ef6f1983111d566400ddbb7b759",
+      "bytes": 15507
     },
     {
       "path": "crates/assurance-plane/src/assurance/compiler.rs",
@@ -540,8 +490,8 @@
     },
     {
       "path": "crates/assurance-plane/src/assurance/model.rs",
-      "sha256": "142a25b32ec7a808d417eb53858eb1d080d02007d05e599e4d143123d39df973",
-      "bytes": 14746
+      "sha256": "a610b783fe0a0c8dc1a2ba0542b48425c85c8f85304aec7710d6fb0d53bc6e64",
+      "bytes": 14704
     },
     {
       "path": "crates/assurance-plane/src/assurance/planner.rs",
@@ -574,11 +524,6 @@
       "bytes": 15077
     },
     {
-      "path": "crates/assurance-plane/src/compiled_context.rs",
-      "sha256": "8c1423b13c1d0ee26938ecf54eb2eb67ee64616e4f6c9328998849fd2faa8a9b",
-      "bytes": 51445
-    },
-    {
       "path": "crates/assurance-plane/src/contract.rs",
       "sha256": "ac5bb0deb2a4ac46e198d7a1346f934a7668976552801efdc2bc6b02093ce7e9",
       "bytes": 9434
@@ -590,8 +535,8 @@
     },
     {
       "path": "crates/assurance-plane/src/gate.rs",
-      "sha256": "ba04bd1a900f077e9e56b2524d8798a8e919e0fc4aae2d80d8cdf1fb47d91bd5",
-      "bytes": 12025
+      "sha256": "398d1147948910e1f8a8a9637497335d804d47a5990abd2352367483098f12fa",
+      "bytes": 12044
     },
     {
       "path": "crates/assurance-plane/src/intelligence.rs",
@@ -600,28 +545,13 @@
     },
     {
       "path": "crates/assurance-plane/src/knowledge.rs",
-      "sha256": "97ea5c35c2cf4f0abc7ee685263bbfd7dc2a164747e25acdeef93cb2d9e42517",
-      "bytes": 20716
-    },
-    {
-      "path": "crates/assurance-plane/src/knowledge_import.rs",
-      "sha256": "0a521c97624310481601a52baa959ea4232128d85d52e55a8f47ab5d327a4862",
-      "bytes": 11491
-    },
-    {
-      "path": "crates/assurance-plane/src/knowledge_import/merge.rs",
-      "sha256": "05b6ed47e08cd6e5954380950d49ffe9ab2d29a1d6a21fecd8a09750d36d784a",
-      "bytes": 20496
-    },
-    {
-      "path": "crates/assurance-plane/src/knowledge_import/plan.rs",
-      "sha256": "ac42ef1e0f3eb47af7498f9be8995d80f24bf3e1471fa689776c85cb5d0256e7",
-      "bytes": 30959
+      "sha256": "ec31a24c00cb85ddc5ebc25c247e96958d92af01d1c9f5b1af22fbe5642ad449",
+      "bytes": 20779
     },
     {
       "path": "crates/assurance-plane/src/lib.rs",
-      "sha256": "59e8107ddf44219e63f3c381d81bfaf78f1cc0674ef11b8d646cfcc9ec06be8a",
-      "bytes": 1050
+      "sha256": "a2b40069f8fedef64b0edd70c00c1c23d36e0b50382d595b8e4565cadc2ed80a",
+      "bytes": 979
     },
     {
       "path": "crates/assurance-plane/src/measure.rs",
@@ -630,13 +560,8 @@
     },
     {
       "path": "crates/assurance-plane/src/plane.rs",
-      "sha256": "4df53ccbf5494d80f0897f58fafdb1150aceac6e5d66b3139f59b40885c324e3",
-      "bytes": 43772
-    },
-    {
-      "path": "crates/assurance-plane/src/questions.rs",
-      "sha256": "373e058ce411fa82b0b66881c70ec1cce173e146bccb2f4cdc1a9c626f005c65",
-      "bytes": 36678
+      "sha256": "60b4cd13514c2c567fc3544b142cd270f839dd962e7d0c1fc5c3996ba647e803",
+      "bytes": 43299
     },
     {
       "path": "crates/assurance-plane/src/record.rs",
@@ -665,13 +590,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/common.rs",
-      "sha256": "203ee47b84c9606a6f8d541d278280d32540bc29b3f88430b27ee8c47eeca72e",
-      "bytes": 25856
-    },
-    {
-      "path": "crates/assurance-plane/tests/plane/compiled_context.rs",
-      "sha256": "add18ca6005b1679af5898d594e1f5d9144ece0eab3c4250283110e7ff475948",
-      "bytes": 78003
+      "sha256": "ea8c2062eca5c7177019b1efaa72e02603e701bc761f0803bcff301301b3bf1c",
+      "bytes": 25844
     },
     {
       "path": "crates/assurance-plane/tests/plane/details.rs",
@@ -680,8 +600,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/differential.rs",
-      "sha256": "1710153f126b2a4c2cb8182839fd1c40908277e289f71f61c016a72e58c28408",
-      "bytes": 36352
+      "sha256": "3461c2d253f9d4ecd249a7f16e12e2b321b09351f2f987fae7c80f47d03152d5",
+      "bytes": 36024
     },
     {
       "path": "crates/assurance-plane/tests/plane/discovery.rs",
@@ -695,23 +615,13 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/faults.rs",
-      "sha256": "c1e1318fbca2028a6eaa97ddfb68059361036f65a09905ffd1fe9a16a083820a",
-      "bytes": 14376
-    },
-    {
-      "path": "crates/assurance-plane/tests/plane/knowledge_import.rs",
-      "sha256": "2b9fa75358f663b5d5eecb2bab17d2ee36c841dc7bfca3c7ca754c033ed6f7ba",
-      "bytes": 70562
-    },
-    {
-      "path": "crates/assurance-plane/tests/plane/knowledge_import_v2.py",
-      "sha256": "1a8fbd8fae70b952c77abb21a8bf834462bb086b0093e4b32dab939614f508f9",
-      "bytes": 2877
+      "sha256": "cabc9d114fcb40a855a9042a6a3546b4b8a51b52768c8b34638d7922ae75248d",
+      "bytes": 14372
     },
     {
       "path": "crates/assurance-plane/tests/plane/main.rs",
-      "sha256": "66b90388d0337eee5c330625a0d632fe1d7a681d7817d92545480804e59aae69",
-      "bytes": 521
+      "sha256": "9a6c6749eb694dac94afa461dd6d2d356155161075bd296a076508e20f31c3b8",
+      "bytes": 462
     },
     {
       "path": "crates/assurance-plane/tests/plane/odd.rs",
@@ -720,13 +630,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/operations.rs",
-      "sha256": "f9de99bf755d3b57e0218dab071435ce54d7f1176b834dd94f355d7d6ac4d25e",
-      "bytes": 17429
-    },
-    {
-      "path": "crates/assurance-plane/tests/plane/questions.rs",
-      "sha256": "daab8217d4e427050dcf6ecc2a79894412c309dde5476f6e039267356f73de8c",
-      "bytes": 90992
+      "sha256": "1a800e48bafab927152dc40129a2611878131790c787e321cc3f944b74d786b1",
+      "bytes": 16169
     },
     {
       "path": "crates/assurance-plane/tests/plane/random.rs",
@@ -785,8 +690,8 @@
     },
     {
       "path": "crates/assurance/src/authority.rs",
-      "sha256": "f495786b15c29aea56b731be5c7f8ea76057bda62421f7c93e8283ee0943ff0f",
-      "bytes": 10218
+      "sha256": "184a8461589a591e9f02a13fff029e0b64442aa477f0e8f6ffbee7ee87521e49",
+      "bytes": 9833
     },
     {
       "path": "crates/assurance/src/error.rs",
@@ -865,328 +770,8 @@
     },
     {
       "path": "crates/assurance/tests/vectors.rs",
-      "sha256": "dd42c0439d77d3ebe16b4446501b832f395b259ef6ec6482fb3e0bc649709b56",
-      "bytes": 27060
-    },
-    {
-      "path": "crates/knowledge/Cargo.lock",
-      "sha256": "71a46e9829773d6e57dda5d2a9a02f6007e00c8d72e658abb1ef688c4f640b25",
-      "bytes": 9730
-    },
-    {
-      "path": "crates/knowledge/Cargo.toml",
-      "sha256": "62aef9e480f67a184c8d7dc1c9d2eecab67a809872a964a7844e4d92d9faab49",
-      "bytes": 512
-    },
-    {
-      "path": "crates/knowledge/contracts/architect.json",
-      "sha256": "d95ca049163ecd9f19f911c404ad1eb5e724a46080c9adb4068295cbae2009f1",
-      "bytes": 250
-    },
-    {
-      "path": "crates/knowledge/contracts/backend-implementer.json",
-      "sha256": "b77a54045f008a17cdb49898ba4c218195e1696eeae18226a84b1ef8c131340e",
-      "bytes": 280
-    },
-    {
-      "path": "crates/knowledge/contracts/frontend-implementer.json",
-      "sha256": "36eb2957423b5de13991fe2dfba54a345067597162ef1935a0500dd9a7bae091",
-      "bytes": 244
-    },
-    {
-      "path": "crates/knowledge/contracts/product-analyst.json",
-      "sha256": "6eb74d0b6024225268dd67f69ef759a369fa2e9933fe6b7d32fd881e15dd4469",
-      "bytes": 246
-    },
-    {
-      "path": "crates/knowledge/contracts/qa.json",
-      "sha256": "427221aaa7bb94ad9867ddeff99605abb5f1cc353ad636affb55090aa786bf08",
-      "bytes": 241
-    },
-    {
-      "path": "crates/knowledge/contracts/research-agent.json",
-      "sha256": "f6ef189c20b9aea9572dd21e780a9912a23461ecfe16a9c32019909fdd4e2efe",
-      "bytes": 228
-    },
-    {
-      "path": "crates/knowledge/contracts/security-reviewer.json",
-      "sha256": "792c1494fd4c575444ce9789fd6703f6a463006bf70c6df791ca38fa6f9f6743",
-      "bytes": 251
-    },
-    {
-      "path": "crates/knowledge/src/constraints.rs",
-      "sha256": "00b807a653aca90f7f8422b8f96a45d5a7c5c042ba07fde49a1b3c97714ad324",
-      "bytes": 4193
-    },
-    {
-      "path": "crates/knowledge/src/contract.rs",
-      "sha256": "1947919794789a6450255e4e2e1e977b299aec6bb4b5fe70f191d536dac42106",
-      "bytes": 5107
-    },
-    {
-      "path": "crates/knowledge/src/contradictions.rs",
-      "sha256": "73623a3947f3f2f5aeb995bfb058206fcc2eb740402e194a98a2bd4718d1588f",
-      "bytes": 11241
-    },
-    {
-      "path": "crates/knowledge/src/delta.rs",
-      "sha256": "f62644ff8f7986615dbaa0755615f736930302134b52dddaa972801238392f45",
-      "bytes": 2235
-    },
-    {
-      "path": "crates/knowledge/src/firewall.rs",
-      "sha256": "76a0f4b030b01881f5cb1ca2c635e428f720a82754d880e13664075ce3ac6627",
-      "bytes": 4957
-    },
-    {
-      "path": "crates/knowledge/src/graph.rs",
-      "sha256": "f63e7d6ff4d207ae6c893561fc87fc953341b489c939eca286673fa0e547509a",
-      "bytes": 1604
-    },
-    {
-      "path": "crates/knowledge/src/lib.rs",
-      "sha256": "86f1a9ee56d7507dc3af0a9bf40f26d309f32258f7ac0c3c23e7355b4f55a965",
-      "bytes": 762
-    },
-    {
-      "path": "crates/knowledge/src/model.rs",
-      "sha256": "77a6bb76b32e9665bb13d628a70485be2680ea82a4deac6480cbed09c8fd7835",
-      "bytes": 12193
-    },
-    {
-      "path": "crates/knowledge/src/scoring.rs",
-      "sha256": "94453e0dd52e893278a6bf3d3ebded1f6ea2818cbe7735e8de81a72d06f79930",
-      "bytes": 3085
-    },
-    {
-      "path": "crates/knowledge/src/select.rs",
-      "sha256": "64f39f30decdf9bbe558e1ca16fbe7be4b1a12ab57063ba252879b1aa198afe3",
-      "bytes": 20140
-    },
-    {
-      "path": "crates/knowledge/src/view.rs",
-      "sha256": "63c007addc578db28acc1e4b2034dab9b804b5733db3f69eb0a37d1836f11fcb",
-      "bytes": 3984
-    },
-    {
-      "path": "crates/knowledge/src/window.rs",
-      "sha256": "055dfbe334391ac14c772578627183184d8dae03dd2daad1b90d3c1a83c923e7",
-      "bytes": 5319
-    },
-    {
-      "path": "crates/knowledge/tests/properties.rs",
-      "sha256": "7ea33e9ff6789a46d8aa724a2ab3536d46a2711728fad97e79b3186a949a1d83",
-      "bytes": 19348
-    },
-    {
-      "path": "crates/knowledge/tests/selection.rs",
-      "sha256": "b13c8a4b8701e99a7956de6dd14e7bcb664ffb1fc4daf8e56d6cebfb5777cd17",
-      "bytes": 29300
-    },
-    {
-      "path": "crates/knowledge/tests/vectors.rs",
-      "sha256": "86905a68da3e8c51cd99b86c3a2cd77cef2cff59f96f4ea65875e40fd9d8d090",
-      "bytes": 10051
-    },
-    {
-      "path": "crates/knowledge/tests/vectors/constraints.json",
-      "sha256": "799c1c073de6b092d8f7afcbf466eeac239e8980069461596186f86673168cfa",
-      "bytes": 94933
-    },
-    {
-      "path": "crates/knowledge/tests/vectors/contradictions.json",
-      "sha256": "dc5e19c3b8f9c318c405c71e954e3c37762a6bb89a99fe78b458504444161615",
-      "bytes": 211940
-    },
-    {
-      "path": "crates/knowledge/tests/vectors/deviations.json",
-      "sha256": "3fa35eb719d1b0a75dfa061324cca6f3181c81d063cdb6b161566679ae0c39ca",
-      "bytes": 3980
-    },
-    {
-      "path": "crates/knowledge/tests/vectors/firewall.json",
-      "sha256": "a8ad267c9cf12c7d8f7dde2312b950440e6fa02f18a3722f21692eb6a6fcac68",
-      "bytes": 167301
-    },
-    {
-      "path": "crates/knowledge/tests/vectors/generate.py",
-      "sha256": "27a863b91e645436becd607efedade3222034c448b8728b23734ed6d8d71cf7c",
-      "bytes": 37555
-    },
-    {
-      "path": "crates/knowledge/tests/vectors/scoring.json",
-      "sha256": "5f06467a2e52631518e5a3681525aa6fa909b244a2eeef0e6863afd930ae4824",
-      "bytes": 69270
-    },
-    {
-      "path": "crates/knowledge/tests/vectors/selection.json",
-      "sha256": "8e8304e445c846944b9e54669597a30751d077ed44a22c1213951132c051ee9a",
-      "bytes": 269912
-    },
-    {
-      "path": "crates/knowledge/tests/vectors/views.json",
-      "sha256": "9105f2f757bfafdd718d635e91a6004e78d6b44f5244b62e7c2b0629f93e52d2",
-      "bytes": 8954
-    },
-    {
-      "path": "crates/knowledge/tests/vectors/windows.json",
-      "sha256": "ceae52091f36069cd34e7d469027b6a16c467fd6bf231820888bee607bef8eb2",
-      "bytes": 74498
-    },
-    {
-      "path": "crates/skills/Cargo.lock",
-      "sha256": "4f5d3d968d0ad10dcb2b805234d1f72f1b9882fca0e9107ada2cf0285e9b71f2",
-      "bytes": 8841
-    },
-    {
-      "path": "crates/skills/Cargo.toml",
-      "sha256": "508836321f7e8edbfe3427f3709f0675b5ac02da8ae7907213a2848503bddb7b",
-      "bytes": 439
-    },
-    {
-      "path": "crates/skills/src/activation.rs",
-      "sha256": "9ed293648516d8f9d4f4256a5523b678c54b412b620258803bc55504bb02cd9b",
-      "bytes": 13243
-    },
-    {
-      "path": "crates/skills/src/apply.rs",
-      "sha256": "3bce3cb15771bde985968ea26b7b37f8abe795e94b24a8a6a8f716e83b5e6c40",
-      "bytes": 24327
-    },
-    {
-      "path": "crates/skills/src/audit.rs",
-      "sha256": "481b02f207c3990c90a70f6943f00388576de370acc24fac01066987a5e1b218",
-      "bytes": 10956
-    },
-    {
-      "path": "crates/skills/src/catalog.rs",
-      "sha256": "3d0f12dd8cd37ec8e30a36a7e9a2a58f1b03bec4748927486b55acf0561a0972",
-      "bytes": 13077
-    },
-    {
-      "path": "crates/skills/src/crash_tests.rs",
-      "sha256": "c10993bc44e28e549719db0881e7a62ba03dd18bbe4bc0f073d7e01d8c65dbcc",
-      "bytes": 17655
-    },
-    {
-      "path": "crates/skills/src/disk.rs",
-      "sha256": "9b15e6c92af25c78d5f0917a9fd2da2e5e770e7fb96bdf1ce27c1a18280efe09",
-      "bytes": 2796
-    },
-    {
-      "path": "crates/skills/src/error.rs",
-      "sha256": "9d04a3b3d17e17c6a547432bd0f8279c322af2c8c07f2db6335921d6fbaeaa3c",
-      "bytes": 906
-    },
-    {
-      "path": "crates/skills/src/faults.rs",
-      "sha256": "a69bacdb4ce4bad39af2389ba0fd2db93cade042481a2e4bbd69d83e59637e82",
-      "bytes": 2354
-    },
-    {
-      "path": "crates/skills/src/fields.rs",
-      "sha256": "ea45f2e7f84be9a244b16f2be2c23bf240ba1cd442716b5b94701ea6dc7617bb",
-      "bytes": 3154
-    },
-    {
-      "path": "crates/skills/src/hash.rs",
-      "sha256": "752f8e4d758d673b82a5d898780a279f7fecb5d4f67e1c4f02cb659a636291fb",
-      "bytes": 1933
-    },
-    {
-      "path": "crates/skills/src/journal.rs",
-      "sha256": "47444940ab07b20c0a5bce02a07eb37fe7df5e0329bac5d2332615835e922dff",
-      "bytes": 10229
-    },
-    {
-      "path": "crates/skills/src/lib.rs",
-      "sha256": "0aef78b3a16190e676264ff46b2e8d64bc4893d0e45af488249f816c4505d570",
-      "bytes": 1301
-    },
-    {
-      "path": "crates/skills/src/lock.rs",
-      "sha256": "70296196d31063bf8421902cf2452b259a413c4d6f117907bc8a786ff72f410d",
-      "bytes": 15352
-    },
-    {
-      "path": "crates/skills/src/manifest.rs",
-      "sha256": "1b5730c54892d3fbb619460ba66bf5237cac4ad35d8df48ca7ad72c34a43c0fc",
-      "bytes": 19100
-    },
-    {
-      "path": "crates/skills/src/paths.rs",
-      "sha256": "676d1d1a0171a733ae8bc962e46a459c3b7f3d99e051c9a990d0c3b62607a99c",
-      "bytes": 8151
-    },
-    {
-      "path": "crates/skills/src/plan.rs",
-      "sha256": "a11182f8d856d33ff431679d4f7ce6debe426ca322f043378a7cb5fec66a5de5",
-      "bytes": 23583
-    },
-    {
-      "path": "crates/skills/src/write.rs",
-      "sha256": "e2c9a793f2097595e599cb9ee14d8e08dacf2b82f01fc65586ce4ad35146c843",
-      "bytes": 8287
-    },
-    {
-      "path": "crates/skills/tests/suite/activation.rs",
-      "sha256": "33cfc234807e5cdbe6b0a28754bb6bb95253f4104b134b62a765b984f49780e2",
-      "bytes": 6216
-    },
-    {
-      "path": "crates/skills/tests/suite/apply.rs",
-      "sha256": "b7ba7cba18afcb3eebc87f3dfcf0a83d094d4bc94e9dda3bc71363593065e90a",
-      "bytes": 17806
-    },
-    {
-      "path": "crates/skills/tests/suite/audit.rs",
-      "sha256": "f8ace39dacda8f308005fad6a89d540ace7da36e55e04cf9ab900c7bf4dd75bb",
-      "bytes": 3265
-    },
-    {
-      "path": "crates/skills/tests/suite/disk.rs",
-      "sha256": "c56f8f055496270395be08c9dd8a4651b5451fe8ddc57119e3b0f072f09908fc",
-      "bytes": 2998
-    },
-    {
-      "path": "crates/skills/tests/suite/fixtures.rs",
-      "sha256": "d6506abfbe3d272e8cd686b2b002464cc2e6e682c5f544f17e2f26dfd6113cb7",
-      "bytes": 3207
-    },
-    {
-      "path": "crates/skills/tests/suite/main.rs",
-      "sha256": "969a003be55a379b164b9e9d1a10c4ab05f224ee2c25fabdaae676094d29d120",
-      "bytes": 115
-    },
-    {
-      "path": "crates/skills/tests/suite/plan.rs",
-      "sha256": "3caf81fdf31f7c07e9c3871460dd35701a8fee8843600852c6c2dd20f5d6d210",
-      "bytes": 14850
-    },
-    {
-      "path": "crates/skills/tests/suite/properties.rs",
-      "sha256": "b2f65283e960480c36ef2c0351219bdf0c56d2c99c333de9f4d2bdb75cca259f",
-      "bytes": 6151
-    },
-    {
-      "path": "crates/skills/tests/suite/registry.rs",
-      "sha256": "631ff6aafcd2e7916d4cfcd6bb59d35ac1b037de8ac5dfedb2e268843d0b09ad",
-      "bytes": 2134
-    },
-    {
-      "path": "crates/skills/tests/suite/vectors.rs",
-      "sha256": "33c4def95174931bac797fc26e01f1a27a699158821c3b9f7f0badf922ee4ce6",
-      "bytes": 10877
-    },
-    {
-      "path": "crates/skills/tests/vectors/generate.mjs",
-      "sha256": "81aec998d93156a2702f35158936af6bbbb2a017676fc8f7e87766994db5541f",
-      "bytes": 16539
-    },
-    {
-      "path": "crates/skills/tests/vectors/skillmesh-1.1.0.json",
-      "sha256": "9b2abcf906cea9e44a55e7e144f91bd49bd7016aad578f90e30a15298a6761cc",
-      "bytes": 408609
+      "sha256": "fe15d60755598e3087605bc93807207d9034bfb8ba59f5922e2dcb62188059ab",
+      "bytes": 26944
     },
     {
       "path": "disciplines/01-source/SKILL.md",
@@ -1295,8 +880,8 @@
     },
     {
       "path": "docs/execution/DECISION_LOG.md",
-      "sha256": "c9b2898b95fd9b097325de8803fb79fb2dfe2e39fc0a538f376c6c8cd6e49479",
-      "bytes": 6824
+      "sha256": "5415382ab93804efbbcfbab604df1905b76d3a20fb505a5a6f8b6325926b3c35",
+      "bytes": 6543
     },
     {
       "path": "docs/execution/DEPENDENCY_GRAPH.json",
@@ -1310,8 +895,8 @@
     },
     {
       "path": "docs/execution/IMPLEMENTATION_STATUS.md",
-      "sha256": "5c7c4dde4afe12f701b992d15f6bc9ab45032d3a3030df9cd8d4f9b8db97c134",
-      "bytes": 4058
+      "sha256": "8eb306832c2d3ba9d5ed24da1a1e0ae30415e5897eb8953e153bd9c7d4071693",
+      "bytes": 3770
     },
     {
       "path": "docs/execution/MASTER_PLAN.md",
@@ -1330,8 +915,8 @@
     },
     {
       "path": "docs/execution/TASKS.json",
-      "sha256": "b128de594b4a0802c9df9a224ddf214cefce09ac716eb073475aadf1d87f67ba",
-      "bytes": 16548
+      "sha256": "942d974b7765f4fbd74c67e9081c41438465d589530100c3e54dd670e8bcdb6e",
+      "bytes": 16585
     },
     {
       "path": "docs/execution/VALIDATION_REPORT.md",
@@ -1370,13 +955,8 @@
     },
     {
       "path": "docs/execution/evidence/ADK3-210.md",
-      "sha256": "beaa3c8267ce5e6de3a625b66aca3852fa1ab2735a1911c19d1e5410051dc5f6",
-      "bytes": 41667
-    },
-    {
-      "path": "docs/execution/evidence/ADK3-310.md",
-      "sha256": "991ac36a03f8e4eacb7ca342b733e60ea660ce841ddde025be8181546b5b6884",
-      "bytes": 9180
+      "sha256": "7861a9f54af695f4b9bc24ab4dc53cb77014810bd629c83e5b92b92f0944a977",
+      "bytes": 44396
     },
     {
       "path": "docs/execution/evidence/RUNS.json",
@@ -1450,8 +1030,8 @@
     },
     {
       "path": "docs/migration/SOURCE_PROVENANCE.md",
-      "sha256": "69fb77aed4bbe38aa88e00a49ab8193704a68c9ee86765ff015dec3cd45ea455",
-      "bytes": 16145
+      "sha256": "c1dd1d9a76a8616a366caf3df4a31c8c502c4f387acdf593214d72a594367f68",
+      "bytes": 14913
     },
     {
       "path": "docs/migration/provenance/gitleaks-2026-12-05.json",
@@ -1974,326 +1554,6 @@
       "bytes": 191
     },
     {
-      "path": "intelligence/README.md",
-      "sha256": "f64a7d7675c3bd1083eb387f992bda6f59bdffa070ac598cd3ff9833e3f4f736",
-      "bytes": 1005
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/__init__.py",
-      "sha256": "91447944015cec709e8aa7655f7e9d64e1e4508e7023a57fe3746911c0fc6fed",
-      "bytes": 22
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/compiler.py",
-      "sha256": "3b85ab202ef6baaf75286f16a7cc3cee0f1cbd17a3a490d80e9ee84f1b129236",
-      "bytes": 8431
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/context_cache.py",
-      "sha256": "417768613173e46eed747a0cac9d219ceb3803033aa14589724958f613789e19",
-      "bytes": 4760
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/context_quality.py",
-      "sha256": "f6ed933bb71a7711fca2d0b8ef8f14d9d510fd47a1afb36318ee1904ba8dac8c",
-      "bytes": 2449
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/contracts.py",
-      "sha256": "6bfd76df532e27c1f723337a50bbab5f38eeadb87e85ab1d07d486ed6b9ab7ae",
-      "bytes": 993
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/contracts/architect.json",
-      "sha256": "d95ca049163ecd9f19f911c404ad1eb5e724a46080c9adb4068295cbae2009f1",
-      "bytes": 250
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/contracts/backend-implementer.json",
-      "sha256": "b77a54045f008a17cdb49898ba4c218195e1696eeae18226a84b1ef8c131340e",
-      "bytes": 280
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/contracts/frontend-implementer.json",
-      "sha256": "36eb2957423b5de13991fe2dfba54a345067597162ef1935a0500dd9a7bae091",
-      "bytes": 244
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/contracts/product-analyst.json",
-      "sha256": "6eb74d0b6024225268dd67f69ef759a369fa2e9933fe6b7d32fd881e15dd4469",
-      "bytes": 246
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/contracts/qa.json",
-      "sha256": "427221aaa7bb94ad9867ddeff99605abb5f1cc353ad636affb55090aa786bf08",
-      "bytes": 241
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/contracts/research-agent.json",
-      "sha256": "f6ef189c20b9aea9572dd21e780a9912a23461ecfe16a9c32019909fdd4e2efe",
-      "bytes": 228
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/contracts/security-reviewer.json",
-      "sha256": "792c1494fd4c575444ce9789fd6703f6a463006bf70c6df791ca38fa6f9f6743",
-      "bytes": 251
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/contradictions.py",
-      "sha256": "e256c09476a7a0984c4c461833baec9e85f6365a9e13bdfc21796e89fd1bf228",
-      "bytes": 8986
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/delta.py",
-      "sha256": "60f2c1d6ca3dd2ea6429df7c996a6ae3662323a9c11614de2ae62bd25da628f0",
-      "bytes": 1094
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/disclosure.py",
-      "sha256": "89744aefd0bf70d1e3fdd78d166bc67727c1743a2959f615a831dc3c44d4df7d",
-      "bytes": 5152
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/discovery.py",
-      "sha256": "eaca04ee67258a575fb17639ff626c91095fba67ed424df8c72ea75dd002d515",
-      "bytes": 969
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/discovery_engine.py",
-      "sha256": "74e7571d57b5eb207957bbd364b968827a1c29da65811c9a8ffd50570d4b099a",
-      "bytes": 9350
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/discovery_extraction.py",
-      "sha256": "6b27c15dd847858abc36f8ca3c5002dc1a42139cd065a9b09d8a94d4d0aeb657",
-      "bytes": 10981
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/executable_constraints.py",
-      "sha256": "713ee190c9ca9b3df5e925d47947407bbc5afd9e0aa8b2702f25453f3b952784",
-      "bytes": 1969
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/exporter.py",
-      "sha256": "4ecdb44adf78e29b84d3bb1ebec983ee043f5579eddd5c05e6404fcb521b93d3",
-      "bytes": 6135
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/firewall.py",
-      "sha256": "2367c8874e018a8093008ca6027170b7b6bbefed7bc0045e9a1a575247e1aa2e",
-      "bytes": 1961
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/freshness.py",
-      "sha256": "f5e9e4b64bb79d1d93b5957fea1c79cdf7d6bb1fe5466cb949e9b1d2720cd680",
-      "bytes": 3657
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/graph_validation.py",
-      "sha256": "935c649cda6f6e9a6668e35b2a8f5f7bc170afb3eef93d74a85cb62bf2f13dc8",
-      "bytes": 5099
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/impact.py",
-      "sha256": "ec7a75c47a7568384bc5be6bf26eee64d099e7b139202cdfe22ce78fb8bde1b3",
-      "bytes": 1440
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/integration.py",
-      "sha256": "d229c6b711427a1b99aaa5ff582f848552781343d8829cbe3d8b5ebb8c57679b",
-      "bytes": 2939
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/knowledge_compiler.py",
-      "sha256": "665fbe67b9c2e7e1ce2634e801526a812f2d21e7f5e85135fa427f7574d7b282",
-      "bytes": 9613
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/models.py",
-      "sha256": "70190618619d36d8f9441c17e1e8ae49678ae2d199c6d4e34f51e0cee15b167d",
-      "bytes": 4075
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/patterns.py",
-      "sha256": "e0230eac1cb70370af319180accb3fcf86ad48121bb1794eb1eef0ba12c04339",
-      "bytes": 5953
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/provenance.py",
-      "sha256": "1a691af5b3f27236a51f267545a23a0bf269af5fc4e3891488a3e286082b04d1",
-      "bytes": 1682
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/raw_archive.py",
-      "sha256": "3e3711b03a98da78275aebcb8331bafd21fea572e8704d9adcfa8c79b0a1dcc0",
-      "bytes": 1430
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/readiness.py",
-      "sha256": "af949e1860113290661c73580c2a70804ec81725e1dc57ca3b5a9b34451bd1fc",
-      "bytes": 10989
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/research.py",
-      "sha256": "47e7f01cb5dae488b78271faa174ad82e4a8c7f355370631df47e3261866ef1c",
-      "bytes": 2549
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/research_gate.py",
-      "sha256": "95bff093602d5c862387a2df092d6674ba000e20704aa246af651ec5c3aaba65",
-      "bytes": 6090
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/research_providers.py",
-      "sha256": "03033a11224f9737a57ab012cdb1557d757204f857fd420fd6cef578a9f3b129",
-      "bytes": 9357
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/research_service.py",
-      "sha256": "5d2e110bf624a7a2674e58968c3ab25c42f298d008723fce88874ea576280863",
-      "bytes": 3282
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/review_identity.py",
-      "sha256": "1f41c079f61d34116f42dfeda143030b3bb790f3c4797065a908de12f637048d",
-      "bytes": 2080
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/schemas/agentic-handoff.schema.json",
-      "sha256": "6dcf06076cbf331e9451aa36b90f6808a0d77668de94d721d4e765d81e95965d",
-      "bytes": 719
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/schemas/context-contract.schema.json",
-      "sha256": "b40c7f1ddc885df60e529a9425ea433a8cfabd9975328a18ecb5856e4256ad1d",
-      "bytes": 1218
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/schemas/context-pack.schema.json",
-      "sha256": "ae0041dacfb676b1769b6c08c37e04bb71aec0f622d1609cd338ab559f7ad4dd",
-      "bytes": 1036
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/schemas/executable-constraint.schema.json",
-      "sha256": "6e0af02e8d336723d4bf307ea19a1068ed527d09ce6c4c6915a6ed0ea38c12d5",
-      "bytes": 1433
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/schemas/knowledge-edge.schema.json",
-      "sha256": "92ffaa885b9f166d4cd632dfcdcfb614865df172d2ead3eec8112c9ecfed1b97",
-      "bytes": 507
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/schemas/knowledge-node.schema.json",
-      "sha256": "233b71fe8682683e4061c1ad490bb7fe43804eda871173408b54ee2d9b6891b5",
-      "bytes": 6759
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/scoring.py",
-      "sha256": "5c6b15677249cb56bb8cecf29c3436ee723078d1cfb68d3278891a4c6d866e8c",
-      "bytes": 1888
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/semantic_review.py",
-      "sha256": "563c9e5dfd4c85e32947155c1ab203f6027dd957776b44a369c6c273e4c3c1ed",
-      "bytes": 7723
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/store.py",
-      "sha256": "0ce47bdfcf050de3a09e6c996ad4200edc8b021a8c01ba7df783596381e22e9a",
-      "bytes": 12753
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/structured_model.py",
-      "sha256": "caca83aa550e720c6f4c6753ec00a49aa2a46c9c160fed3f95497e45185d72e6",
-      "bytes": 2621
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/tiers.py",
-      "sha256": "b0642c33302d89b944543a755ac609614adafbee2ba49602aa1ae7fb7c52bf1e",
-      "bytes": 12447
-    },
-    {
-      "path": "intelligence/src/agentic_intelligence/validation.py",
-      "sha256": "b70fc9fdacc6b1aa63cc20908e2ae0334201b1a62199bfe809dc1e47696ead3b",
-      "bytes": 1829
-    },
-    {
-      "path": "intelligence/tests/test_bulk_store.py",
-      "sha256": "8580af0909b41ed6f37f65e62113136e63b9ab4b1c39201fe42a1597ac72d9c9",
-      "bytes": 706
-    },
-    {
-      "path": "intelligence/tests/test_context_quality.py",
-      "sha256": "6b50ab73f34f784e720e861d894dbd400ce506cab2fa1db2171903cffc86ae23",
-      "bytes": 3859
-    },
-    {
-      "path": "intelligence/tests/test_contradictions_v2.py",
-      "sha256": "19e9b776eecfcdf4858f2173a00b6d02bc38250e1b028bab2ee2a083d4e0292b",
-      "bytes": 5100
-    },
-    {
-      "path": "intelligence/tests/test_disclosure.py",
-      "sha256": "d79d010aa97cdeb6fdc2f7e7582341f2c730b4f25b3792bcf306d03ce418d4bd",
-      "bytes": 4467
-    },
-    {
-      "path": "intelligence/tests/test_discovery.py",
-      "sha256": "d4e78ad3356d2b361b685fe422f590d0628f98af198bdbf63bae607128a1037e",
-      "bytes": 338
-    },
-    {
-      "path": "intelligence/tests/test_executable_constraints.py",
-      "sha256": "2f431dba494d233a21b90e5d50eed57f002eb9bf54bd02a21788d4b6ab3362fe",
-      "bytes": 5170
-    },
-    {
-      "path": "intelligence/tests/test_freshness.py",
-      "sha256": "c3666c40dd527fae2ab5ae5028c4b1eae1fd3afba6c8ba1065ebe964b805fef3",
-      "bytes": 3566
-    },
-    {
-      "path": "intelligence/tests/test_graph_validation.py",
-      "sha256": "1cd02c0b55b9a392a8ea3565eeb950db9cc91769db2504e8d31446a7f67d8cc4",
-      "bytes": 2530
-    },
-    {
-      "path": "intelligence/tests/test_knowledge_tiers.py",
-      "sha256": "df0690eb9cc942478a9a83ab8d10ca98df2cf6c65b7aaa5f2bcea58d79e63079",
-      "bytes": 13935
-    },
-    {
-      "path": "intelligence/tests/test_readiness_validation.py",
-      "sha256": "514518b87f4cdca02e34da632ad6211ed6fb67d9f7a4864f1f32f24d54ed1c85",
-      "bytes": 7149
-    },
-    {
-      "path": "intelligence/tests/test_requirement_gap_gate.py",
-      "sha256": "f469ec17455d6de6297b03df4f26e65cbd4bc21481ba11f62fd4a363c67fe566",
-      "bytes": 2523
-    },
-    {
-      "path": "intelligence/tests/test_research.py",
-      "sha256": "16836a3e06420bf6c69f77608743f74c93e5cbd17fb5b274534acf2a11ad7789",
-      "bytes": 1443
-    },
-    {
-      "path": "intelligence/tests/test_research_providers.py",
-      "sha256": "0cc66e76fd1d747c4a3a1dce5d7fdac8e8e44b4d506c09340e6752354145ccbe",
-      "bytes": 6384
-    },
-    {
-      "path": "intelligence/tests/test_scoring.py",
-      "sha256": "47b811e81d47d90836581875eebd0c4734a0d522284bdbaf367d1f2abc097fa2",
-      "bytes": 493
-    },
-    {
-      "path": "intelligence/tests/test_versioning_delta.py",
-      "sha256": "8375b1118f215bfea141600de0a3e9ae37f3b7bc05352f24286923a8574c2d8f",
-      "bytes": 2164
-    },
-    {
       "path": "packaging/agentic-discipline.spec",
       "sha256": "bdddf6d06af497921b1af3cdac696ae8343a5bd9a6b98ecb04c67739401ab21d",
       "bytes": 1578
@@ -2509,224 +1769,9 @@
       "bytes": 467
     },
     {
-      "path": "provenance/intelligence-import.json",
-      "sha256": "1c1f32bf47581a4d0ef0314dcb3d383c962219bbf8ce59557a0ba512525ae9a1",
-      "bytes": 30662
-    },
-    {
       "path": "pyproject.toml",
-      "sha256": "1e9a2ba8cd88ce62b445b553db627921d5135b48cd5ad20e77cd2ddd72668936",
-      "bytes": 6063
-    },
-    {
-      "path": "registry/NOTICE",
-      "sha256": "4cd2c03d56fc990bcdace4d291646ec5ed5530c50e4ed22dcc0b9dc15b5d6020",
-      "bytes": 2157
-    },
-    {
-      "path": "registry/README.md",
-      "sha256": "f4aac1a39c3d35cf2fa15c708d1c0c62e60824ea5e329263d1cbfc731f6b6770",
-      "bytes": 4740
-    },
-    {
-      "path": "registry/aliases.json",
-      "sha256": "bb0d9645dd1f240831b46cf22c71a07182e44c615565125aef7a52ed04495e5a",
-      "bytes": 97
-    },
-    {
-      "path": "registry/skill.schema.json",
-      "sha256": "169d0dad6e2a02a9f5a59f8534798ea8aa6afeef365e7b807b3d6e81b2ff660d",
-      "bytes": 8394
-    },
-    {
-      "path": "registry/skills/context-efficiency/SKILL.md",
-      "sha256": "51d546385dffff97b88127fb21d7747cc4fe042f54e09a93c4a4ba524dd5f35d",
-      "bytes": 1944
-    },
-    {
-      "path": "registry/skills/context-efficiency/agents/openai.yaml",
-      "sha256": "95cbfed3c2dcde0095313ab14c9c46c8ea813c632561c413831eadfee1baf6a1",
-      "bytes": 261
-    },
-    {
-      "path": "registry/skills/context-efficiency/manifest.json",
-      "sha256": "cdc627c21691becd56e8a9274b83f37df1d7e431a2a8aef39fd724807ddfa719",
-      "bytes": 2159
-    },
-    {
-      "path": "registry/skills/graph-first-discovery/SKILL.md",
-      "sha256": "631130dff57414dddf0ae781cacb2e2cf7acdc6dc0a87eb3eec25ea3ef88a3d7",
-      "bytes": 2031
-    },
-    {
-      "path": "registry/skills/graph-first-discovery/agents/openai.yaml",
-      "sha256": "8a6ff3f3684cdb9daadeb89b907c6d3f650890a616c857eeb2c7ef3b01fde735",
-      "bytes": 263
-    },
-    {
-      "path": "registry/skills/graph-first-discovery/manifest.json",
-      "sha256": "eef085ed0f27e606827b6c8857f74dd3055d645d4f189f91ff00cd0ac4b1d2b8",
-      "bytes": 2043
-    },
-    {
-      "path": "registry/skills/handoff/SKILL.md",
-      "sha256": "88bc462aa4f4710b68f936ccda7e7a2b1d6ef48ce3a7388e024e884fb7996d88",
-      "bytes": 1040
-    },
-    {
-      "path": "registry/skills/handoff/agents/openai.yaml",
-      "sha256": "7acb78947e02fa72b0b051768c8a0953033ccd737c3a130201f767716cb33fdf",
-      "bytes": 237
-    },
-    {
-      "path": "registry/skills/handoff/manifest.json",
-      "sha256": "5e072c48fb930b20d707f2a483b03fe2b504454e9ac05346b32f3d79508a92db",
-      "bytes": 2261
-    },
-    {
-      "path": "registry/skills/headroom-runtime/SKILL.md",
-      "sha256": "e0202bb41da6b00e9ca1c9dea96920da318bac11f0d653bcc88a2e2bddb366da",
-      "bytes": 1945
-    },
-    {
-      "path": "registry/skills/headroom-runtime/agents/openai.yaml",
-      "sha256": "421f05e850a0e165241ac2311e4ad7745ffac8a90d0b81b17d6d047a01558d79",
-      "bytes": 255
-    },
-    {
-      "path": "registry/skills/headroom-runtime/manifest.json",
-      "sha256": "004bddc0f78f58ab4a58e3a0e96344af1d29396fb133927ad43bf37460ec93b8",
-      "bytes": 2588
-    },
-    {
-      "path": "registry/skills/headroom-runtime/references/policy.md",
-      "sha256": "2d7dd28048030524d653c04916fdd8a1fad38b4912a6c49afafc60970f1c1678",
-      "bytes": 2327
-    },
-    {
-      "path": "registry/skills/research/SKILL.md",
-      "sha256": "bb6155ddb3d633683443c04ba6c4aa7e30970803548f9aca116e45f859e24485",
-      "bytes": 1138
-    },
-    {
-      "path": "registry/skills/research/agents/openai.yaml",
-      "sha256": "f16e7b4e968cffc145d24294f5e9cd4dadd1ddf385d9eb034d6dc33a3c9ff22e",
-      "bytes": 257
-    },
-    {
-      "path": "registry/skills/research/manifest.json",
-      "sha256": "4f370ee7ee954b7add61cb740c92bce1a1e998dd8bbc04016d9ea506e9c0fc44",
-      "bytes": 2377
-    },
-    {
-      "path": "registry/skills/research/references/library-documentation.md",
-      "sha256": "c8ce164ee58aed2a13b6c15aa8ca00966213ea81d9c52bc02248bc1c0a683307",
-      "bytes": 856
-    },
-    {
-      "path": "registry/skills/resolving-merge-conflicts/SKILL.md",
-      "sha256": "77fc150d59a1270966a25a64f9cfe4272c9244579db1b8d2b86dba13daed8ef7",
-      "bytes": 1076
-    },
-    {
-      "path": "registry/skills/resolving-merge-conflicts/agents/openai.yaml",
-      "sha256": "7c3d902aef3f66685e4fe1ac0d1382fab24fb1032477a4df159b02f5fb3fc591",
-      "bytes": 278
-    },
-    {
-      "path": "registry/skills/resolving-merge-conflicts/manifest.json",
-      "sha256": "8c963aa4cfc099a65186cf723411f1364118cbc4ae96079fe643523b879dc32c",
-      "bytes": 2384
-    },
-    {
-      "path": "registry/skills/teach/SKILL.md",
-      "sha256": "88ee8e954f52dedc64d0605d91ce39adb96c86c4ace3f29feff5fe8cbc8a755e",
-      "bytes": 927
-    },
-    {
-      "path": "registry/skills/teach/agents/openai.yaml",
-      "sha256": "685f201da05c70de18f172c2df4c25b036785274bc9a7b969aec91d579d26005",
-      "bytes": 255
-    },
-    {
-      "path": "registry/skills/teach/manifest.json",
-      "sha256": "a3f0349fad6025dda206c63de1f25ac81571620f2a0444a4b8fdd0229aa27a5b",
-      "bytes": 2185
-    },
-    {
-      "path": "registry/skills/to-questionnaire/SKILL.md",
-      "sha256": "4d47267c1d17e2bdad3bb3bf31d9c511f5b5a9b806ae08ab97b675d991ccf496",
-      "bytes": 978
-    },
-    {
-      "path": "registry/skills/to-questionnaire/agents/openai.yaml",
-      "sha256": "e6d76e2586c9c816bfd56bfdb301331074683b61dc9cf6fe5e951285447bf2a9",
-      "bytes": 269
-    },
-    {
-      "path": "registry/skills/to-questionnaire/manifest.json",
-      "sha256": "00eaa28a07b8e5c23b1e166a5b427a3b775c1f718e31b3eb88db2453c0533df9",
-      "bytes": 2277
-    },
-    {
-      "path": "registry/skills/triage/SKILL.md",
-      "sha256": "e5735105aa9077f964b84b00d3ffacdecf741512760cf3db8197d9fbd2be742b",
-      "bytes": 952
-    },
-    {
-      "path": "registry/skills/triage/agents/openai.yaml",
-      "sha256": "0d99a85ef3b86cdd2ec0eeb501d6f40fde1373101c78b28f202009d075701b0d",
-      "bytes": 253
-    },
-    {
-      "path": "registry/skills/triage/manifest.json",
-      "sha256": "f765daa19ee43c4a1efcda3518fee13aff76527235e71399cf582ea74c6db9cd",
-      "bytes": 2258
-    },
-    {
-      "path": "registry/skills/wait-what/SKILL.md",
-      "sha256": "858e03fd0a8f61e52deadcec1653c0515a28f3819c01de87b6634e2051a39b74",
-      "bytes": 697
-    },
-    {
-      "path": "registry/skills/wait-what/agents/openai.yaml",
-      "sha256": "07a89f4bbfc57258ccb8f93c6aa82687a4868c721a83fafb8de98866c4926f70",
-      "bytes": 230
-    },
-    {
-      "path": "registry/skills/wait-what/manifest.json",
-      "sha256": "0dbd95338446973982ba5eb03dd139e2e86b0a69418fbf6de460197ac138934d",
-      "bytes": 2200
-    },
-    {
-      "path": "registry/skills/wizard/SKILL.md",
-      "sha256": "58358ca660eecdd13fa8db5395b88035db632e8dee2dbb9fb6115c9d7aac5950",
-      "bytes": 1058
-    },
-    {
-      "path": "registry/skills/wizard/agents/openai.yaml",
-      "sha256": "750975419c4e90281c184532ab09197383748ee2d78485efa68fb8e170c2cde6",
-      "bytes": 247
-    },
-    {
-      "path": "registry/skills/wizard/manifest.json",
-      "sha256": "6b74322accec96f401df50fe4748887e52cd829967517f21580d04b79cc3b04f",
-      "bytes": 2326
-    },
-    {
-      "path": "registry/skills/writing-for-agents/SKILL.md",
-      "sha256": "b5d2c8d1cb4d9219dfc6c0a0fb4826020196664f8f0eea880a1d64697753c11a",
-      "bytes": 1175
-    },
-    {
-      "path": "registry/skills/writing-for-agents/agents/openai.yaml",
-      "sha256": "5312e936cbc72493000a4871186c1e9079bc8bf554425acb6e626d7f5a78b420",
-      "bytes": 279
-    },
-    {
-      "path": "registry/skills/writing-for-agents/manifest.json",
-      "sha256": "c9e1d6029690242022f680f0f2133638db4f3b6a0d84100849999c8d84fc73fc",
-      "bytes": 2236
+      "sha256": "f1b768c03b5881af5414ffbba9b730f57527cda098ddd8010153918de7d6906e",
+      "bytes": 5858
     },
     {
       "path": "schemas/acceptance-ir.schema.json",
@@ -2805,8 +1850,8 @@
     },
     {
       "path": "scripts/assurance_shadow.py",
-      "sha256": "6dc460473f9f297a285420d6d755415d4abf39422099adbfa532cd88e93107d7",
-      "bytes": 10404
+      "sha256": "b3f8335e7606afb2e5bf07917fe262a743802456b6cbce62de8929a1d95b7bcb",
+      "bytes": 10447
     },
     {
       "path": "scripts/build_manifest.py",
@@ -3030,8 +2075,8 @@
     },
     {
       "path": "src/agentic_discipline/control/assurance/model.py",
-      "sha256": "7003b1610e3c1cf86dd9315c2bdc3cc943ba8a2464b1f3086f8c554cfee229b2",
-      "bytes": 8563
+      "sha256": "c72f0c3055f9ecbea3a946aa342490e2e4bc0e68747344a918a6535425d6518f",
+      "bytes": 8532
     },
     {
       "path": "src/agentic_discipline/control/assurance/planner.py",
@@ -3065,8 +2110,8 @@
     },
     {
       "path": "src/agentic_discipline/control/contracts.py",
-      "sha256": "fe14ff4df0d36e4553ef2d31da4c885d91787793fcb46397d8ff18557cb40e75",
-      "bytes": 10777
+      "sha256": "efee9fd08adc24a10345cdca90d2f1277ac26dece0d35d278a46f0b489defa0d",
+      "bytes": 10603
     },
     {
       "path": "src/agentic_discipline/control/diagnostics.py",
@@ -3085,8 +2130,8 @@
     },
     {
       "path": "src/agentic_discipline/control/knowledge.py",
-      "sha256": "2c110e0435059a6c28694438492152337eee959fea36bd2047783160d3a84133",
-      "bytes": 14762
+      "sha256": "fbc928b52b3dc7837fe6a5aec3eeb53982814d0981b86f345828833bcb865eb4",
+      "bytes": 14531
     },
     {
       "path": "src/agentic_discipline/control/mcp.py",
@@ -3490,8 +2535,8 @@
     },
     {
       "path": "tests/control/test_plane_knowledge_rules.py",
-      "sha256": "cb3c45256c3fe733d69c92dfc85a7dabd253a7ff55062834f9540388f2729c05",
-      "bytes": 24509
+      "sha256": "ebe08b4f2081f9d26d02710be04e589b9267d4be8a3d84868b9e83b3bcd7dadd",
+      "bytes": 23538
     },
     {
       "path": "tests/control/test_plane_operations.py",
@@ -3680,8 +2725,8 @@
     },
     {
       "path": "tests/test_assurance_shadow.py",
-      "sha256": "f812e339b1ed98e6116b321bc59e4f41ee36c4942ea50c87cb9bc8c6c6fe6c82",
-      "bytes": 3744
+      "sha256": "17809f8caea6a41fa4e22bd236f899e2c51ca8d8ced13390b7ebbdd8f3804132",
+      "bytes": 3826
     },
     {
       "path": "tests/test_bootstrap.py",
@@ -3874,11 +2919,6 @@
       "bytes": 2787
     },
     {
-      "path": "tests/test_intelligence_import.py",
-      "sha256": "fcef5831630cf12ef69cb3c8cac3df7ee29ade182beda514194c0833a5a520ac",
-      "bytes": 3871
-    },
-    {
       "path": "tests/test_ledger_and_hygiene_edges.py",
       "sha256": "0f64da19f838b71f6ebda2c6173de09b9781e03f59a43a1b3a1f045991731346",
       "bytes": 1660
@@ -3935,8 +2975,8 @@
     },
     {
       "path": "tests/test_portable_vectors.py",
-      "sha256": "486add79e11368f714c2987051fa5fd3f845f201b044c89bc0d9d8d3094d79ca",
-      "bytes": 16820
+      "sha256": "31cf214444f09a261a9344c9ca917f66d8b60d0e481b09081776623f64bd9ec1",
+      "bytes": 16757
     },
     {
       "path": "tests/test_profiles.py",
@@ -4009,11 +3049,6 @@
       "bytes": 6795
     },
     {
-      "path": "tests/test_skill_registry.py",
-      "sha256": "a1fff5e730519a180409d1f5c2269514a3885a3187b73f0f98b1bc20de6a2805",
-      "bytes": 12394
-    },
-    {
       "path": "tests/test_small_contracts.py",
       "sha256": "9abd7a84ad4a1ac33465bfb1b21432e26637be0505d2a21cf4f50e8150d72635",
       "bytes": 3029
@@ -4080,8 +3115,8 @@
     },
     {
       "path": "tests/vectors/authority/claim_disposition.json",
-      "sha256": "8d6364f3db97b8fc8b7288f1de7f418898d18940a81446aed44c845e217ef633",
-      "bytes": 6862
+      "sha256": "f03b9b12f384aa9e390e41ef723d96335463a839aa79578e1984682807fff44c",
+      "bytes": 6427
     },
     {
       "path": "tests/vectors/authority/documented_order.json",

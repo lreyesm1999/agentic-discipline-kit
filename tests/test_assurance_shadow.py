@@ -81,7 +81,8 @@ def test_a_difference_is_placed_without_its_content(project: Path) -> None:
     [
         ("sys.exit(0)", "ended while answering"),
         ("plane.reconcile(); plane.approve_command(['x'])", "changed during the comparison"),
-        ("mcp.Session.receive = lambda s, m: {'id': 99, 'result': {}}", "has another id"),
+        ("mcp.Session.receive = lambda s, m: {'id': 99, 'result': {}}", "not a response to it"),
+        ("mcp.Session.receive = lambda s, m: [1]", "not a response to it"),
     ],
 )
 def test_an_unmade_comparison_is_not_a_match(project: Path, change: str, reason: str) -> None:
