@@ -1,0 +1,7 @@
+interface:
+  display_name: "Prototype"
+  short_description: "Answer one design question with a prototype"
+  default_prompt: "Use $prototype to build the smallest experiment that answers this design question."
+
+policy:
+  allow_implicit_invocation: false

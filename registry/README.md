@@ -22,10 +22,22 @@ Una skill es un texto de guía para un agente. Este catálogo reúne skills opci
 
 `context-efficiency` necesita otras cuatro: `writing-for-agents`, `handoff`, `graph-first-discovery` y `headroom-runtime`.
 
-El texto se copió sin adaptarlo, así que nombra dos cosas que ADK no incluye:
+El texto se copió sin adaptarlo, así que `context-efficiency` propone un comando que ADK no incluye, `skillmesh context audit`.
 
-- `context-efficiency` propone el comando `skillmesh context audit`.
-- `context-efficiency` y `headroom-runtime` mencionan la skill `engineering-simplicity`, solo para quien ya la use.
+## Segundo lote
+
+`codebase-design`, `decision-interview`, `domain-modeling`, `engineering-simplicity`, `prototype` y `to-spec`. `prototype` necesita `engineering-simplicity`.
+
+## Qué no está, y por qué
+
+| Skills de SkillMesh | Motivo |
+| --- | --- |
+| `api-patterns` | Seis de sus archivos son texto de [`vudovn/ag-kit`](https://github.com/vudovn/ag-kit) (MIT), aunque su manifiesto no lo dice. Solo puede entrar con ese aviso |
+| `workflow-bootstrap` | Solo sirve para instalar SkillMesh |
+| `reference-to-threejs` | Remite a un archivo que ADK no incluye |
+| Las que citan fuentes privadas, y las que dependen de ellas | Esperan a que el titular confirme que su texto se puede publicar |
+
+El 2026-12-25 se comparó el texto de todas las skills de SkillMesh con siete colecciones públicas, en grupos de seis palabras seguidas. Solo `api-patterns` tenía archivos copiados. En `i18n-localization` coincide el 7 % del script de comprobación con el de `vudovn/ag-kit`. No aparecer en esa comparación no prueba que un texto sea original.
 
 ## El manifiesto
 

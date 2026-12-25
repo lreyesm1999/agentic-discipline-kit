@@ -1,0 +1,86 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "codebase-design",
+  "name": "Codebase Design",
+  "version": "2.0.0",
+  "description": "Improve module boundaries, interfaces, dependency direction, locality, and navigability in an existing codebase. Use for focused structural design or a repository-wide architecture assessment backed by inspected code.",
+  "category": "engineering",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "architecture",
+    "modules",
+    "maintainability"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:055bf7927c90fd3bea6168993a9cef0096c0227ee259183420907b0c895050b2",
+    "agents/openai.yaml": "sha256:03b919ca9dcd56840e9678425fac4f15cce43ec6774c1f6eeac7a5357d2f0235"
+  },
+  "applicable_tasks": [
+    "improving module boundaries and interfaces",
+    "assessing the structure of a repository"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1272,
+    "total": 1272
+  },
+  "mandatory_conditions": [
+    "Public behavior is preserved unless a breaking change and its migration are authorized.",
+    "The repository is not rewritten from a preferred pattern."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/codebase-design",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

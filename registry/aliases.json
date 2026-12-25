@@ -1,7 +1,17 @@
 {
   "schemaVersion": 1,
   "skills": {
-    "context7-research": "research"
+    "context7-research": "research",
+    "grill-me": "decision-interview",
+    "grill-with-docs": "decision-interview",
+    "grilling": "decision-interview",
+    "improve-codebase-architecture": "codebase-design",
+    "ponytail": "engineering-simplicity",
+    "ponytail-audit": "engineering-simplicity",
+    "ponytail-debt": "engineering-simplicity",
+    "ponytail-gain": "engineering-simplicity",
+    "ponytail-help": "engineering-simplicity",
+    "ponytail-review": "engineering-simplicity"
   },
   "presets": {}
 }

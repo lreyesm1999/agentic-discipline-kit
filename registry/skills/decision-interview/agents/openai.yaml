@@ -1,0 +1,7 @@
+interface:
+  display_name: "Decision Interview"
+  short_description: "Expose assumptions before committing work"
+  default_prompt: "Use $decision-interview to challenge this decision and surface unresolved assumptions."
+
+policy:
+  allow_implicit_invocation: false

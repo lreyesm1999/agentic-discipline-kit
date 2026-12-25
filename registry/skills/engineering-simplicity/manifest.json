@@ -1,0 +1,89 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "engineering-simplicity",
+  "name": "Engineering Simplicity",
+  "version": "1.0.0",
+  "description": "Reduce unnecessary code, dependencies, layers, and process while preserving required behavior and evidence. Use for simplification, over-engineering reviews, or explicit complexity reduction; never use it to bypass safety or quality gates.",
+  "category": "engineering",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "references/modes.md",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "simplicity",
+    "yagni",
+    "maintainability"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:1893893e8a78b8792d5e3f1d0eb063282fab87c84c4405f8e1f5c6e6269cb3c6",
+    "agents/openai.yaml": "sha256:33136d9668332620e3657cc145634d79e75857458757d3ea977da37dc7c7903a",
+    "references/modes.md": "sha256:b103abd61df8969c293e8db5726528e6e86c9632e606b16b875b3232ceb8d61c"
+  },
+  "applicable_tasks": [
+    "simplifying code, dependencies or process",
+    "reviewing over-engineering"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1846,
+    "total": 2849
+  },
+  "mandatory_conditions": [
+    "Authorization, data integrity, accessibility, compatibility and recovery are not traded for less code.",
+    "A gate is challenged only with measured evidence and explicit approval."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/engineering-simplicity",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation: false added",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/DietrichGebert/ponytail",
+        "relation": "rewritten-from",
+        "release": "v4.8.4",
+        "commit": "16f29800fd2681bdf24f3eb4ccffe38be3baec6b",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

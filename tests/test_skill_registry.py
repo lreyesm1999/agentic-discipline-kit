@@ -23,6 +23,12 @@ REPOSITORY = next(
 )
 REGISTRY = REPOSITORY / "registry"
 BATCH = {
+    "codebase-design",
+    "decision-interview",
+    "domain-modeling",
+    "engineering-simplicity",
+    "prototype",
+    "to-spec",
     "context-efficiency",
     "graph-first-discovery",
     "handoff",

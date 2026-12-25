@@ -1,0 +1,7 @@
+interface:
+  display_name: "Engineering Simplicity"
+  short_description: "Reduce complexity with explicit tradeoffs"
+  default_prompt: "Use $engineering-simplicity to simplify this design without losing required behavior."
+
+policy:
+  allow_implicit_invocation: false
