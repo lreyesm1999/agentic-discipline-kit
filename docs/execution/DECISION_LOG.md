@@ -4,6 +4,13 @@ Corte: 2026-12-04. Propuestas para implementación incremental. El titular aprob
 
 El 2026-12-05 el titular, dueño de Agentic Intelligence Kit (repositorio privado de su cuenta), decidió unirlo a ADK 3.0 y retirar después ese repositorio, que dejará de tener razón de ser. Esta decisión es la licencia escrita que exigía la auditoría (ADK3-002): el código, los fixtures y el texto de Intelligence pueden incorporarse a ADK bajo MIT en la Fase 3 (ADK3-310). La retirada del repositorio de origen se hará sólo cuando la integración esté verificada y con confirmación expresa del titular. Antes se conservará su historial, porque el pin `2be61585` es la referencia de procedencia. Las fuentes documentales se registran en [investigación](../research/RESEARCH_SOURCES.json).
 
+El 2026-12-24 el titular precisó la decisión anterior:
+
+- **Revisión.** Se integra la rama `codex/v1-intelligence` en `c888bb0799f16c50fe188d5c0deef50f2b59641b`, 49 commits por delante de `2be61585`. La licencia MIT decidida el 2026-12-05 la cubre.
+- **Publicación.** ADK recibe solo código filtrado, con su registro de procedencia. El historial de Intelligence y el de SkillMesh no se publican.
+
+Las secciones 12 a 14 del prompt maestro, que citan las tareas de la Fase 3, no están en `MASTER_PROMPT.md`: pertenecen al documento original de la misión (SHA-256 `f30bdf22023c30ca743d1d59e88a53ab4e84a25a11af974f495a2bff065f0c33`), conservado fuera del repositorio. Las referencias «Master prompt §N» de `TASKS.json` se leen contra ese documento.
+
 | ADR | Problema y alternativas | Decisión y evidencia | Consecuencia, coste, riesgo y reconsideración |
 | --- | --- | --- | --- |
 | 001 Rust | Portabilidad. Empaquetar Python o migrar. | Rust en paralelo según la misión, con oráculo v2. | Coste de portar semántica. Revaluar el orden al medir paridad y rendimiento. |

@@ -221,12 +221,18 @@ class Knowledge:
         entity_contract(
             {**data, "graph": "requirement", "type": "claim", "name": str(data["predicate"])}
         )
+        cited = data.get("evidence_refs", [])
         require(
-            data["observation"] != "VERIFIED" or data.get("evidence_refs"),
+            isinstance(cited, list) and all(isinstance(item, str) for item in cited),
+            "INVALID_CLAIM",
+            "evidence_refs must be a list of evidence ids",
+        )
+        require(
+            data["observation"] != "VERIFIED" or cited,
             "UNPROVEN_CLAIM",
             "Verified claims require evidence references",
         )
-        for identifier in data.get("evidence_refs", []):
+        for identifier in cited:
             evidence = self.store.get(identifier, "evidence")
             from pathlib import Path
 

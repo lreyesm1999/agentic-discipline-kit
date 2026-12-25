@@ -146,7 +146,9 @@ mod tests {
     fn constraint_mentions_respect_word_boundaries() {
         assert!(mentions("Satisfies C-1 fully", "C-1"));
         assert!(!mentions("Satisfies C-12", "C-1"));
-        assert!(!mentions("xC-1", "C-1"));
+        for joined in ["xC-1", "x_C-1", "x-C-1", "C-1_", "C-1-"] {
+            assert!(!mentions(joined, "C-1"), "{joined}");
+        }
         assert!(mentions("(C-1)", "C-1"));
     }
 

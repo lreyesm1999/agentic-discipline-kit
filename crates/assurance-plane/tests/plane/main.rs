@@ -1,0 +1,16 @@
+//! The services against v2, in one binary.
+//!
+//! `differential` runs scripts of service calls here and through the v2 oracle on the same
+//! adopted project (`ADK_ORACLE_PYTHON`, `ADK_ORACLE_SCRIPT`); an oracle that cannot run
+//! fails the test. `ADK_PLANE_SEED` (default 210) and `ADK_PLANE_CASES` (default 12) size
+//! the random part.
+
+mod common;
+mod details;
+mod differential;
+mod discovery;
+mod engine;
+mod faults;
+mod odd;
+mod operations;
+mod random;

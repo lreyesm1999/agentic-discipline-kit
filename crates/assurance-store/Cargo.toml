@@ -1,0 +1,12 @@
+[package]
+name = "adk-assurance-store"
+version = "0.1.0"
+edition = "2024"
+description = "The v2 SQLite control-plane store (store.py) over rusqlite, byte-compatible with v2"
+license = "MIT"
+publish = false
+
+[dependencies]
+adk-assurance = { path = "../assurance" }
+rusqlite = { version = "0.43", features = ["bundled", "backup"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }

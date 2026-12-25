@@ -350,4 +350,46 @@ mod tests {
             r#"{'k': ["it's", 2, None]}"#
         );
     }
+
+    #[test]
+    fn floats_and_text_are_shown_as_python_shows_them() {
+        for (value, shown) in [
+            (f64::INFINITY, "inf"),
+            (f64::NEG_INFINITY, "-inf"),
+            (f64::NAN, "nan"),
+            (0.0001, "0.0001"),
+            (0.000_012, "1.2e-05"),
+            (1.0, "1.0"),
+            (1e15, "1000000000000000.0"),
+            (1e16, "1e+16"),
+            (-12.5, "-12.5"),
+        ] {
+            assert_eq!(py_float_repr(value), shown);
+        }
+        let b = BACKSLASH;
+        for (text, shown) in [
+            ("\u{1}", format!("'{b}x01'")),
+            ("\u{7f}", format!("'{b}x7f'")),
+            ("\u{a0}", format!("'{b}xa0'")),
+            ("a\u{a1}", "'a\u{a1}'".to_owned()),
+        ] {
+            assert_eq!(py_repr(&json!(text)), shown);
+        }
+    }
+
+    #[test]
+    fn whole_floats_equal_only_their_integer() {
+        assert!(py_eq(&json!(1), &json!(1.0)) && py_eq(&json!(2.0), &json!(2)));
+        for (left, right) in [
+            (json!(1), json!(2.0)),
+            (json!(1), json!(1.5)),
+            (json!(0), json!(1e300)),
+            (
+                json!(9_007_199_254_740_993_i64),
+                json!(9_007_199_254_740_992.0),
+            ),
+        ] {
+            assert!(!py_eq(&left, &right), "{left} {right}");
+        }
+    }
 }

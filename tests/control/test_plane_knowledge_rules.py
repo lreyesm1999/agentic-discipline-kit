@@ -234,6 +234,16 @@ def test_claims_need_provenance_and_verified_ones_need_evidence(project: Any) ->
     _rejects("UNPROVEN_CLAIM", message, project.knowledge.claim, {**verified, "evidence_refs": []})
 
 
+@pytest.mark.parametrize("observation", ["VERIFIED", "INFERRED"])
+@pytest.mark.parametrize("cited", [None, 0, 1, "", "anything", {}, {"a": 1}, [1], [None], ["a", 1]])
+def test_evidence_is_cited_as_a_list_of_ids(project: Any, observation: str, cited: Any) -> None:
+    node = _nodes(project, "Orders")[0]
+    data = _claim_data(node["id"], observation=observation, evidence_refs=cited)
+    message = "evidence_refs must be a list of evidence ids"
+    _rejects("INVALID_CLAIM", message, project.knowledge.claim, data)
+    assert project.store.list("claim") == []
+
+
 def test_a_claim_cannot_take_the_id_of_a_proof_obligation(project: Any) -> None:
     # The id follows from the task, so an agent can compute it before the plan exists. A claim
     # that had it made every compilation of the plan fail, and nothing removes a claim.

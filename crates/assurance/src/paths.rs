@@ -21,7 +21,7 @@ pub const DEFAULT_PROTECTED_PATHS: [&str; 13] = [
 ];
 
 /// `PurePosixPath.suffix` as Python 3.12 defines it.
-fn suffix(name: &str) -> &str {
+pub fn suffix(name: &str) -> &str {
     match name.rfind('.') {
         Some(index) if index > 0 && index < name.len() - 1 => &name[index..],
         _ => "",
@@ -186,5 +186,19 @@ mod tests {
             )),
             "BUDGET_EXCEEDED"
         );
+    }
+
+    #[test]
+    fn suffixes_follow_python() {
+        for (name, expected) in [
+            ("a.b", ".b"),
+            ("a.tar.gz", ".gz"),
+            ("a.", ""),
+            (".env", ""),
+            ("plain", ""),
+            ("ab.c", ".c"),
+        ] {
+            assert_eq!(suffix(name), expected, "{name}");
+        }
     }
 }
