@@ -34,6 +34,7 @@ from typing import Any
 
 from agentic_discipline import cli
 from agentic_discipline.common import AgenticError
+from agentic_discipline.evolution import register_lifecycle
 from agentic_discipline.integrity import audit_changes, audit_diff
 from agentic_discipline.validation import load_quality_config, validate_schema
 
@@ -77,6 +78,15 @@ def quality_config(request: dict[str, Any]) -> dict[str, Any]:
             return {"config": load_quality_config(Path(request["path"]))}
         except (AgenticError, OSError, ValueError) as exc:
             return {"error": str(exc), "agentic": isinstance(exc, AgenticError)}
+
+
+def lifecycle(request: dict[str, Any]) -> dict[str, Any]:
+    with inside(request["cwd"]):
+        try:
+            register_lifecycle(Path("."), request["item"])
+        except (AgenticError, OSError, ValueError) as exc:
+            return {"code": 2, "stderr": str(exc)}
+        return {"code": 0}
 
 
 def audit(request: dict[str, Any]) -> dict[str, Any]:
@@ -183,6 +193,7 @@ OPERATIONS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "cli": run_cli,
     "schema": lambda request: {"errors": validate_schema(request["data"], request["name"])},
     "quality_config": quality_config,
+    "lifecycle": lifecycle,
     "audit": audit,
     "search": search,
     "loads": loads,

@@ -6,6 +6,7 @@
 mod common;
 
 use adk_gates::command::{self, Answer};
+use adk_gates::evolution::register_lifecycle;
 use adk_gates::risk::Level;
 use adk_gates::{GateError, Result};
 use common::{Differences, Oracle, Rng, cases, rng};
@@ -116,13 +117,28 @@ impl Bench {
             ["verifier", "protect", ..] => {
                 command::verifier_protect(root, last.expect("given"), &validate)
             }
+            // No subcommand reaches this one.
+            ["register-lifecycle", item] => {
+                let item = serde_json::from_str(item).expect("item");
+                let done = register_lifecycle(Path::new("."), &item, &validate);
+                Answer {
+                    code: if done.is_ok() { 0 } else { 2 },
+                    stdout: String::new(),
+                    stderr: done
+                        .map_or_else(|error| error.message().to_owned(), |()| String::new()),
+                }
+            }
             ["hygiene", ..] => command::hygiene(root, of("--base-ref"), &validate),
             _ => panic!("no such command: {words:?}"),
         }
     }
 
     fn python(&self, arguments: &[String]) -> Answer {
-        let request = json!({"op": "cli", "cwd": self.folder, "argv": arguments});
+        let mut request = json!({"op": "cli", "cwd": self.folder, "argv": arguments});
+        if arguments[0] == "register-lifecycle" {
+            let item: Value = serde_json::from_str(&arguments[1]).expect("item");
+            request = json!({"op": "lifecycle", "cwd": self.folder, "item": item});
+        }
         let answer = self.oracle.ask(&request);
         let text = |key: &str| answer[key].as_str().unwrap_or_default().to_owned();
         Answer {
@@ -520,6 +536,15 @@ fn change(rng: &mut Rng) -> Vec<Act> {
     }
     if rng.once_in(2) {
         acts.push(write(".agentic/evolution/lifecycle.json", lifecycle(rng)));
+    }
+    if rng.once_in(3) {
+        for id in ["ID-1é", "ID-1é", "new"] {
+            let mut item = json!({"id": id, "path": "src/a.py", "state": "KEEP", "é": [1.0, {}]});
+            if rng.once_in(5) {
+                item.as_object_mut().expect("item").remove("state");
+            }
+            acts.push(run(&["register-lifecycle", &item.to_string()]));
+        }
     }
     let base = *rng.pick(&["HEAD", "HEAD", "HEAD", "HEAD~1", "nope", ""]);
     acts.push(run(&["integrity", "--base-ref", base]));
