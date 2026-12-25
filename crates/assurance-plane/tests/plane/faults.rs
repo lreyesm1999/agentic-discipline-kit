@@ -44,12 +44,18 @@ fn after(name: &str, breaking: &str) -> (Vec<Value>, usize, usize) {
 
 #[test]
 fn a_verifier_that_removes_what_it_stands_on_proves_nothing() {
+    // The link leads to an empty folder: Git for Windows copies the target instead of linking it,
+    // so a busy one would give each run another output.
+    let elsewhere = "/tmp/adk-empty";
     for (name, breaking) in [
         // The artefact of the verifier before it, the whole folder, or something in its place.
         ("artefacts", format!("rm -f {EVIDENCE}/*")),
         ("folder", format!("rm -rf {EVIDENCE}")),
         ("file", format!("rm -rf {EVIDENCE}; printf x > {EVIDENCE}")),
-        ("link", format!("rm -rf {EVIDENCE}; ln -s /tmp {EVIDENCE}")),
+        (
+            "link",
+            format!("rm -rf {EVIDENCE}; mkdir -p {elsewhere}; ln -s {elsewhere} {EVIDENCE}"),
+        ),
         ("source", "rm -f app.py".into()),
     ] {
         let (results, _, refused) = after(name, &breaking);
