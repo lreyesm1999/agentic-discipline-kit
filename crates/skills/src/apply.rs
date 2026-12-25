@@ -13,6 +13,7 @@
 //!
 //! Nothing that comes from a skill is ever run.
 
+use crate::activation::warnings_of;
 use crate::disk::{Found, read_below, read_optional};
 use crate::error::SkillError;
 use crate::hash::{content_hash, raw_hash};
@@ -27,7 +28,7 @@ use crate::write::{
     open_guard, parents, remove, remove_if_empty, remove_tree, rename_directory, replace,
 };
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, TryLockError};
 use std::path::Path;
 
@@ -118,12 +119,25 @@ pub fn recover(project: &Path) -> Result<Recovery, SkillError> {
     Ok(Recovery::Undone)
 }
 
+/// The agents that could start an installed skill unasked, as its files are now.
+///
+/// [`recover`] cannot say it beforehand: it has to return the project to one state or the
+/// other, whatever is in it. So this is for after it.
+pub fn activation_warnings(project: &Path) -> Result<Vec<String>, SkillError> {
+    match read_optional(project, LOCK_PATH)? {
+        Some(bytes) => warnings_of(project, &Lockfile::parse(&bytes)?, &BTreeMap::new()),
+        None => Ok(Vec::new()),
+    }
+}
+
 /// What going back to the state before the last operation would do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RollbackPlan {
     pub files: Vec<(String, Action)>,
     /// As in an install: a plan with any cannot be applied.
     pub conflicts: Vec<Conflict>,
+    /// As in an install: the files that come back may lack what stops an agent.
+    pub warnings: Vec<String>,
     /// The lockfile to return to, if there was one.
     pub lock: Option<Lockfile>,
     changes: Changes,
@@ -146,6 +160,7 @@ impl RollbackPlan {
             "clean": self.is_clean(),
             "files": files,
             "conflicts": conflicts,
+            "warnings": self.warnings,
             "lock": self.lock.as_ref().map(Lockfile::to_value),
         })
     }
@@ -184,6 +199,16 @@ pub fn plan_rollback(project: &Path) -> Result<RollbackPlan, SkillError> {
         let mut managed = locks.flat_map(|lock| lock.managed_files());
         let file = managed.find(|file| file.path == path);
         file.map_or(String::new(), |file| file.skill.to_string())
+    };
+
+    let restored = contents.iter().filter_map(|(step, copy)| {
+        let copy = copy.as_ref()?;
+        Some((step.path.clone(), copy.bytes.clone()))
+    });
+    let restored: BTreeMap<String, Vec<u8>> = restored.collect();
+    let warnings = match &lock {
+        Some(lock) => warnings_of(project, lock, &restored)?,
+        None => Vec::new(),
     };
 
     let mut changes = Changes::default();
@@ -241,6 +266,7 @@ pub fn plan_rollback(project: &Path) -> Result<RollbackPlan, SkillError> {
     Ok(RollbackPlan {
         files,
         conflicts,
+        warnings,
         lock,
         changes,
     })

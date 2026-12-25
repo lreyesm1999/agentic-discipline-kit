@@ -9,7 +9,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use adk_skills::apply::{Recovery, apply, apply_rollback, forget_history, plan_rollback, recover};
+use adk_skills::apply::{
+    Recovery, activation_warnings, apply, apply_rollback, forget_history, plan_rollback, recover,
+};
 use adk_skills::audit::{AuditOptions, audit_context};
 use adk_skills::disk::read_optional;
 use adk_skills::lock::{LOCK_PATH, Source};
@@ -226,6 +228,19 @@ fn execute(report: &mut Report, command: &Command, project: &Path) -> Result<(),
             };
             report.value["result"] = json!(result);
             report.line(line);
+            let mut warnings = Vec::new();
+            if result != "nothing" {
+                // The recovery is done, so a failure to check does not make it one.
+                warnings = activation_warnings(project).unwrap_or_else(|error| {
+                    vec![format!(
+                        "It is not known whether an agent can start a skill on its own: {error}"
+                    )]
+                });
+            }
+            for warning in &warnings {
+                report.line(format!("Warning: {warning}"));
+            }
+            report.value["warnings"] = json!(warnings);
         }
         Command::ForgetHistory => {
             forget_history(project)?;
@@ -613,6 +628,9 @@ fn rollback(report: &mut Report, project: &Path, wanted: bool) -> Result<(), Ski
     }
     for conflict in &plan.conflicts {
         report.line(format!("Conflict: {}", conflict.message()));
+    }
+    for warning in &plan.warnings {
+        report.line(format!("Warning: {warning}"));
     }
     let skills = plan.lock.iter().flat_map(|lock| &lock.skills);
     let skills: Vec<String> = skills

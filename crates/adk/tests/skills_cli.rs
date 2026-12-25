@@ -331,6 +331,60 @@ fn a_skill_that_an_agent_may_start_unasked_is_reported_first() {
     assert_eq!(project.snapshot(), before);
 }
 
+/// A project whose skill got the switch for Claude Code with its last update.
+fn updated_to_be_safe() -> Project {
+    let (project, registry) = (Project::new(), External::new());
+    let mut command = vec!["install", "three", "--agent", "claude-code"];
+    for text in [
+        "three\n",
+        "---\ndisable-model-invocation: true\n---\nthree\n",
+    ] {
+        registry.skill("three", json!({}), text);
+        let from = with(&command, &["--registry", registry.path()]);
+        let digest = project.json(0, &from)["approval_digest"].clone();
+        let approve = ["--apply", "--approve", digest.as_str().unwrap()];
+        project.json(0, &with(&from, &approve));
+        command = vec!["update"];
+    }
+    project
+}
+
+const UNSAFE: &str = "Claude Code can start .claude/skills/three on its own: \
+                      .claude/skills/three/SKILL.md does not clearly turn that off";
+
+#[test]
+fn a_rollback_says_first_which_skills_may_start_unasked() {
+    let project = updated_to_be_safe();
+    let before = project.snapshot();
+    let has = |warnings: &Value| warnings.as_array().unwrap().contains(&json!(UNSAFE));
+    assert!(has(&project.json(0, &["rollback"])["warnings"]));
+    let text = project.text(0, &["rollback"]);
+    assert!(text.contains(&format!("Warning: {UNSAFE}\n")), "{text}");
+    assert_eq!(project.snapshot(), before);
+
+    assert!(has(&project.json(0, &["rollback", "--apply"])["warnings"]));
+    let returned = fs::read(project.path(".claude/skills/three/SKILL.md")).unwrap();
+    assert_eq!(returned, b"three\n");
+    assert_eq!(project.json(0, &["rollback"])["warnings"], json!([]));
+}
+
+#[test]
+fn a_recovery_says_which_skills_may_start_unasked() {
+    for finished in [false, true] {
+        let project = updated_to_be_safe();
+        interrupt(&project, finished);
+        let text = project.text(0, &["recover"]);
+        assert_eq!(text.contains(UNSAFE), !finished, "{text}");
+
+        let project = updated_to_be_safe();
+        interrupt(&project, finished);
+        let recovered = project.json(0, &["recover"]);
+        let warnings = recovered["warnings"].as_array().unwrap();
+        assert_eq!(warnings.contains(&json!(UNSAFE)), !finished);
+        assert_eq!(project.json(0, &["recover"])["warnings"], json!([]));
+    }
+}
+
 #[test]
 fn installing_twice_changes_nothing() {
     let project = Project::new();

@@ -127,7 +127,7 @@ Installing a skill puts it where agents look, and most agents start a skill on t
 | `.agent/skills` | Antigravity | Yes: Antigravity documents no way to prevent it |
 | Any other | Not known | Not known |
 
-The plan warns about every case that is not turned off, before anything is installed. It judges skills from `--registry` in the same way, by their files. Where it is turned off, a skill starts only when you call it by name, even if another skill mentions it.
+The plan warns about every case that is not turned off, before anything is installed. It judges skills from `--registry` in the same way, by their files. The plan of `rollback` warns in the same way, since an older version of a skill may lack the switches, and `recover` warns after it has finished. Where it is turned off, a skill starts only when you call it by name, even if another skill mentions it.
 
 Files that you edited, or that adk did not install, are reported as conflicts and never overwritten. An installed skill is only text: adk runs nothing from it, and its conditions of use grant no permission. Manifests have no field for permissions.
 

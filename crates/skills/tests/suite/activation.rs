@@ -1,8 +1,9 @@
 //! What a plan says about agents that could start a skill unasked.
 
 use crate::disk::{Tree, manifest};
+use adk_skills::apply::{apply, apply_rollback, plan_rollback};
 use adk_skills::lock::Source;
-use adk_skills::{Catalog, InstallRequest, plan_install};
+use adk_skills::{Catalog, InstallPlan, InstallRequest, plan_install, plan_uninstall};
 use serde_json::json;
 
 const OFF: &str = "---\nname: one\ndisable-model-invocation: true\n---\n";
@@ -10,6 +11,12 @@ const ON: &str = "---\nname: one\n---\n";
 const CODEX_OFF: &str = "policy:\n  allow_implicit_invocation: false\n";
 
 fn warnings(files: &[(&str, &str)], destinations: &[&str]) -> Vec<String> {
+    let plan = plan(&Tree::new(&json!({})), files, destinations);
+    assert_eq!(plan.to_value()["warnings"], json!(plan.warnings));
+    plan.warnings
+}
+
+fn plan(project: &Tree, files: &[(&str, &str)], destinations: &[&str]) -> InstallPlan {
     let names: Vec<&str> = files.iter().map(|(name, _)| *name).collect();
     let names = [names, vec!["manifest.json"]].concat();
     let registry = Tree::new(&json!({
@@ -23,14 +30,11 @@ fn warnings(files: &[(&str, &str)], destinations: &[&str]) -> Vec<String> {
         preset: None,
         destinations: destinations.iter().map(|path| path.to_string()).collect(),
         overrides: None,
-        source: Source::github("owner/name", "v1"),
+        source: Source::bundled(),
         approval: None,
     };
     let catalog = Catalog::load(registry.path()).unwrap();
-    let project = Tree::new(&json!({}));
-    let plan = plan_install(project.path(), registry.path(), &catalog, &request).unwrap();
-    assert_eq!(plan.to_value()["warnings"], json!(plan.warnings));
-    plan.warnings
+    plan_install(project.path(), registry.path(), &catalog, &request).unwrap()
 }
 
 fn unprotected(agent: &str, skill: &str, file: &str) -> String {
@@ -103,4 +107,61 @@ fn a_skill_inside_a_skill_is_judged_too() {
         warnings(&files, &[".cursor/skills"]),
         [unprotected("Cursor", inner, "skill.md")]
     );
+}
+
+#[test]
+fn a_rollback_warns_of_what_comes_back() {
+    let destinations = [".agents/skills", ".claude/skills", "fresh/skills"];
+    // Only one of the two files changes, and Codex obeys the other.
+    let old = [("SKILL.md", ON), ("agents/openai.yaml", CODEX_OFF)];
+    let new = [("SKILL.md", OFF), ("agents/openai.yaml", CODEX_OFF)];
+    let project = Tree::new(&json!({}));
+    let mut expected = Vec::new();
+    for files in [&old, &new] {
+        let plan = plan(&project, files, &destinations);
+        apply(project.path(), &plan).unwrap();
+        expected.push(plan.warnings);
+    }
+    let [unsafe_again, safe] = &expected[..] else {
+        panic!("two plans")
+    };
+    let missing = unprotected("Claude Code", ".claude/skills/one", "SKILL.md");
+    assert!(unsafe_again.contains(&missing) && !safe.contains(&missing));
+
+    let rollback = |expected: &[String]| {
+        let plan = plan_rollback(project.path()).unwrap();
+        assert_eq!(plan.warnings, expected);
+        assert_eq!(plan.to_value()["warnings"], json!(expected));
+        apply_rollback(project.path(), &plan).unwrap();
+    };
+    rollback(unsafe_again);
+    rollback(safe);
+    rollback(unsafe_again);
+    apply(project.path(), &plan_uninstall(project.path()).unwrap()).unwrap();
+    rollback(unsafe_again);
+    // Back to no skills at all.
+    rollback(&[]);
+}
+
+#[test]
+fn a_rollback_judges_the_files_it_leaves_as_they_are_now() {
+    let project = Tree::new(&json!({}));
+    let old = [
+        ("SKILL.md", OFF),
+        ("agents/openai.yaml", CODEX_OFF),
+        ("a.md", "1"),
+    ];
+    let new = [
+        ("SKILL.md", OFF),
+        ("agents/openai.yaml", CODEX_OFF),
+        ("a.md", "2"),
+    ];
+    for files in [&old, &new] {
+        let plan = plan(&project, files, &[".codex/skills"]);
+        apply(project.path(), &plan).unwrap();
+    }
+    assert_eq!(plan_rollback(project.path()).unwrap().warnings, [""; 0]);
+    project.put(".codex/skills/one/agents/openai.yaml", b"");
+    let codex = unprotected("Codex", ".codex/skills/one", "agents/openai.yaml");
+    assert_eq!(plan_rollback(project.path()).unwrap().warnings, [codex]);
 }

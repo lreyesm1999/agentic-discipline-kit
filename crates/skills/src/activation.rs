@@ -5,7 +5,11 @@
 //! also its source, as of 2026-12-24. An agent can change, and a person can have settings
 //! of their own: this describes the files we install, not what a given agent will do.
 
+use crate::disk::{Found, read_below};
+use crate::error::SkillError;
+use crate::lock::Lockfile;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 /// What an agent obeys.
 enum Switch {
@@ -97,6 +101,44 @@ pub(crate) fn warnings(roots: &[String], files: &BTreeMap<String, Vec<u8>>) -> V
         }
     }
     found.into_iter().collect()
+}
+
+/// The [`warnings`] about the skills of `lock` as they will be in `project` once the files
+/// in `written` have the content given there.
+pub(crate) fn warnings_of(
+    project: &Path,
+    lock: &Lockfile,
+    written: &BTreeMap<String, Vec<u8>>,
+) -> Result<Vec<String>, SkillError> {
+    let mut roots: Vec<String> = Vec::new();
+    for (id, skill) in &lock.skills {
+        for destination in &skill.destinations {
+            let root = destination.strip_suffix(&format!("/{id}"));
+            let root = root.unwrap_or(destination).to_string();
+            if !roots.contains(&root) {
+                roots.push(root);
+            }
+        }
+    }
+    let mut files = BTreeMap::new();
+    for file in lock.managed_files() {
+        // The others decide nothing, so there is no need to be able to read them.
+        let path = file.path.to_ascii_lowercase();
+        if !path.ends_with("/skill.md") && !path.ends_with("/agents/openai.yaml") {
+            continue;
+        }
+        let content = match written.get(&file.path) {
+            Some(content) => content.clone(),
+            None => match read_below(project, &file.path)? {
+                Found::File(bytes) => bytes,
+                Found::Missing => continue,
+                // An agent may read what is there even if we do not.
+                Found::Blocked(_) => Vec::new(),
+            },
+        };
+        files.insert(file.path, content);
+    }
+    Ok(warnings(&roots, &files))
 }
 
 /// The agents that look for skills in `directory`.
