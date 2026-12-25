@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-25T07:43:38.218302+00:00",
+  "generated_at_utc": "2026-12-25T07:44:06.746496+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -4295,8 +4295,8 @@
     },
     {
       "path": "tests/control/test_plane_knowledge_rules.py",
-      "sha256": "fba92808f11a2f3b640e156ed3274b7173190a662323cd72b660e159ac1d0828",
-      "bytes": 25351
+      "sha256": "0910f5e4cd2430a4415cec4e6b4db0cc28e59868e5c3b0991cc93ed388c8a6bc",
+      "bytes": 24509
     },
     {
       "path": "tests/control/test_plane_operations.py",
