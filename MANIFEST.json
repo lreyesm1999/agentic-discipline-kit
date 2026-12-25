@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-25T05:24:34.756013+00:00",
+  "generated_at_utc": "2026-12-25T05:36:42.753909+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -915,8 +915,8 @@
     },
     {
       "path": "docs/execution/TASKS.json",
-      "sha256": "3de489675ca75eb1cb82ca2d43fcbc7fc7d83ac8880bac9f6186b74a825eab33",
-      "bytes": 16586
+      "sha256": "942d974b7765f4fbd74c67e9081c41438465d589530100c3e54dd670e8bcdb6e",
+      "bytes": 16585
     },
     {
       "path": "docs/execution/VALIDATION_REPORT.md",
@@ -955,8 +955,8 @@
     },
     {
       "path": "docs/execution/evidence/ADK3-210.md",
-      "sha256": "beaa3c8267ce5e6de3a625b66aca3852fa1ab2735a1911c19d1e5410051dc5f6",
-      "bytes": 41667
+      "sha256": "7861a9f54af695f4b9bc24ab4dc53cb77014810bd629c83e5b92b92f0944a977",
+      "bytes": 44396
     },
     {
       "path": "docs/execution/evidence/RUNS.json",
@@ -1850,8 +1850,8 @@
     },
     {
       "path": "scripts/assurance_shadow.py",
-      "sha256": "6dc460473f9f297a285420d6d755415d4abf39422099adbfa532cd88e93107d7",
-      "bytes": 10404
+      "sha256": "b3f8335e7606afb2e5bf07917fe262a743802456b6cbce62de8929a1d95b7bcb",
+      "bytes": 10447
     },
     {
       "path": "scripts/build_manifest.py",
@@ -2725,8 +2725,8 @@
     },
     {
       "path": "tests/test_assurance_shadow.py",
-      "sha256": "f812e339b1ed98e6116b321bc59e4f41ee36c4942ea50c87cb9bc8c6c6fe6c82",
-      "bytes": 3744
+      "sha256": "17809f8caea6a41fa4e22bd236f899e2c51ca8d8ced13390b7ebbdd8f3804132",
+      "bytes": 3826
     },
     {
       "path": "tests/test_bootstrap.py",
