@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-25T02:59:25.458639+00:00",
+  "generated_at_utc": "2026-12-25T04:42:07.749865+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -105,8 +105,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "8a1dd34f0cd7f324739080c5d79a5de5215dbe048e7cbb020ea7015ac7b33ef5",
-      "bytes": 30191
+      "sha256": "5fdd5c34eeebaca5196a9a99afb251ddfd79f555c58948a052acf35eda337c00",
+      "bytes": 30497
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -460,8 +460,8 @@
     },
     {
       "path": "crates/assurance/src/authority.rs",
-      "sha256": "077f059a854865f971a45f2e7cf40b8cda1cd87d2b82b47cf63dadbdea9f29ee",
-      "bytes": 9545
+      "sha256": "3af65e108ebc4f1c38c8f7fb54abda977bc63ccfc38ec9675d73e11b54d28277",
+      "bytes": 9930
     },
     {
       "path": "crates/assurance/src/error.rs",
@@ -540,8 +540,8 @@
     },
     {
       "path": "crates/assurance/tests/vectors.rs",
-      "sha256": "fe15d60755598e3087605bc93807207d9034bfb8ba59f5922e2dcb62188059ab",
-      "bytes": 26944
+      "sha256": "dd42c0439d77d3ebe16b4446501b832f395b259ef6ec6482fb3e0bc649709b56",
+      "bytes": 27060
     },
     {
       "path": "disciplines/01-source/SKILL.md",
@@ -1835,8 +1835,8 @@
     },
     {
       "path": "src/agentic_discipline/control/assurance/model.py",
-      "sha256": "c72f0c3055f9ecbea3a946aa342490e2e4bc0e68747344a918a6535425d6518f",
-      "bytes": 8532
+      "sha256": "7003b1610e3c1cf86dd9315c2bdc3cc943ba8a2464b1f3086f8c554cfee229b2",
+      "bytes": 8563
     },
     {
       "path": "src/agentic_discipline/control/assurance/planner.py",
@@ -1870,8 +1870,8 @@
     },
     {
       "path": "src/agentic_discipline/control/contracts.py",
-      "sha256": "efee9fd08adc24a10345cdca90d2f1277ac26dece0d35d278a46f0b489defa0d",
-      "bytes": 10603
+      "sha256": "fe14ff4df0d36e4553ef2d31da4c885d91787793fcb46397d8ff18557cb40e75",
+      "bytes": 10777
     },
     {
       "path": "src/agentic_discipline/control/diagnostics.py",
@@ -1890,8 +1890,8 @@
     },
     {
       "path": "src/agentic_discipline/control/knowledge.py",
-      "sha256": "9ee3f7c9b8a67963ad24c636aaa9ba48026316afb1756cee66f798a1703d8104",
-      "bytes": 14327
+      "sha256": "eaa11a2442e8ea3eea7c36de1ab8354624f3384476a238d4573c394969892834",
+      "bytes": 14558
     },
     {
       "path": "src/agentic_discipline/control/mcp.py",
@@ -2295,8 +2295,8 @@
     },
     {
       "path": "tests/control/test_plane_knowledge_rules.py",
-      "sha256": "02efc3ed0e66f14f1fb93b414a50810777a6bc11fe58f78fed00360ac2345c47",
-      "bytes": 22975
+      "sha256": "8967666e4ea538f995bdcfc071fd20c839ab47d75c5d78d375515d203691ada0",
+      "bytes": 23946
     },
     {
       "path": "tests/control/test_plane_operations.py",
@@ -2730,8 +2730,8 @@
     },
     {
       "path": "tests/test_portable_vectors.py",
-      "sha256": "31cf214444f09a261a9344c9ca917f66d8b60d0e481b09081776623f64bd9ec1",
-      "bytes": 16757
+      "sha256": "486add79e11368f714c2987051fa5fd3f845f201b044c89bc0d9d8d3094d79ca",
+      "bytes": 16820
     },
     {
       "path": "tests/test_profiles.py",
@@ -2870,8 +2870,8 @@
     },
     {
       "path": "tests/vectors/authority/claim_disposition.json",
-      "sha256": "f03b9b12f384aa9e390e41ef723d96335463a839aa79578e1984682807fff44c",
-      "bytes": 6427
+      "sha256": "8d6364f3db97b8fc8b7288f1de7f418898d18940a81446aed44c845e217ef633",
+      "bytes": 6862
     },
     {
       "path": "tests/vectors/authority/documented_order.json",
