@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 const MANAGED_START: &str = "<!-- agentic-discipline:managed:start -->";
 const MANAGED_END: &str = "<!-- agentic-discipline:managed:end -->";
 const GENERATED_PREFIX: &str = "agentic-";
+/// In every document made for a discipline, and in no other.
+const GENERATED_MARK: &str = "Measurable claims are proved by execution, not narration.";
 
 /// Tools that read a file which another target already writes.
 pub const ALIASES: [(&str, &str); 7] = [
@@ -205,13 +207,17 @@ impl Emission {
             } else {
                 path.clone()
             };
+            // The name is not enough: a person may have an `agentic-` skill of their own.
+            let ours = ours && read_text(&shown).is_ok_and(|text| text.contains(GENERATED_MARK));
             if !ours || keep.contains(&shown) {
                 continue;
             }
             if !self.dry_run {
-                // A link is removed, never what it leads to.
+                // A link is removed, never what it leads to, and a folder only once it is
+                // empty: whatever else is in it is not ours.
                 if path.is_dir() && !is_link(&path) {
-                    fs::remove_dir_all(&path).map_err(os(&path))?;
+                    fs::remove_file(&shown).map_err(os(&shown))?;
+                    let _ = fs::remove_dir(&path);
                 } else {
                     fs::remove_file(&path)
                         .or_else(|error| fs::remove_dir(&path).map_err(|_| error))
@@ -288,7 +294,7 @@ fn skill_document(item: &Discipline, core: &str) -> String {
     format!(
         "# {}\n\n{}\n\n**When to use.** {when}\n\n{}\n\n## Non-negotiables\n\n{}\n\n\
          ## Deterministic checks\n\n\
-         Measurable claims are proved by execution, not narration. When the CLI is available:\n\n\
+         {GENERATED_MARK} When the CLI is available:\n\n\
          ```bash\n\
          agentic-discipline quality --config agentic.config.json\n\
          agentic-discipline verify <VERIFIER-ID>\n\

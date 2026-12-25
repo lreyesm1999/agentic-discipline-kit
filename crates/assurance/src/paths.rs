@@ -70,10 +70,12 @@ pub fn in_scope(path: &str, scope: &[String]) -> bool {
     })
 }
 
-/// Whether `path` is a protected path or lies under one (no `rstrip` here, as in v2).
+/// Whether `path` is a protected path or lies under one. A policy may write a folder as
+/// `specs/`, which protected nothing in v2.
 pub fn is_protected(path: &str, protected: &[String]) -> bool {
     protected
         .iter()
+        .map(|s| s.trim_end_matches('/'))
         .any(|s| path == s || path.starts_with(&format!("{s}/")))
 }
 
@@ -141,6 +143,15 @@ mod tests {
         assert_eq!(relative_path(".key").unwrap(), ".key");
         assert_eq!(relative_path("a/..").unwrap_err().code, "INVALID_PATH");
         assert_eq!(relative_path("//x").unwrap_err().code, "INVALID_PATH");
+    }
+
+    #[test]
+    fn a_protected_folder_may_end_in_a_slash() {
+        for written in ["specs", "specs/"] {
+            let protected = [written.to_string()];
+            assert!(is_protected("specs/a.md", &protected), "{written}");
+            assert!(!is_protected("specs2/a.md", &protected), "{written}");
+        }
     }
 
     #[test]

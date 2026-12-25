@@ -51,7 +51,16 @@ pub fn run_git(arguments: &[&str], folder: Option<&Path>) -> Result<String> {
     }
 }
 
+/// Git would read a base that starts with a dash as an option, such as one that writes a file.
+fn is_a_revision(base_ref: &str) -> Result<()> {
+    if base_ref.starts_with('-') {
+        return refuse(format!("{base_ref} is not a revision"));
+    }
+    Ok(())
+}
+
 pub fn changed_files(base_ref: &str, folder: Option<&Path>) -> Result<Vec<String>> {
+    is_a_revision(base_ref)?;
     // A renamed file changed in both places: the old one may be protected.
     let listing = ["diff", "--name-only", "-z", "--no-renames", base_ref, "--"];
     let output = run_git(&listing, folder)?;
@@ -61,6 +70,7 @@ pub fn changed_files(base_ref: &str, folder: Option<&Path>) -> Result<Vec<String
 
 /// The diff every gate reads.
 pub fn diff(base_ref: &str, folder: Option<&Path>) -> Result<String> {
+    is_a_revision(base_ref)?;
     run_git(&["diff", "--unified=0", base_ref, "--"], folder)
 }
 

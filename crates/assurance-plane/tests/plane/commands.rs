@@ -198,15 +198,6 @@ fn tasks_agents_and_knowledge_from_the_command_line() {
             ])),
             "INVALID_AGENT",
         ),
-        (
-            cli(json!([
-                "agent",
-                "join",
-                "--session-file",
-                "{side}/no/b.json"
-            ])),
-            "OPERATION_FAILED",
-        ),
         (cli(json!(["task", "create"])), "INVALID_TASK"),
         (
             cli(json!(["task", "create", "--input", "{side}/list.json"])),

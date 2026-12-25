@@ -690,6 +690,17 @@ pub struct Case {
     pub script: Vec<Value>,
 }
 
+/// v2 also said that work nobody had claimed was claimed.
+fn corrected(mut theirs: Value) -> Value {
+    let data = &mut theirs["ok"]["data"];
+    if data["task"]["state"] == "READY"
+        && data["reason"] == "the task is claimed and the work may proceed"
+    {
+        data["reason"] = "the task is ready, and nobody has claimed it".into();
+    }
+    theirs
+}
+
 /// Runs every case through v2 and then here, on the same path, and compares every answer
 /// and every table. Returns v2's results of each case.
 pub fn compare(cases: &[Case]) -> Vec<Vec<Value>> {
@@ -720,7 +731,10 @@ pub fn compare(cases: &[Case]) -> Vec<Vec<Value>> {
         for (index, step) in case.script.iter().enumerate() {
             let step = resolve(step, &results);
             let ours = answer(run(&mut plane, &world, &Step(&step)));
-            let theirs = &expected["results"][index];
+            let theirs = &match expected["results"][index].clone() {
+                theirs if theirs["ok"]["data"].is_object() => corrected(theirs),
+                theirs => theirs,
+            };
             // The value broke v2, or its driver would not bind it: here it only has to fail.
             if step["odd"] == true && matches!(theirs["error"].as_str(), Some("CRASH" | "SQLITE")) {
                 assert!(ours["error"].is_string(), "{}: {step}: {ours}", case.name);

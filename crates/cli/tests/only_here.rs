@@ -1,0 +1,173 @@
+//! What v2 did wrong, so it cannot be compared with it.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static SCRATCH: AtomicU64 = AtomicU64::new(0);
+
+struct Project(PathBuf);
+
+impl Project {
+    fn new() -> Project {
+        let count = SCRATCH.fetch_add(1, Ordering::SeqCst);
+        let folder =
+            std::env::temp_dir().join(format!("adk-cli-only-{}-{count}", std::process::id()));
+        std::fs::create_dir_all(folder.join("project")).expect("a scratch folder");
+        let project = Project(folder);
+        project.write("shop/cart.py", "def total(items):\n    return sum(items)\n");
+        project.git(&["init", "-q", "-b", "main"]);
+        project.commit();
+        project
+    }
+
+    fn root(&self) -> PathBuf {
+        self.0.join("project")
+    }
+
+    fn write(&self, path: &str, text: &str) {
+        let path = self.root().join(path);
+        std::fs::create_dir_all(path.parent().expect("a folder")).expect("folders");
+        std::fs::write(path, text).expect("a file");
+    }
+
+    fn git(&self, arguments: &[&str]) {
+        let mut git = Command::new("git");
+        git.args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(arguments)
+            .current_dir(self.root());
+        let done = git.output().expect("git runs");
+        assert!(done.status.success(), "git {arguments:?}: {done:?}");
+    }
+
+    fn commit(&self) {
+        self.git(&["add", "-A"]);
+        self.git(&["commit", "-qm", "work"]);
+    }
+
+    /// The exit code, and everything it said.
+    fn ask(&self, program: &str, arguments: &[&str]) -> (Option<i32>, String) {
+        let done = Command::new(match program {
+            "agentic" => env!("CARGO_BIN_EXE_agentic"),
+            _ => env!("CARGO_BIN_EXE_agentic-discipline"),
+        })
+        .args(arguments)
+        .current_dir(self.root())
+        .stdin(Stdio::null())
+        .output()
+        .expect("the program runs");
+        let said = [done.stdout, done.stderr].concat();
+        (done.status.code(), String::from_utf8(said).expect("UTF-8"))
+    }
+
+    fn installed() -> Project {
+        let project = Project::new();
+        let (code, said) = project.ask("kit", &["init"]);
+        assert_eq!(code, Some(0), "{said}");
+        project
+    }
+}
+
+impl Drop for Project {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn names(folder: &Path) -> Vec<String> {
+    let entries = std::fs::read_dir(folder).expect("a folder");
+    let mut names: Vec<String> = entries
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into()
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_skill_of_the_person_is_not_removed() {
+    let project = Project::new();
+    let sync = ["adapters", "sync", "--adapter", "claude"];
+    assert_eq!(project.ask("kit", &sync).0, Some(0));
+    let skills = project.root().join(".claude/skills");
+    let made = names(&skills);
+    let first = std::fs::read_to_string(skills.join(&made[0]).join("SKILL.md")).expect("a skill");
+
+    project.write(".claude/skills/agentic-mine/SKILL.md", "# Mine\n");
+    project.write(".claude/skills/agentic-old/SKILL.md", &first);
+    project.write(".claude/skills/agentic-kept/SKILL.md", &first);
+    project.write(".claude/skills/agentic-kept/notes.md", "mine\n");
+    let (code, said) = project.ask("kit", &sync);
+    assert_eq!(code, Some(0), "{said}");
+
+    let mut expected = made;
+    expected.extend(["agentic-kept".to_owned(), "agentic-mine".to_owned()]);
+    expected.sort();
+    assert_eq!(names(&skills), expected);
+    assert_eq!(names(&skills.join("agentic-kept")), ["notes.md"]);
+}
+
+#[test]
+fn an_unknown_adapter_is_refused_before_anything_is_written() {
+    let project = Project::new();
+    let before = names(&project.root());
+    let (code, said) = project.ask("kit", &["init", "--adapter", "nothing"]);
+    assert_ne!(code, Some(0));
+    assert!(said.contains("nothing"), "{said}");
+    assert_eq!(names(&project.root()), before);
+}
+
+#[test]
+fn a_base_is_never_an_option_of_git() {
+    let project = Project::installed();
+    project.commit();
+    for command in ["risk", "integrity", "protected", "hygiene"] {
+        let (code, said) = project.ask("kit", &[command, "--base-ref=--output=made.txt"]);
+        assert_ne!(code, Some(0), "{command}: {said}");
+        assert!(said.contains("is not a revision"), "{command}: {said}");
+        assert!(!project.root().join("made.txt").exists(), "{command}");
+    }
+}
+
+#[test]
+fn work_that_nobody_claimed_is_not_said_to_be_claimed() {
+    let project = Project::installed();
+    project.write(
+        "agentic.config.json",
+        r#"{"project": "shop", "gates": [{"name": "unit_tests", "command": ["git", "--version"]}]}"#,
+    );
+    project.commit();
+    let start = ["work", "start", "Add a discount to shop/cart.py"];
+    let (_, said) = project.ask("agentic", &[&start[..], &["--no-claim"]].concat());
+    assert!(said.contains("nobody has claimed it"), "{said}");
+    let (_, said) = project.ask("agentic", &start);
+    assert!(said.contains("the task is claimed"), "{said}");
+}
+
+#[test]
+fn a_missing_input_is_named() {
+    let project = Project::installed();
+    let (code, said) = project.ask("agentic", &["migrate", "--input", "missing.json"]);
+    assert_eq!(code, Some(2));
+    assert!(said.contains("missing.json"), "{said}");
+}
+
+#[test]
+fn an_agent_whose_session_cannot_be_kept_does_not_join() {
+    let project = Project::installed();
+    let session = project.0.join("missing/session.json");
+    let join = ["agent", "join", "--session-file"];
+    let (code, said) = project.ask(
+        "agentic",
+        &[&join[..], &[session.to_str().expect("UTF-8")]].concat(),
+    );
+    assert_ne!(code, Some(0), "{said}");
+    let (_, status) = project.ask("agentic", &["status", "--json"]);
+    assert!(status.contains(r#""agents":[]"#), "{status}");
+}

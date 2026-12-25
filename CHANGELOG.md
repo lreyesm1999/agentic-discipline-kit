@@ -6,6 +6,13 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 
 ## [Unreleased]
 
+### Not shown
+- **There is no evidence yet that the kit makes the work of an agent better.** In a small
+  trial, 32 runs over short tasks with a hidden check, the runs with the kit's context or its
+  skills passed as many checks as the runs without them (6 of 8 each), and a neutral text
+  passed 7 of 8. The tasks were too short and too few to tell. What the kit does is keep
+  scope, proof and history on record, and refuse completion without proof.
+
 ### Changed
 - **`agentic` and `agentic-discipline` are single executables written in Rust.** They need no
   Python, read and write the same projects, and take the same commands. The Linux builds run
@@ -35,8 +42,20 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - **Every change to a protected path is found.** `protected`, `risk`, `integrity` and `hygiene`
   missed a file whose name Git quotes, such as `specs/ñ.md`, a protected file that was moved
   somewhere else, and everything when Git was set to show paths without a prefix.
+- **A policy that writes a protected folder as `specs/` protects it.** Only `specs` did.
+- **`hygiene` fails when Git does not know the `--base-ref`.** It passed without looking at
+  any change.
+- **A `--base-ref` that starts with a dash is refused.** Git took it for an option, and some
+  options write files.
 
 ### Fixed
+- **`adapters sync` and `init` no longer delete skills and rules of your own** whose name
+  starts with `agentic-`, nor other files kept beside a generated skill.
+- **`init --adapter` with a name that does not exist writes nothing.** It installed most of the
+  kit before it refused.
+- **`agentic agent join` adds no agent when its session file cannot be written.**
+- **`agentic work start --no-claim` no longer says that the task is claimed.**
+- **A missing `--input` file is named in the error.**
 - **Work derived from a request can be finished.** Naming a document in the request made it the
   only file the task could change, and one new test file was enough for `work finish` to refuse
   complete work. The code that a named document describes is now in scope too, and new tests

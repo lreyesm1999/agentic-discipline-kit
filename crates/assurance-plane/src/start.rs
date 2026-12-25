@@ -693,6 +693,9 @@ fn report(
     }
     let state = text(&found, "state")?.to_owned();
     let reason = match (state.as_str(), held) {
+        ("READY", _) if task["state"] == "READY" => {
+            "the task is ready, and nobody has claimed it".to_owned()
+        }
         ("READY", _) => "the task is claimed and the work may proceed".to_owned(),
         ("WAITING", Some(held)) => {
             format!("the task is recorded and waits for {held}, which holds this working tree")

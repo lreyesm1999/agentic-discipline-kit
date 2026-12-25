@@ -22,7 +22,8 @@ fn graph_of(kind: &str) -> &'static str {
 
 /// `import_legacy`: every node becomes a historical entity, and nothing becomes active.
 pub fn import_legacy(plane: &mut Plane, path: &Path, dry_run: bool) -> Result<Record> {
-    let graph: Value = serde_json::from_slice(&std::fs::read(path)?)?;
+    let graph: Value =
+        serde_json::from_slice(&std::fs::read(path).map_err(crate::session_file::named(path))?)?;
     let errors = problems(&graph)?;
     require(
         errors.is_empty(),
