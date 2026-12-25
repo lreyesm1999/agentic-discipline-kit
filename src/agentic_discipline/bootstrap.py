@@ -77,7 +77,9 @@ def _copy_item(
             if target.exists():
                 shutil.rmtree(target)
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(source, target)
+            # The published package has no such file; a checkout has the kit's own.
+            own = shutil.ignore_patterns("mutation-exceptions.json")
+            shutil.copytree(source, target, ignore=own)
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
