@@ -10,7 +10,12 @@ from typing import Any
 
 import pytest
 
-TRIAL = Path(__file__).parents[1] / "benchmarks" / "agent_trial"
+# The mutation runner copies only src/ and tests/ into mutants/, so look upwards for benchmarks/.
+TRIAL = next(
+    candidate
+    for parent in Path(__file__).resolve().parents
+    if (candidate := parent / "benchmarks" / "agent_trial").is_dir()
+)
 AGENT = """
 import json, pathlib, shutil, sys, time
 if "--version" in sys.argv:
