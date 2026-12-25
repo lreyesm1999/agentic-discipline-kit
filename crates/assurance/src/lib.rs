@@ -7,6 +7,7 @@
 //! `tests/vectors/` and `tests/differential.rs` compares against the Python runtime.
 
 pub mod authority;
+pub mod dumps;
 pub mod error;
 pub mod evidence;
 pub mod json;
