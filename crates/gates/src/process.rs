@@ -42,6 +42,10 @@ const MARK: &str = "ADK_RUN";
 /// `str(OSError)` for a program that could not be started in `folder`.
 pub(crate) fn start_failure(error: &Error, program: &str, folder: Option<&Path>) -> String {
     if cfg!(windows) {
+        if error.raw_os_error() == Some(3) {
+            // The system looks for a program, and says so when one of its folders is missing.
+            return describe(&Error::from_raw_os_error(2), Call::System);
+        }
         return describe(error, Call::System);
     }
     if let Some(folder) = folder {

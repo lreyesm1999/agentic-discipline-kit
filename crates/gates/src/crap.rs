@@ -12,9 +12,12 @@ pub fn crap_score(complexity: f64, coverage_percent: f64) -> Result<f64> {
     // `**` calls the system's `pow`; a constant exponent would become a product.
     let square = complexity.powf(black_box(2.0));
     if square.is_infinite() && complexity.is_finite() {
-        return Err(GateError::Crash(
-            "OverflowError: (34, 'Numerical result out of range')".to_owned(),
-        ));
+        let reason = if cfg!(windows) {
+            "Result too large"
+        } else {
+            "Numerical result out of range"
+        };
+        return Err(GateError::Crash(format!("OverflowError: (34, '{reason}')")));
     }
     Ok(square * (1.0 - covered).powf(black_box(3.0)) + complexity)
 }

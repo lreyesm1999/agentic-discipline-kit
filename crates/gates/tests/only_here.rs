@@ -224,20 +224,24 @@ fn no_name_and_no_setting_hides_a_changed_file() {
     write(&scratch, "tests/with space.py", "assert True\n");
     git(&["add", "-A"]);
     git(&["commit", "-qm", "first"]);
-    std::fs::rename(
-        scratch.0.join("specs/moved.md"),
-        scratch.0.join("moved.md"),
-    )
-    .expect("moved");
+    std::fs::rename(scratch.0.join("specs/moved.md"), scratch.0.join("moved.md")).expect("moved");
     write(&scratch, "specs/ñ.md", "new\n");
     write(&scratch, "tests/with space.py", "pass\n");
     git(&["add", "-A"]);
 
     let mut changed = changed_files("HEAD", folder).expect("files");
     changed.sort();
-    let names = ["moved.md", "specs/moved.md", "specs/ñ.md", "tests/with space.py"];
+    let names = [
+        "moved.md",
+        "specs/moved.md",
+        "specs/ñ.md",
+        "tests/with space.py",
+    ];
     assert_eq!(changed, names);
-    assert_eq!(protected_changes(&changed), ["specs/moved.md", "specs/ñ.md"]);
+    assert_eq!(
+        protected_changes(&changed),
+        ["specs/moved.md", "specs/ñ.md"]
+    );
     let findings = audit_diff(&diff("HEAD", folder).expect("a diff"));
     let findings: Vec<_> = findings
         .iter()
