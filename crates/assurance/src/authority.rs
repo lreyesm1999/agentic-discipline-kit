@@ -2,7 +2,7 @@
 //! (`contracts.AUTHORITIES`) and the claim disposition of `Knowledge.claim`.
 
 use crate::error::{ControlError, require};
-use crate::json::{encode, py_blank, py_eq, py_str, truthy};
+use crate::json::{encode, py_blank, py_eq, py_str};
 use crate::secrets::safe_data;
 use serde_json::{Map, Value};
 
@@ -236,7 +236,14 @@ pub fn decide_claim(
     )?;
     require(subject_lifecycle.is_some(), "NOT_FOUND", "Record not found")?;
     let authority = claim_entity_contract(data)?;
-    let has_refs = data.get("evidence_refs").is_some_and(truthy);
+    let no_refs = Value::Array(Vec::new());
+    let refs = data.get("evidence_refs").unwrap_or(&no_refs).as_array();
+    require(
+        refs.is_some_and(|refs| refs.iter().all(Value::is_string)),
+        "INVALID_CLAIM",
+        "evidence_refs must be a list of evidence ids",
+    )?;
+    let has_refs = refs.is_some_and(|refs| !refs.is_empty());
     let verified = data["observation"] == "VERIFIED";
     require(
         !verified || has_refs,

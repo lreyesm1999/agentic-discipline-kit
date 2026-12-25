@@ -374,6 +374,11 @@ def answer_step(script: Script, step: dict[str, Any]) -> dict[str, Any]:
         return {"error": "MALFORMED"}
     except (OSError, AgenticError, subprocess.CalledProcessError):
         return {"error": "OS"}
+    except (TypeError, AttributeError, ValueError):
+        # Only a step made to give a field a value of the wrong type may break v2.
+        if not step.get("odd"):
+            raise
+        return {"error": "CRASH"}
 
 
 def tables(current: plane.Plane) -> dict[str, list[dict[str, Any]]]:

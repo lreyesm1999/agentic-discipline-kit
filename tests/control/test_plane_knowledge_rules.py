@@ -251,6 +251,16 @@ def test_a_claim_cannot_take_the_id_of_a_proof_obligation(project: Any) -> None:
     assert project.knowledge.claim(own)["id"] == "CLAIM-PO-1"
 
 
+@pytest.mark.parametrize("observation", ["VERIFIED", "INFERRED"])
+@pytest.mark.parametrize("cited", [None, 0, 1, "", "anything", {}, {"a": 1}, [1], [None], ["a", 1]])
+def test_evidence_is_cited_as_a_list_of_ids(project: Any, observation: str, cited: Any) -> None:
+    node = _nodes(project, "Orders")[0]
+    data = _claim_data(node["id"], observation=observation, evidence_refs=cited)
+    message = "evidence_refs must be a list of evidence ids"
+    _rejects("INVALID_CLAIM", message, project.knowledge.claim, data)
+    assert project.store.list("claim") == []
+
+
 def test_verified_claims_must_cite_current_evidence_for_their_requirement(project: Any) -> None:
     requirement, unrelated = _nodes(project, "Orders", "Unrelated")
     task = _ready_task(project, requirements=[requirement["id"]])

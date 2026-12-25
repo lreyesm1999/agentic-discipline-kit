@@ -18,6 +18,9 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - **`SHA256SUMS` on every release**, covering each asset, written by the release workflow.
 
 ### Fixed
+- **A claim cites its evidence as a list of ids, or is refused.** Text or an object in
+  `evidence_refs` was read letter by letter or key by key, and a number ended in an internal
+  error. It is now refused with `INVALID_CLAIM`.
 - **A task made by `work start` can give its context again.** `get_context` and
   `resume_task` took the two notes that say where the task came from for knowledge that has to
   exist, and answered `MISSING_CONTEXT` for every such task.

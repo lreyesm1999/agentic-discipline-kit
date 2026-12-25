@@ -13,6 +13,7 @@ mod discovery;
 mod engine;
 mod faults;
 mod knowledge_import;
+mod odd;
 mod operations;
 mod questions;
 mod random;

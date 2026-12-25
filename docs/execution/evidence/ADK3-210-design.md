@@ -83,6 +83,9 @@ El oráculo exige Python ≥ 3.11 con `src/` y `jsonschema`; si no arranca, el t
 - Store: un payload guardado que no es JSON, o que es JSON pero no un objeto, da `StoreError::Json`. v2 lanza `JSONDecodeError`/`TypeError`. Lo mismo pasa con `NaN`/`Infinity`, que `json.loads` aceptaría. En los dos runtimes es un fallo y no un veredicto.
 - Store: si un `ROLLBACK` falla, Rust conserva el error original. En v2, la excepción del `ROLLBACK` reemplaza a la original.
 - Store: los enteros que no caben en 64 bits dentro de un payload se leen como float (`serde_json` sin `arbitrary_precision`). v2 los conserva.
+- Store: un texto con un sustituto Unicode suelto (`"\ud800"`) se guarda y se lee en v2, y Rust no puede leer ese registro. `status` y otras operaciones que lo recorren fallan sin dar un veredicto. Un agente conectado a v2 puede escribirlo.
+- Medición: un nombre de archivo de Linux que no es UTF-8 hace fallar la medición en Rust. v2 lo mide.
+- Medición en Windows: Rust trata una unión de carpetas (*junction*) como un enlace y la rechaza con `UNTRACKED_INPUT`. v2 con Python 3.12 la sigue. La parte de Rust está leída, no probada.
 
 ## Estado y reversibilidad
 

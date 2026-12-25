@@ -69,7 +69,10 @@ class Server:
         line = self.process.stdout.readline()
         if not line:
             raise RuntimeError(f"The server ended while answering {message['method']}")
-        return json.loads(line)
+        response = json.loads(line)
+        if response.get("id") != message["id"]:
+            raise RuntimeError(f"The answer to {message['method']} has another id")
+        return response
 
     def close(self) -> None:
         # The pipes are closed too: the server ends with its input.
@@ -216,7 +219,9 @@ def compare(
             server.close()
         if state(plane) != before:
             raise RuntimeError("The store changed during the comparison; run it again")
-    never = READ_ONLY - LOCAL_ONLY - {name for name, _ in everything}
+    if not asked:
+        raise RuntimeError("This part has no questions, so nothing was compared")
+    never = READ_ONLY - LOCAL_ONLY - asked.keys()
     return {
         "part": f"{part[0]}/{part[1]}",
         "asked": dict(sorted(asked.items())),

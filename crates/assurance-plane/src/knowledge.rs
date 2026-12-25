@@ -7,12 +7,13 @@ use crate::verification;
 use adk_assurance::ControlError;
 use adk_assurance::authority::{Authority, Disposition, LIFECYCLES, StoredClaim, decide_claim};
 use adk_assurance::error::require;
-use adk_assurance::json::{py_blank, py_eq, py_repr};
+use adk_assurance::json::{py_blank, py_eq, py_repr, py_str};
 use adk_assurance_store::{Record, Result, Store, StoreError};
 use serde_json::Value;
 use sql::{edge, edges, matching, targets};
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// The few statements that are not record reads, over the store's own connection.
 mod sql {
@@ -357,7 +358,16 @@ fn stored_claim(claim: &Record) -> Result<StoredClaim> {
 
 /// One `evidence_refs` entry: it must prove an acceptance criterion of a task that names
 /// the claim's subject, and still be current.
-fn cited_evidence(env: &Env, store: &Store, data: &Record, reference: &Value) -> Result<()> {
+///
+/// `measured` keeps the binding of each task: measuring one reads every file it depends on,
+/// and a claim may cite many proofs of the same task while the store is locked.
+fn cited_evidence(
+    env: &Env,
+    store: &Store,
+    data: &Record,
+    reference: &Value,
+    measured: &mut HashMap<String, Value>,
+) -> Result<()> {
     let id = reference.as_str().unwrap_or_default();
     let evidence = store.get(id, Some("evidence"))?;
     let task = store.get(text(&evidence, "task_id")?, Some("task"))?;
@@ -370,9 +380,14 @@ fn cited_evidence(env: &Env, store: &Store, data: &Record, reference: &Value) ->
         "UNRELATED_EVIDENCE",
         "Claim must cite an acceptance criterion for its requirement",
     )?;
-    let current = text(&evidence, "result")? == "PASS"
-        && !flag(&evidence, "stale")
-        && verification::fresh(env, &evidence, &verification::binding(env, store, &task)?)?;
+    let mut current = text(&evidence, "result")? == "PASS" && !flag(&evidence, "stale");
+    if current {
+        let binding = match measured.entry(text(&task, "id")?.to_owned()) {
+            Entry::Occupied(known) => known.into_mut(),
+            Entry::Vacant(missing) => missing.insert(verification::binding(env, store, &task)?),
+        };
+        current = verification::fresh(env, &evidence, binding)?;
+    }
     require(
         current,
         "UNPROVEN_CLAIM",
@@ -403,16 +418,19 @@ pub(crate) fn submit(env: &Env, store: &mut Store, data: &Record) -> Result<Reco
         .collect::<Result<Vec<_>>>()?;
     // The pure decision only knows refusals; any other failure is carried past it.
     let failure = RefCell::new(None);
+    let unreadable = || ControlError::new("EVIDENCE_UNREADABLE", "unreadable");
     let decision = {
         let shared: &Store = store;
         let check = |data: &Record| {
-            for reference in data["evidence_refs"].as_array().into_iter().flatten() {
-                match cited_evidence(env, shared, data, reference) {
+            let mut measured = HashMap::new();
+            // `decide_claim` has already refused anything but a list of texts.
+            for reference in list(data, "evidence_refs").map_err(|_| unreadable())? {
+                match cited_evidence(env, shared, data, reference, &mut measured) {
                     Ok(()) => {}
                     Err(StoreError::Control(refusal)) => return Err(refusal),
                     Err(other) => {
                         *failure.borrow_mut() = Some(other);
-                        return Err(ControlError::new("EVIDENCE_UNREADABLE", "unreadable"));
+                        return Err(unreadable());
                     }
                 }
             }
@@ -471,7 +489,7 @@ fn decide(
 ) -> Result<adk_assurance::authority::ClaimDecision> {
     decide_claim(data, lifecycle, existing, check).map_err(|refusal| {
         if refusal.code == "NOT_FOUND" && lifecycle.is_none() {
-            let subject = data.get("subject").and_then(Value::as_str).unwrap_or("");
+            let subject = py_str(&data["subject"]);
             return ControlError::new("NOT_FOUND", format!("Record not found: {subject}")).into();
         }
         refusal.into()

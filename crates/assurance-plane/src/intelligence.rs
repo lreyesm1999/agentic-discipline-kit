@@ -149,10 +149,19 @@ fn load(directory: &Path, task_id: &str) -> Result<Snapshot, String> {
     if context.get("root_id").and_then(Value::as_str) != Some(task_id) {
         return Err("Handoff context belongs to a different task".into());
     }
-    let included: Vec<&str> = items
-        .iter()
-        .filter_map(|item| item.get("node")?.as_object()?.get("id")?.as_str())
-        .collect();
+    let mut included = Vec::new();
+    for item in items {
+        match item
+            .get("node")
+            .and_then(|node| node.as_object()?.get("id"))
+        {
+            Some(Value::String(id)) => included.push(id.as_str()),
+            // v2 collects the ids in a set, which cannot hold these: the file is malformed.
+            Some(Value::Array(_)) => return Err("unhashable type: 'list'".into()),
+            Some(Value::Object(_)) => return Err("unhashable type: 'dict'".into()),
+            _ => {}
+        }
+    }
     reasons.extend(
         blockers
             .iter()

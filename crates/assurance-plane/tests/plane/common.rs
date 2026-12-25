@@ -605,6 +605,12 @@ pub fn compare(cases: &[Case]) -> Vec<Vec<Value>> {
             let step = resolve(step, &results);
             let ours = answer(run(&mut plane, &world, &Step(&step)));
             let theirs = &expected["results"][index];
+            // The value broke v2, or its driver would not bind it: here it only has to fail.
+            if step["odd"] == true && matches!(theirs["error"].as_str(), Some("CRASH" | "SQLITE")) {
+                assert!(ours["error"].is_string(), "{}: {step}: {ours}", case.name);
+                results.push(ours);
+                continue;
+            }
             assert_eq!(
                 encode(&ours),
                 encode(theirs),
