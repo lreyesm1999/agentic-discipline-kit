@@ -24,6 +24,14 @@ def test_bootstrap_creates_complete_target(tmp_path: Path) -> None:
     assert (target / "AGENTS.md").read_text(encoding="utf-8") != "old"
 
 
+def test_the_exceptions_of_the_kit_are_not_installed(tmp_path: Path) -> None:
+    initialize_project(tmp_path, profile_ids=["python"])
+
+    installed = {item.name for item in (tmp_path / ".agentic").rglob("*")}
+    assert "risk-weights.json" in installed
+    assert "mutation-exceptions.json" not in installed
+
+
 def test_bootstrap_refuses_filesystem_root() -> None:
     root = Path(Path.cwd().anchor)
     with pytest.raises(AgenticError, match="filesystem root"):
