@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-25T06:02:30.419165+00:00",
+  "generated_at_utc": "2026-12-25T06:20:32.043956+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -1295,8 +1295,8 @@
     },
     {
       "path": "docs/execution/DECISION_LOG.md",
-      "sha256": "c9b2898b95fd9b097325de8803fb79fb2dfe2e39fc0a538f376c6c8cd6e49479",
-      "bytes": 6824
+      "sha256": "3a43f2ec676a7f4333b225646dfcb6f9f50df0ae2da24c8a0dbf76b0faa9d6b4",
+      "bytes": 7027
     },
     {
       "path": "docs/execution/DEPENDENCY_GRAPH.json",
@@ -1310,7 +1310,7 @@
     },
     {
       "path": "docs/execution/IMPLEMENTATION_STATUS.md",
-      "sha256": "a769a5a6a67fa7c453c8f8dab0c126e37c93171d16d2d5ab6ef1c7768cf6c776",
+      "sha256": "20eef0b0e045a4242e2a3d9f206d838194126bc39cd7f5316d5c67bfd4ca82f3",
       "bytes": 4058
     },
     {
@@ -1320,8 +1320,8 @@
     },
     {
       "path": "docs/execution/NEXT_ACTIONS.md",
-      "sha256": "e743b1ca04fa8278ec83d385787ff99099bb090eda9c340d49f75637b866a48a",
-      "bytes": 1355
+      "sha256": "2a619aba9e9556723106fed89b23dd965c878d23feda09dfe81c373bde8f68e2",
+      "bytes": 1246
     },
     {
       "path": "docs/execution/RISK_REGISTER.md",
@@ -1330,8 +1330,8 @@
     },
     {
       "path": "docs/execution/TASKS.json",
-      "sha256": "7eb5c1a47fd63ce605b8e6c11a21bd70c21994582d71abe7dc8bd8bdbc6e4824",
-      "bytes": 16634
+      "sha256": "574a29f20c4c0526869e3726b2343bc42e91305f54fb074efb497aeb8adb816a",
+      "bytes": 16615
     },
     {
       "path": "docs/execution/VALIDATION_REPORT.md",
@@ -1375,8 +1375,8 @@
     },
     {
       "path": "docs/execution/evidence/ADK3-310.md",
-      "sha256": "a20a23d8997513bb3ba0f2c5d68e19dbad711f04116b6e39070f800b30227742",
-      "bytes": 9435
+      "sha256": "5af5b209612dee47e2253b6fc8519ac8ee901a0be3e4d46435be3ba06b6b36b8",
+      "bytes": 9255
     },
     {
       "path": "docs/execution/evidence/ADK3-410-design.md",
@@ -2525,23 +2525,83 @@
     },
     {
       "path": "registry/NOTICE",
-      "sha256": "2b2104cf16dc73bbe89eab8825094665131dd3e84abb60b12878b92a41f4fad2",
-      "bytes": 3631
+      "sha256": "f5b4c3d493be103d374512d6c937d3c5c06998e49be346260573bfbfd231f493",
+      "bytes": 5609
     },
     {
       "path": "registry/README.md",
-      "sha256": "e5e91cc91d87c5761a3dee11ab969a2028649dcfe7a7fd26f00afca126d5467c",
-      "bytes": 5646
+      "sha256": "265910b84d330b393bfe5be7f07c336bf0b163ac7a3c7caf745be2ab6e75c4b6",
+      "bytes": 7185
     },
     {
       "path": "registry/aliases.json",
-      "sha256": "2229a8c2075bc5a891cfac14eefac95b7ed9cc417c46a97718097a91f1a5b151",
-      "bytes": 554
+      "sha256": "94f31edff92a49f25452d928955c58a0654bde633abb5135444c5b10dbc995b4",
+      "bytes": 735
     },
     {
       "path": "registry/skill.schema.json",
       "sha256": "169d0dad6e2a02a9f5a59f8534798ea8aa6afeef365e7b807b3d6e81b2ff660d",
       "bytes": 8394
+    },
+    {
+      "path": "registry/skills/api-design/SKILL.md",
+      "sha256": "711ec0034f21103522fb9dc0f9536b4038a59f0f67a8117f861a34c7cf9fdf0d",
+      "bytes": 2541
+    },
+    {
+      "path": "registry/skills/api-design/agents/openai.yaml",
+      "sha256": "87a18bdfe9cb7bdec78ad6e427a0695d43b46c237beedc3523fd78a7c7ec8d63",
+      "bytes": 236
+    },
+    {
+      "path": "registry/skills/api-design/manifest.json",
+      "sha256": "ed422c812a720f6627dde6221ebed5a5fe2cb96bf6236ede5744a8e37355fbe8",
+      "bytes": 2113
+    },
+    {
+      "path": "registry/skills/api-documentation-generator/SKILL.md",
+      "sha256": "3a8a4cb3c83aa121f1b83798e5b72bbc05b69303a0e7ee889650d1197f10ea45",
+      "bytes": 1612
+    },
+    {
+      "path": "registry/skills/api-documentation-generator/agents/openai.yaml",
+      "sha256": "44350e60201d41f17d28e5a31b6b12bd62b36898041213d13c88db0cc7323a9f",
+      "bytes": 288
+    },
+    {
+      "path": "registry/skills/api-documentation-generator/manifest.json",
+      "sha256": "95bb4b847c84a850e18186a69d91b822996f60aac345165ff21091ccf9a689c5",
+      "bytes": 2218
+    },
+    {
+      "path": "registry/skills/architecture/SKILL.md",
+      "sha256": "7b4f9f7d055482b87c946a2f9ebe219996a03291b92544a0a79972ca3b3d44be",
+      "bytes": 2470
+    },
+    {
+      "path": "registry/skills/architecture/agents/openai.yaml",
+      "sha256": "4c8555a40ab02ffb0579eb7bb4badd030a0342d620f5d21669e65d47f69d4426",
+      "bytes": 262
+    },
+    {
+      "path": "registry/skills/architecture/manifest.json",
+      "sha256": "a7c90c7ea878a74f788278e4a5a510a5c2fad539f535002d9608d94bf8cec68c",
+      "bytes": 2057
+    },
+    {
+      "path": "registry/skills/backend/SKILL.md",
+      "sha256": "7b8ac783467993e8b85431f3a10e27bf16903e3facc25d7dce5fad3a40acbbb5",
+      "bytes": 2445
+    },
+    {
+      "path": "registry/skills/backend/agents/openai.yaml",
+      "sha256": "74d7fdfdb135dd98924e1c2c99977a0e6b13aec963712ce37738514ada29dee7",
+      "bytes": 230
+    },
+    {
+      "path": "registry/skills/backend/manifest.json",
+      "sha256": "cef3d86e1dda9d9c34f9da5d86cb6941c56976d2d3048c8800af7bad3d027aa3",
+      "bytes": 2022
     },
     {
       "path": "registry/skills/codebase-design/SKILL.md",
@@ -2557,6 +2617,36 @@
       "path": "registry/skills/codebase-design/manifest.json",
       "sha256": "257ca8a9cca57d00644bce7c0bd111b6c7718902beed0c1df413e7817e5d5f22",
       "bytes": 2386
+    },
+    {
+      "path": "registry/skills/coding-standards/SKILL.md",
+      "sha256": "f4786268d83e849bec57ceeefe66c3f7d7f6fa732e4a417c77b8a8a752415b5b",
+      "bytes": 2491
+    },
+    {
+      "path": "registry/skills/coding-standards/agents/openai.yaml",
+      "sha256": "f36a1f99e97b15e03281c6f9fd8fa321b85c1ed880ab81a1e523f6d15a5838e2",
+      "bytes": 261
+    },
+    {
+      "path": "registry/skills/coding-standards/manifest.json",
+      "sha256": "838d5246c826f53a06060389a6e3ffd6b59c5c08e92539c2f7b1f2ade73d0cd9",
+      "bytes": 2010
+    },
+    {
+      "path": "registry/skills/completion-verification/SKILL.md",
+      "sha256": "94db9550dfcd6b2f679e975d9b4cf280c59bfe15a1fcc4d1291da5e0c60cbf59",
+      "bytes": 2159
+    },
+    {
+      "path": "registry/skills/completion-verification/agents/openai.yaml",
+      "sha256": "fbaec2c3abb5b436020d578c4f7a915eb900d8b7ce785c0c1599406405278626",
+      "bytes": 277
+    },
+    {
+      "path": "registry/skills/completion-verification/manifest.json",
+      "sha256": "269a589719b6f294d8f8423438cc96010e8c14f25fd0c093bded594aaa53bac7",
+      "bytes": 2078
     },
     {
       "path": "registry/skills/context-efficiency/SKILL.md",
@@ -2594,6 +2684,56 @@
       "bytes": 696
     },
     {
+      "path": "registry/skills/design-evidence-loop/SKILL.md",
+      "sha256": "3c0b61dc216aa1e166f8834c704ced514f4c118067d3191d09ea74ea59449c0b",
+      "bytes": 4703
+    },
+    {
+      "path": "registry/skills/design-evidence-loop/agents/openai.yaml",
+      "sha256": "ffe0ced7dc1a15648291716b1ce6e4517e770f803965d40645862b0424a5f271",
+      "bytes": 273
+    },
+    {
+      "path": "registry/skills/design-evidence-loop/manifest.json",
+      "sha256": "eba0b941f8e55b1f77b1003f673fd46b23b21b6dc2cbc6f5bd5ac478781ac4e2",
+      "bytes": 2861
+    },
+    {
+      "path": "registry/skills/design-evidence-loop/references/browser-review-playbook.md",
+      "sha256": "9d91c1316fb6592a063e1867ef247eb8ed64861892893be0357c1eaf27e3e82f",
+      "bytes": 5023
+    },
+    {
+      "path": "registry/skills/design-evidence-loop/references/design-context-template.md",
+      "sha256": "7be7ca0459ad6d3c2f50ada39fc4ee6c81ca40a18439b9743bffaa7b2b898447",
+      "bytes": 671
+    },
+    {
+      "path": "registry/skills/design-evidence-loop/references/ui-quality-gate.md",
+      "sha256": "0bbc3542e7b5364ad395deebf38dbea30850a728d77122f6e672f8eb039ec3bf",
+      "bytes": 4139
+    },
+    {
+      "path": "registry/skills/documentation/SKILL.md",
+      "sha256": "88d7fdc1520ef9231a9392c6d0ceaa71668b4a98cd92796cb97ec389dc164a8b",
+      "bytes": 1906
+    },
+    {
+      "path": "registry/skills/documentation/agents/openai.yaml",
+      "sha256": "c111d3425f983665a69519d5697e33fcea03ebeebf6f8fc11c2e74ab9357f00a",
+      "bytes": 264
+    },
+    {
+      "path": "registry/skills/documentation/manifest.json",
+      "sha256": "f4ceac4a6b9be5e4e3e159b97cab1c686a7f544c59edb5d902f39607598f01ed",
+      "bytes": 2124
+    },
+    {
+      "path": "registry/skills/documentation/references/visual-structure.md",
+      "sha256": "3b166f3a9551f79642555c6af38b89ae330412cb0d26179bbd57676cb493dafd",
+      "bytes": 832
+    },
+    {
       "path": "registry/skills/domain-modeling/SKILL.md",
       "sha256": "f718705662aca698f46b778ab00b40ebe774c13accbc13d81e58d5583e9e1849",
       "bytes": 1263
@@ -2627,6 +2767,51 @@
       "path": "registry/skills/engineering-simplicity/references/modes.md",
       "sha256": "b103abd61df8969c293e8db5726528e6e86c9632e606b16b875b3232ceb8d61c",
       "bytes": 1003
+    },
+    {
+      "path": "registry/skills/feature-delivery/SKILL.md",
+      "sha256": "0f8407ce68e788875cb1cbd84c5992bcf98f2f230ebd6e1a088d490667465444",
+      "bytes": 2309
+    },
+    {
+      "path": "registry/skills/feature-delivery/agents/openai.yaml",
+      "sha256": "9cffaaf33310a103373e8cf03693b03dc5d0c62b9cd321c096855d16d2b845b2",
+      "bytes": 259
+    },
+    {
+      "path": "registry/skills/feature-delivery/manifest.json",
+      "sha256": "a86abdc3f352469e48aba3d85cc01c34bf8f3fa531e361d6f1ed1478b08114d4",
+      "bytes": 2058
+    },
+    {
+      "path": "registry/skills/frontend/SKILL.md",
+      "sha256": "11dc0b47c8aa354192da1b692d34c6f4c37dde24512baa94eba37ce3b3580b0b",
+      "bytes": 2359
+    },
+    {
+      "path": "registry/skills/frontend/agents/openai.yaml",
+      "sha256": "037cde2bdd04ef236e09bc3337a564a0b90e276bd130e2abb80a503026771699",
+      "bytes": 250
+    },
+    {
+      "path": "registry/skills/frontend/manifest.json",
+      "sha256": "38a9454e1efeeb13077faf74431fdfedcf99d68a605fd0f67641cee421c6389e",
+      "bytes": 2060
+    },
+    {
+      "path": "registry/skills/git-worktrees/SKILL.md",
+      "sha256": "0db2c8dbce76563ad06632477e4a6ad1a65210106c08ca54aa95f3a99c019582",
+      "bytes": 2398
+    },
+    {
+      "path": "registry/skills/git-worktrees/agents/openai.yaml",
+      "sha256": "1729800e5265cd7dee39310bb363a04c56dddbc10ca2460568b1ce9299c7a863",
+      "bytes": 249
+    },
+    {
+      "path": "registry/skills/git-worktrees/manifest.json",
+      "sha256": "b6f33e3f12d2a6790dd96e11bd3a640358157d66af65432eaf32b530c9d24fe8",
+      "bytes": 2077
     },
     {
       "path": "registry/skills/graph-first-discovery/SKILL.md",
@@ -2679,6 +2864,131 @@
       "bytes": 2327
     },
     {
+      "path": "registry/skills/i18n-localization/SKILL.md",
+      "sha256": "1586502a973adad9f42ea460324b204da882b3aa76877a06ca4b379255fb2d4f",
+      "bytes": 2852
+    },
+    {
+      "path": "registry/skills/i18n-localization/agents/openai.yaml",
+      "sha256": "38d036c33f2ad9b368daa4838eca7424ca6596f7db0fdd946281ac9614b9ddd0",
+      "bytes": 301
+    },
+    {
+      "path": "registry/skills/i18n-localization/manifest.json",
+      "sha256": "ffe1efbe9dbaa054720ea912a7cf1d9749ecb0167463826c6289b1a2c9e913ec",
+      "bytes": 2637
+    },
+    {
+      "path": "registry/skills/i18n-localization/scripts/i18n_checker.py",
+      "sha256": "447e4df8cf5fd888a2b85f17bd1281491cb5f9002a5ecd66b746104e75140181",
+      "bytes": 8798
+    },
+    {
+      "path": "registry/skills/i18n-localization/scripts/tests/test_i18n_checker.py",
+      "sha256": "dd549a7963a462bf768a2677dec0b56599957e4aa82ead2869ed4919cd0a4a20",
+      "bytes": 2024
+    },
+    {
+      "path": "registry/skills/mermaid-expert/SKILL.md",
+      "sha256": "2c16f8973027f586ec0705e40258de3086b9ba512df5dda5822d4772d158ad6d",
+      "bytes": 1330
+    },
+    {
+      "path": "registry/skills/mermaid-expert/agents/openai.yaml",
+      "sha256": "97f206821c6d3845d9dc13838fae31a900b36ea56308bdb60f2029548d0a01b0",
+      "bytes": 259
+    },
+    {
+      "path": "registry/skills/mermaid-expert/manifest.json",
+      "sha256": "c0f80cc8e17ef68cb1e9b440f0d35c98c17348b355c02194e2d5008eb87de6ce",
+      "bytes": 2096
+    },
+    {
+      "path": "registry/skills/nextjs-app-router/SKILL.md",
+      "sha256": "1eb247b25217f1e9b9e321e24f30d241a4ee76b95a2516f987466d29c6f6bd41",
+      "bytes": 2534
+    },
+    {
+      "path": "registry/skills/nextjs-app-router/agents/openai.yaml",
+      "sha256": "5264151cc8a8df09eceeee5f364cead37218d9425a8a1d8aa69a113326edb231",
+      "bytes": 242
+    },
+    {
+      "path": "registry/skills/nextjs-app-router/manifest.json",
+      "sha256": "52021c6d017ea055b7afebb71188b4a3cc54254967c37f818e5b730177685a79",
+      "bytes": 2382
+    },
+    {
+      "path": "registry/skills/nextjs-app-router/references/rendering-and-cache.md",
+      "sha256": "dbc5a8ec5d9599c8bca57a13e21ecbd49ffa1abb04122fbcba42d0738f922506",
+      "bytes": 929
+    },
+    {
+      "path": "registry/skills/nextjs-app-router/references/topology-and-url-state.md",
+      "sha256": "deca67e5554057d00e5c6c20cd435f351b619f112c57ad9dd5cc2cbf7debf466",
+      "bytes": 795
+    },
+    {
+      "path": "registry/skills/planning/SKILL.md",
+      "sha256": "b24fe2595688af441ac012f0fd6ba896108d1c78c8a2ecfde8541b16b1f3eb2e",
+      "bytes": 3747
+    },
+    {
+      "path": "registry/skills/planning/agents/openai.yaml",
+      "sha256": "77ef2429eb39e4dbd30f0d23ff5e18095780334c803132b3175b6e931a5f8475",
+      "bytes": 266
+    },
+    {
+      "path": "registry/skills/planning/manifest.json",
+      "sha256": "f96f045c8f4c21681e85f53db4c487acdba7d51b39814312242c4d16fce8e1c6",
+      "bytes": 1947
+    },
+    {
+      "path": "registry/skills/prisma-data-modeling/SKILL.md",
+      "sha256": "bb196abaa9b7042b69b6ceda18e9e2fb96ccfbffef8561185eac3d07bfb12939",
+      "bytes": 2465
+    },
+    {
+      "path": "registry/skills/prisma-data-modeling/agents/openai.yaml",
+      "sha256": "119f8c190c3cea748760c917f8eb8d5d1c6743a819d214efab1eb6108493d95a",
+      "bytes": 266
+    },
+    {
+      "path": "registry/skills/prisma-data-modeling/manifest.json",
+      "sha256": "f605e78ed4b0fab4ad6f5b1ac23236bd01a49393d66d83e15ac291136b933755",
+      "bytes": 2196
+    },
+    {
+      "path": "registry/skills/prisma-ddd-expert/SKILL.md",
+      "sha256": "b14d6fadd2fdfd419aa852941e5bac7b78a03eaa2c1b227239e03471817e7f59",
+      "bytes": 1522
+    },
+    {
+      "path": "registry/skills/prisma-ddd-expert/agents/openai.yaml",
+      "sha256": "902998e672da19ce4b4821bd40370e05f9b8489d3b5fb2a6cc73817859593eae",
+      "bytes": 269
+    },
+    {
+      "path": "registry/skills/prisma-ddd-expert/manifest.json",
+      "sha256": "59c21ad87a558233bf3b33a74f7bde8d7ce248f52ebe4267d80cede955e31dbe",
+      "bytes": 2190
+    },
+    {
+      "path": "registry/skills/prisma-postgres-workflow/SKILL.md",
+      "sha256": "dfbd93df636a5a7a8885a8a006ad7b02e53ae1da0ca7bf09d13036ff3a95c4d5",
+      "bytes": 1707
+    },
+    {
+      "path": "registry/skills/prisma-postgres-workflow/agents/openai.yaml",
+      "sha256": "58df5f4f7d120a0660858f80b70302cbd26df6796e447eedb230dca9b343f736",
+      "bytes": 309
+    },
+    {
+      "path": "registry/skills/prisma-postgres-workflow/manifest.json",
+      "sha256": "b4bf16bb8afb0cbe7eb065263bf3c9d5aff312fd8418f1afeb048debee9caa2b",
+      "bytes": 2282
+    },
+    {
       "path": "registry/skills/prototype/SKILL.md",
       "sha256": "044e93b432728cfab6c51d6aa620b344a177ac97b8af3f2167002a1fe691c587",
       "bytes": 1092
@@ -2692,6 +3002,21 @@
       "path": "registry/skills/prototype/manifest.json",
       "sha256": "87bf9f13bc79243c39c96004705e66910b7c2c5a1caa50152902473106990421",
       "bytes": 2358
+    },
+    {
+      "path": "registry/skills/quality-assurance/SKILL.md",
+      "sha256": "ed2f3655358584cbb00db4f9fb338284f3f6f9d2d0cbf29ed693ef7a40968961",
+      "bytes": 2164
+    },
+    {
+      "path": "registry/skills/quality-assurance/agents/openai.yaml",
+      "sha256": "8c7cff08d79e7e43442f8f655b76944fa2c1c1752fd222eee4115e2705c20a2a",
+      "bytes": 256
+    },
+    {
+      "path": "registry/skills/quality-assurance/manifest.json",
+      "sha256": "96a9c8c15a2814003d999fde492b32c9b88ac68e15861f61930843fe0982ccac",
+      "bytes": 2161
     },
     {
       "path": "registry/skills/research/SKILL.md",
@@ -2729,6 +3054,21 @@
       "bytes": 2384
     },
     {
+      "path": "registry/skills/security/SKILL.md",
+      "sha256": "7934fa8b4ffa0b8812c270987ac99bc0eba951f8a447916e43ccf899145d1500",
+      "bytes": 2306
+    },
+    {
+      "path": "registry/skills/security/agents/openai.yaml",
+      "sha256": "652443e00c236937947af62a054b1fb8cfabe239879fc09a1091e86063f856c5",
+      "bytes": 252
+    },
+    {
+      "path": "registry/skills/security/manifest.json",
+      "sha256": "df5d560b99090830bbbfee12b662483ae9299f090b9d4f99d32af0760d234a14",
+      "bytes": 2171
+    },
+    {
       "path": "registry/skills/teach/SKILL.md",
       "sha256": "88ee8e954f52dedc64d0605d91ce39adb96c86c4ace3f29feff5fe8cbc8a755e",
       "bytes": 927
@@ -2742,6 +3082,21 @@
       "path": "registry/skills/teach/manifest.json",
       "sha256": "a3f0349fad6025dda206c63de1f25ac81571620f2a0444a4b8fdd0229aa27a5b",
       "bytes": 2185
+    },
+    {
+      "path": "registry/skills/testing/SKILL.md",
+      "sha256": "647e1f1a3f19e0218799431d75a977ea48676a714430a4bf9db862dbc014ee9b",
+      "bytes": 2335
+    },
+    {
+      "path": "registry/skills/testing/agents/openai.yaml",
+      "sha256": "68a4e0363ed307e55b935d261b3c240ed9e537f0daea76198350c24434a7522b",
+      "bytes": 248
+    },
+    {
+      "path": "registry/skills/testing/manifest.json",
+      "sha256": "56af02fc250b3ef867b7046d084d822bb985ebe45b1a639a8e8af6f3ce3e4073",
+      "bytes": 2006
     },
     {
       "path": "registry/skills/to-questionnaire/SKILL.md",
@@ -2789,6 +3144,46 @@
       "bytes": 2258
     },
     {
+      "path": "registry/skills/ui-design/SKILL.md",
+      "sha256": "99f38f2a342476e38955e2e57984a29ecfff09af039650094686691c7b9badf3",
+      "bytes": 4022
+    },
+    {
+      "path": "registry/skills/ui-design/agents/openai.yaml",
+      "sha256": "2de658fd585076b33708a2f049e332e6c7167dd1eeb821816ea7bb7fbc2fd096",
+      "bytes": 233
+    },
+    {
+      "path": "registry/skills/ui-design/manifest.json",
+      "sha256": "b78877eff71819864296253962b58455d409de22e6f0a5ffd6dfba522152e6c4",
+      "bytes": 2019
+    },
+    {
+      "path": "registry/skills/ui-experience-forge/SKILL.md",
+      "sha256": "39e9a0c6a997cd5427ebe505f052f7e520c07ec48561746a4deb542bf4eb114f",
+      "bytes": 4748
+    },
+    {
+      "path": "registry/skills/ui-experience-forge/agents/openai.yaml",
+      "sha256": "a514ed8debcb17ab92a177e243cf9ed265f350a6bdebea7a1ffe5755d23cf6b5",
+      "bytes": 269
+    },
+    {
+      "path": "registry/skills/ui-experience-forge/manifest.json",
+      "sha256": "aed8f6b6da932650b2f1cde94690072ab6ab846394b10940fc35c366d7825da9",
+      "bytes": 2673
+    },
+    {
+      "path": "registry/skills/ui-experience-forge/references/design-context-template.md",
+      "sha256": "7497c16594ecb452c9d1a89662aa170c6ed520c588ee3cba621df6ea61633b8b",
+      "bytes": 529
+    },
+    {
+      "path": "registry/skills/ui-experience-forge/references/ui-evidence-template.md",
+      "sha256": "c89b49d1295865c385b1deaade17f67889ed27e97f747aa75ac2c669b5febfde",
+      "bytes": 1003
+    },
+    {
       "path": "registry/skills/wait-what/SKILL.md",
       "sha256": "858e03fd0a8f61e52deadcec1653c0515a28f3819c01de87b6634e2051a39b74",
       "bytes": 697
@@ -2802,6 +3197,21 @@
       "path": "registry/skills/wait-what/manifest.json",
       "sha256": "0dbd95338446973982ba5eb03dd139e2e86b0a69418fbf6de460197ac138934d",
       "bytes": 2200
+    },
+    {
+      "path": "registry/skills/web-performance/SKILL.md",
+      "sha256": "51843dc468f3a677564bcac9a017649a96c27e7cf2be79d578bb5242abe101ec",
+      "bytes": 2446
+    },
+    {
+      "path": "registry/skills/web-performance/agents/openai.yaml",
+      "sha256": "1e8261ab6fbb41a48714a565348f3186297861f4e90850418d3b2edc1f70a209",
+      "bytes": 252
+    },
+    {
+      "path": "registry/skills/web-performance/manifest.json",
+      "sha256": "ca75caa0eb80e0936926db6030bc713538b1819fa90478d5b5b274c89b887407",
+      "bytes": 2185
     },
     {
       "path": "registry/skills/wizard/SKILL.md",
@@ -4115,8 +4525,8 @@
     },
     {
       "path": "tests/test_skill_registry.py",
-      "sha256": "d4080ebfc0a5f643e3f4676785a2c7a3124d5ec3fec147644b6de6fc6f9a5113",
-      "bytes": 12528
+      "sha256": "17498ae2d50347c350fbbbabb450cc33bfcdefb5b56df05dbba9e808e3663365",
+      "bytes": 13142
     },
     {
       "path": "tests/test_small_contracts.py",
