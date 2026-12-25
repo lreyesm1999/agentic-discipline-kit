@@ -23,7 +23,7 @@ from agentic_discipline.control import workspaces
 from agentic_discipline.control.contracts import ControlError, digest
 from agentic_discipline.control.discovery import fingerprint, git, line_counts, link_fingerprint
 from agentic_discipline.control.plane import Plane
-from agentic_discipline.control.verification import binding, verify
+from agentic_discipline.control.verification import binding, complete, verify
 from agentic_discipline.control.workspaces import (
     cleanup,
     create_workspace,
@@ -415,6 +415,100 @@ def test_merge_recovery_records_the_reviewed_commit(
             {"actor": agent["id"], "payload": {"task_id": task, "commit": target}}
         ]
         assert _events(plane, "workspace.merged") == []
+
+
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_merge_keeps_the_reviewed_line_endings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interrupt: bool
+) -> None:
+    # Git for Windows sets this: what an agent wrote with LF is checked out with CRLF.
+    repository(tmp_path)
+    run_git(["config", "core.autocrlf", "true"], cwd=tmp_path)
+    with Plane(tmp_path) as plane:
+        task = _task(plane)
+        path = Path(create_workspace(plane, task)["path"])
+        plane.ready(task)
+        session = plane.join("worker", ["code", "terminal"])["session"]
+        plane.claim(task, session)
+        reviewed = b"value = 1\n# integrated change\n"
+        (path / "app.py").write_bytes(reviewed)
+        run_git(["commit", "-a", "-m", "edit app.py"], cwd=path)
+        plane.checkpoint(task, session, checkpoint())
+        verify(plane, task, session)
+        if interrupt:
+            original = plane.store.put
+
+            def interrupted(kind: str, data: dict[str, Any], **options: Any) -> dict[str, Any]:
+                if kind == "task" and (data.get("integration") or {}).get("merge_performed"):
+                    raise RuntimeError("simulated commit interruption")
+                return original(kind, data, **options)
+
+            with monkeypatch.context() as context:
+                context.setattr(plane.store, "put", interrupted)
+                with pytest.raises(RuntimeError, match="commit interruption"):
+                    merge_workspace(plane, task, session)
+            (tmp_path / "app.py").write_bytes(reviewed.replace(b"\n", b"\r\n"))
+
+        result = merge_workspace(plane, task, session)
+
+        assert result.get("recovered", False) is interrupt
+        assert (tmp_path / "app.py").read_bytes() == reviewed
+        assert run_git(["status", "--porcelain", "-uno"], cwd=tmp_path) == ""
+        assert complete(plane, task, session)["state"] == "COMPLETED"
+
+
+def test_only_tracked_files_that_differ_in_line_endings_are_restored(tmp_path: Path) -> None:
+    primary, reviewed = tmp_path / "primary", tmp_path / "reviewed"
+    lines, windows = b"one\ntwo\n", b"one\r\ntwo\r\n"
+    # The first one is equal in both, and the brackets would be a pattern for Git.
+    both = ["a.txt", "b.txt", "[b].txt", "c.txt"]
+    for root, own in ((primary, "only-primary.txt"), (reviewed, "only-reviewed.txt")):
+        root.mkdir()
+        run_git(["init"], cwd=root)
+        run_git(["config", "core.autocrlf", "true"], cwd=root)
+        for name in [*both, own]:
+            (root / name).write_bytes(lines)
+        run_git(["add", "."], cwd=root)
+        (root / "untracked.txt").write_bytes(lines)
+    for name in ("b.txt", "[b].txt", "untracked.txt"):
+        (primary / name).write_bytes(windows)
+    (primary / "c.txt").write_bytes(b"one\r\n2\r\n")
+
+    workspaces._keep_reviewed_endings(primary, reviewed)
+
+    found = {name: (primary / name).read_bytes() for name in [*both, "untracked.txt"]}
+    assert found == {
+        "a.txt": lines,
+        "b.txt": lines,
+        "[b].txt": lines,
+        "c.txt": b"one\r\n2\r\n",
+        "untracked.txt": windows,
+    }
+    assert run_git(["diff", "--name-only"], cwd=primary) == "c.txt\n"
+    others = ["ls-files", "--others"]
+    assert run_git(others, cwd=primary) == "untracked.txt\n"
+
+
+def test_merge_still_refuses_any_other_difference(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository(tmp_path)
+    with Plane(tmp_path) as plane:
+        task, agent, _, _ = _verified(plane)
+        real = workspaces.run_git
+
+        def rewritten(arguments: list[str], cwd: Path | None = None) -> str:
+            output = real(arguments, cwd=cwd)
+            if arguments[0] == "merge":
+                (tmp_path / "app.py").write_bytes(b"value = 1\r\n# integrated  change\r\n")
+            return output
+
+        monkeypatch.setattr(workspaces, "run_git", rewritten)
+        with pytest.raises(ControlError) as caught:
+            merge_workspace(plane, task, agent["session"])
+
+        assert caught.value.code == "INTEGRATION_MISMATCH"
+        assert b"  change" in (tmp_path / "app.py").read_bytes()
 
 
 def test_merge_recovery_refuses_contents_that_were_never_gated(tmp_path: Path) -> None:

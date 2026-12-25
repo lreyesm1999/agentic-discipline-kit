@@ -18,6 +18,13 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - **`SHA256SUMS` on every release**, covering each asset, written by the release workflow.
 
 ### Fixed
+- **A task made by `work start` can give its context again.** `get_context` and
+  `resume_task` took the two notes that say where the task came from for knowledge that has to
+  exist, and answered `MISSING_CONTEXT` for every such task.
+- **Merging a workspace works with `core.autocrlf=true`,** the default of Git for Windows. Git
+  changed the line endings of the merged files, so a correct merge was refused with
+  `INTEGRATION_MISMATCH`. Those files now keep the reviewed bytes; any other difference is
+  still refused.
 - **A verifier can no longer take the messages of an agent.** Commands run by the MCP server
   inherited its stdin, so one that reads it (`cat`, a tool that prompts) swallowed the client's
   next requests, which were never answered, or hung until its time ran out. Gates now run with
