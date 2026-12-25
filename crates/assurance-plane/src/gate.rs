@@ -13,6 +13,11 @@ use std::time::{Duration, Instant};
 /// How much of each stream is kept, counted in characters from the end.
 const KEPT: usize = 20_000;
 
+/// How many bytes a stream may hold before its beginning is dropped, and how many stay:
+/// far more than `KEPT` characters need, whatever they are.
+const HELD: usize = 2 << 20;
+const TAIL: usize = 1 << 20;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct GateResult {
     pub exit_code: i64,
@@ -28,6 +33,8 @@ pub struct GateResult {
 struct Stream {
     bytes: Arc<Mutex<Vec<u8>>>,
     ended: Arc<AtomicBool>,
+    /// Nobody will read more: the next output closes the pipe instead of being kept.
+    closed: Arc<AtomicBool>,
 }
 
 impl Stream {
@@ -35,16 +42,23 @@ impl Stream {
         let stream = Stream {
             bytes: Arc::default(),
             ended: Arc::default(),
+            closed: Arc::default(),
         };
         let (bytes, ended) = (stream.bytes.clone(), stream.ended.clone());
+        let closed = stream.closed.clone();
         std::thread::spawn(move || {
             let mut buffer = [0u8; 8192];
             loop {
                 match source.read(&mut buffer) {
                     Ok(0) => break,
+                    Ok(_) if closed.load(Ordering::Acquire) => break,
                     Ok(read) => {
                         if let Ok(mut bytes) = bytes.lock() {
                             bytes.extend_from_slice(&buffer[..read]);
+                            if bytes.len() > HELD {
+                                let excess = bytes.len() - TAIL;
+                                bytes.drain(..excess);
+                            }
                         }
                     }
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
@@ -54,6 +68,10 @@ impl Stream {
             ended.store(true, Ordering::Release);
         });
         stream
+    }
+
+    fn close(&self) {
+        self.closed.store(true, Ordering::Release);
     }
 
     fn ended(&self) -> bool {
@@ -184,6 +202,9 @@ pub fn run_gate(command: &[String], folder: &Path, timeout_seconds: f64) -> Gate
             // Already gone is as good as killed; `wait` then reaps it either way.
             let _ = child.kill();
             let _ = child.wait();
+            // What the command left running may go on writing for ever.
+            stdout.close();
+            stderr.close();
             let error = format!(
                 "gate timed out after {} seconds",
                 py_float_repr(timeout_seconds)
@@ -231,6 +252,48 @@ mod tests {
         assert!((hung.duration_seconds - waited).abs() < 0.5, "{hung:?}");
         assert_eq!(hung.error, "gate timed out after 1.5 seconds");
         assert!(started.elapsed() < Duration::from_secs(12));
+    }
+
+    #[test]
+    fn a_stream_holds_the_end_of_what_was_written() {
+        let stream = Stream::collect(std::io::repeat(b'x').take(5 << 20).chain(&b"\r\nend"[..]));
+        while !stream.ended() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let held = stream.bytes.lock().expect("bytes").len();
+        assert!((TAIL..=HELD).contains(&held), "{held}");
+        let text = stream.text(true);
+        assert_eq!(text.chars().count(), KEPT);
+        assert!(text.ends_with("x\nend"));
+    }
+
+    /// A writer that outlives the command is cut off at its next output, not collected.
+    #[test]
+    fn a_closed_stream_stops_at_the_next_output() {
+        let stream = Stream::collect(std::io::repeat(b'x'));
+        stream.close();
+        let started = Instant::now();
+        while !stream.ended() {
+            assert!(started.elapsed() < Duration::from_secs(10), "still reading");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    fn a_writer_left_running_after_the_limit_loses_its_pipe() {
+        let mark = std::env::temp_dir().join(format!("adk-gate-writer-{}", std::process::id()));
+        let _ = std::fs::remove_file(&mark);
+        let script = format!(
+            "(trap '' PIPE; while echo x; do sleep 0.05; done; echo gone > '{}') 2>/dev/null & sleep 20",
+            mark.display()
+        );
+        assert_eq!(shell(&script, 0.5).status, "ERROR");
+        let started = Instant::now();
+        while !mark.exists() {
+            assert!(started.elapsed() < Duration::from_secs(10), "still writing");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        std::fs::remove_file(&mark).expect("the mark of the writer");
     }
 
     #[test]
