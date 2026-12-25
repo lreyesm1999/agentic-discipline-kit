@@ -30,7 +30,7 @@ pub fn import_legacy(plane: &mut Plane, path: &Path, dry_run: bool) -> Result<Re
         &errors.join("; "),
     )?;
     let source = crate::measure::resolve(path)?;
-    let source: Value = shown(source).into();
+    let source: Value = shown(&source).into();
     let source_hash: Value = digest(&graph).into();
     for import in plane.store.list("import")? {
         if field(&import, "source_hash")? == &source_hash {

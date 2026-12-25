@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import ast
 import contextlib
-import gc
 import dataclasses
+import gc
 import http.client
 import io
 import json
