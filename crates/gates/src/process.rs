@@ -42,11 +42,21 @@ const MARK: &str = "ADK_RUN";
 /// `str(OSError)` for a program that could not be started in `folder`.
 pub(crate) fn start_failure(error: &Error, program: &str, folder: Option<&Path>) -> String {
     if cfg!(windows) {
-        if error.raw_os_error() == Some(3) {
-            // The system looks for a program, and says so when one of its folders is missing.
-            return describe(&Error::from_raw_os_error(2), Call::System);
-        }
-        return describe(error, Call::System);
+        // Python leaves the search of the program to the system, which does it before it looks
+        // at the folder; this library makes a path of it first.
+        let missing = program.contains(['/', '\\'])
+            && !Path::new(program).is_file()
+            && !Path::new(&format!("{program}.exe")).is_file();
+        let code = match error.raw_os_error() {
+            _ if program.is_empty() => Some(87),
+            Some(3) => Some(2),
+            Some(267) if missing => Some(2),
+            other => other,
+        };
+        return match code {
+            Some(code) => describe(&Error::from_raw_os_error(code), Call::System),
+            None => describe(error, Call::System),
+        };
     }
     if let Some(folder) = folder {
         let entered = std::fs::metadata(folder).and_then(|found| {

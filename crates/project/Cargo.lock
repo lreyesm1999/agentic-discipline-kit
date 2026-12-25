@@ -22,7 +22,6 @@ dependencies = [
  "ruff_python_ast",
  "ruff_python_parser",
  "ruff_text_size",
- "rusqlite",
  "serde_json",
  "sha2",
 ]
@@ -41,6 +40,18 @@ name = "adk-knowledge"
 version = "3.0.0-alpha.3"
 dependencies = [
  "adk-assurance",
+ "serde_json",
+]
+
+[[package]]
+name = "adk-project"
+version = "3.0.0-alpha.3"
+dependencies = [
+ "adk-assurance",
+ "adk-assurance-plane",
+ "getrandom",
+ "regex",
+ "rusqlite",
  "serde_json",
 ]
 
