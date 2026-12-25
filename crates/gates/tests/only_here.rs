@@ -4,6 +4,8 @@ mod scratch;
 
 use adk_gates::evidence::verify_ledger;
 use adk_gates::files::{load_json, write_text};
+use adk_gates::git::{changed_files, diff, run_git};
+use adk_gates::integrity::{audit_diff, protected_changes};
 use adk_gates::json::Json;
 use adk_gates::pattern::{IGNORECASE, Pattern, characters};
 use adk_gates::quality::extract_metrics;
@@ -196,4 +198,53 @@ fn a_verifier_is_blocked_when_its_program_is_missing() {
         json!({"agentic-discipline": env!("CARGO_PKG_VERSION")})
     );
     assert!(!scratch.0.join("artifacts").exists(), "nothing was proven");
+}
+
+#[test]
+fn no_name_and_no_setting_hides_a_changed_file() {
+    let scratch = Scratch::new();
+    let folder = Some(scratch.0.as_path());
+    let git = |arguments: &[&str]| run_git(arguments, folder).expect("git");
+    git(&["init", "-q"]);
+    for (name, value) in [
+        ("user.name", "t"),
+        ("user.email", "t@example.invalid"),
+        ("commit.gpgsign", "false"),
+        ("core.autocrlf", "false"),
+        ("core.quotePath", "true"),
+        ("diff.noprefix", "true"),
+        ("diff.renames", "true"),
+    ] {
+        git(&["config", name, value]);
+    }
+    for name in ["specs", "tests"] {
+        std::fs::create_dir(scratch.0.join(name)).expect("a folder");
+    }
+    write(&scratch, "specs/moved.md", &"the same words\n".repeat(9));
+    write(&scratch, "tests/with space.py", "assert True\n");
+    git(&["add", "-A"]);
+    git(&["commit", "-qm", "first"]);
+    std::fs::rename(
+        scratch.0.join("specs/moved.md"),
+        scratch.0.join("moved.md"),
+    )
+    .expect("moved");
+    write(&scratch, "specs/ñ.md", "new\n");
+    write(&scratch, "tests/with space.py", "pass\n");
+    git(&["add", "-A"]);
+
+    let mut changed = changed_files("HEAD", folder).expect("files");
+    changed.sort();
+    let names = ["moved.md", "specs/moved.md", "specs/ñ.md", "tests/with space.py"];
+    assert_eq!(changed, names);
+    assert_eq!(protected_changes(&changed), ["specs/moved.md", "specs/ñ.md"]);
+    let findings = audit_diff(&diff("HEAD", folder).expect("a diff"));
+    let findings: Vec<_> = findings
+        .iter()
+        .map(|finding| (finding.file.as_deref(), finding.pattern))
+        .collect();
+    assert_eq!(
+        findings,
+        [(Some("tests/with space.py"), "assertion_removed")]
+    );
 }

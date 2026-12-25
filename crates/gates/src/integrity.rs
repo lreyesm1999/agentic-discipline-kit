@@ -130,6 +130,19 @@ pub fn is_test_file(path: Option<&str>) -> bool {
     path.is_some_and(|path| path.starts_with("tests/") || path.contains("/tests/"))
 }
 
+/// The file of a header: git quotes odd names, and ends one that has spaces with a tab.
+fn named<'a>(line: &'a str, mark: &str, side: &str) -> Option<&'a str> {
+    let name = line.strip_prefix(mark)?;
+    let name = name.strip_suffix('\t').unwrap_or(name);
+    match name.strip_prefix('"') {
+        Some(quoted) => {
+            let inside = quoted.strip_prefix(side)?;
+            Some(inside.strip_suffix('"').unwrap_or(inside))
+        }
+        None => name.strip_prefix(side),
+    }
+}
+
 /// Pairs each line with the file it belongs to; a deleted file keeps its old path.
 fn file_changes(diff: &str) -> Vec<(Option<&str>, &str)> {
     let mut file = None;
@@ -137,10 +150,10 @@ fn file_changes(diff: &str) -> Vec<(Option<&str>, &str)> {
     split_lines(diff)
         .into_iter()
         .map(|line| {
-            if let Some(path) = line.strip_prefix("+++ b/") {
+            if let Some(path) = named(line, "+++ ", "b/") {
                 file = Some(path);
             } else if line == "+++ /dev/null"
-                && let Some(path) = previous.strip_prefix("--- a/")
+                && let Some(path) = named(previous, "--- ", "a/")
             {
                 file = Some(path);
             }
