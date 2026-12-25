@@ -146,11 +146,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           New-Item -ItemType Directory observer | Out-Null
           Copy-Item crates/adk/target/$env:CARGO_BUILD_TARGET/release/adk.exe observer/adk.exe
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
       - name: Package
-        run: python crates/adk/install/package.py --binary observer/adk.exe --target windows-x64 --out observer-package
+        run: ./crates/adk/install/package.ps1 -Binary observer/adk.exe -Target windows-x64 -Out observer-package
       - name: Scan with Microsoft Defender
         run: ./packaging/windows/defender-scan.ps1 observer/adk.exe, observer-package/adk-windows-x64.zip
       - name: Smoke test the package
