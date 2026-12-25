@@ -334,9 +334,7 @@ def test_the_next_ready_task_is_one_the_plane_would_let_start(plane: Any) -> Non
     assert ready["id"] == first
 
 
-def test_index_search_asks_for_eight_code_hits_and_keeps_twelve(
-    plane: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_index_search_asks_for_eight_code_hits_and_keeps_twelve(plane: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[dict[str, Any]] = []
 
     def query(**kwargs: Any) -> list[dict[str, str]]:
