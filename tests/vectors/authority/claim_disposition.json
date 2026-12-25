@@ -45,6 +45,14 @@
       "expected": {"steps": [{"error": "INVALID_CLAIM"}], "final": []}
     },
     {
+      "id": "id-of-a-proof-obligation-is-refused",
+      "input": {"subject_lifecycle": "ACTIVE", "claims": [
+        {"authority": "human", "observation": "DECLARED", "value": 30, "id": "PO-0123456789abcdef"},
+        {"authority": "human", "observation": "DECLARED", "value": 30, "id": "CLAIM-PO-1"}
+      ]},
+      "expected": {"steps": [{"error": "RESERVED_ID"}, {"disposition": "CANONICAL"}], "final": ["CANONICAL"]}
+    },
+    {
       "id": "human-supersedes-canonical-contract",
       "input": {"subject_lifecycle": "ACTIVE", "claims": [
         {"authority": "contract", "observation": "DECLARED", "value": 30},
