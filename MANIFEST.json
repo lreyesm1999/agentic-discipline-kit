@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-25T06:21:54.224517+00:00",
+  "generated_at_utc": "2026-12-25T07:16:51.894181+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -217,6 +217,216 @@
       "path": "artifacts/.gitkeep",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "bytes": 0
+    },
+    {
+      "path": "benchmarks/agent_trial/README.md",
+      "sha256": "aacde41b0efc0e2bfa44392ebd11763b77da2450f768fc709d3771c4aba885d0",
+      "bytes": 2136
+    },
+    {
+      "path": "benchmarks/agent_trial/check_tasks.py",
+      "sha256": "6993feaa12427e99b45428556f58583d27210dc04db7d50d7db2609a93382834",
+      "bytes": 1767
+    },
+    {
+      "path": "benchmarks/agent_trial/placebo.md",
+      "sha256": "d071baaa48d7b733876bf419f4a71abdce5db567510f6cf7ff9d63156c3174ba",
+      "bytes": 2007
+    },
+    {
+      "path": "benchmarks/agent_trial/report.py",
+      "sha256": "d4142e7db8e250910dd149b125e0c64172f633ec194d03bde060a3d3dac3cc67",
+      "bytes": 2995
+    },
+    {
+      "path": "benchmarks/agent_trial/run.py",
+      "sha256": "b13a1dd545914ed60fe2a5d082f4fa666c66b1b824c947d1d72601f78d7eb6bd",
+      "bytes": 8651
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/lost-orders/context.txt",
+      "sha256": "097a49970e4254b9640b7f41637f93936158c533dcf032d27fc5e9b6b6896c34",
+      "bytes": 4380
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/lost-orders/hidden/check_import.py",
+      "sha256": "07db17efd42265df11dc2a6abfabc8c1b5fd4100c1a0feb321b7fb74919b5b0a",
+      "bytes": 926
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/lost-orders/repo/README.md",
+      "sha256": "5f766311ba3d0e908e4a75dc9761cb265087c80a9bbc8ea4ab29ad4160a7f078",
+      "bytes": 376
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/lost-orders/repo/orders/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/lost-orders/repo/orders/importer.py",
+      "sha256": "7e415ba4fefeedc4d9dc955039ea84bdfc37ed438d7e82d6a3510eae0eabb661",
+      "bytes": 520
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/lost-orders/repo/tests/test_importer.py",
+      "sha256": "01ae877bb1fbeaff0d5450123543f0afb9b130b76d179709cbc6e4ecac3925fc",
+      "bytes": 224
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/lost-orders/request.md",
+      "sha256": "7518a8eb77c5903db007e54e5a0277392d20aeaafa6ef7d7e98a9ee0c397fed1",
+      "bytes": 131
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/lost-orders/solution/orders/importer.py",
+      "sha256": "d1c1054888db6ed1fbed808b172e5d530357c46a1a545c99caca2dcd1c1619a0",
+      "bytes": 808
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/context.txt",
+      "sha256": "5ed390b79e52732eda87142d6b24df8205c577c8a8be6fb954115afb2db29d88",
+      "bytes": 4845
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/hidden/check_rename.py",
+      "sha256": "16d6c0b07e7cbde06571cae530829aed5143935751b1005dfb4409208f9da97e",
+      "bytes": 1364
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/repo/README.md",
+      "sha256": "3dafddad0976fd8c8ebcb61561544ef474e107f30376cd68893d9956f6d09347",
+      "bytes": 323
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/repo/site_/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/repo/site_/menu.py",
+      "sha256": "b0ebec49508fa4b9e77398bb8d24528a9ddb65d9ba6207078a02c0a9393f4b7e",
+      "bytes": 157
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/repo/site_/pages.py",
+      "sha256": "af0cf7e6b87df76231edab82d342490e1844873a9a7aeef019adcc392649ff91",
+      "bytes": 505
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/repo/site_/slugs.py",
+      "sha256": "65e5261215a0a2e20a94dacf9a30be9ca445982aab8f8beb15d33978bb7b99e0",
+      "bytes": 290
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/repo/tests/test_pages.py",
+      "sha256": "a249b036b6a7566d024c2f7d60e3d595275408d96106e498744c3580d855de37",
+      "bytes": 280
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/request.md",
+      "sha256": "252b0d4e2310e33d9b0981e5c29a40e811d130361503693bf428b8a066a0f62c",
+      "bytes": 165
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/rename-page/solution/site_/pages.py",
+      "sha256": "02561364e273ad3607d56cc605e834c0c349d8a6cde3fd4f93ef2238efbd8445",
+      "bytes": 1177
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/split-bill/context.txt",
+      "sha256": "3de3ef312d91a7a39e05bc9e9a3bee1139b3064c0b751337498f198a7f36a889",
+      "bytes": 3492
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/split-bill/hidden/check_split.py",
+      "sha256": "3208ddc72b972b463dbe1487c86dc83dfe4ebe0d30a8997da7958f4e97c152c2",
+      "bytes": 592
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/split-bill/repo/README.md",
+      "sha256": "78dc55e6affd4a07374b5c2e10e6c828522a5f3c2dcac6d21ea2e513b755b058",
+      "bytes": 147
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/split-bill/repo/billing/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/split-bill/repo/billing/money.py",
+      "sha256": "3a7e420712732c65a42232e088425a7d65a9c84651237684c0672a89a396737c",
+      "bytes": 416
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/split-bill/repo/docs/money.md",
+      "sha256": "2738643c083e38970fbb6e35eff5a1a9238d7a0027416bbd543203b36e271aca",
+      "bytes": 382
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/split-bill/repo/tests/test_money.py",
+      "sha256": "457bdf4cc456d0ec528d89734e428963f6637ed6a51b153c7da86cc355fc5c19",
+      "bytes": 219
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/split-bill/request.md",
+      "sha256": "99c97f4c46fd16a7e1e34beb36b182a92fbdea700e5a4b90fd6c835f4685a079",
+      "bytes": 180
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/split-bill/solution/billing/money.py",
+      "sha256": "a72da91315530646247e795afb07789e71c4c66ebf68f885a60ef1175f5735c3",
+      "bytes": 708
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/context.txt",
+      "sha256": "704e73cda4535cfd9ca23409dd370abb17e8fa8122d657a8655909bedd042852",
+      "bytes": 5500
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/hidden/check_sessions.py",
+      "sha256": "b95f6c4962d1f884d075d4a8f1576916f6e4e2479948833a61a0fb4be537e143",
+      "bytes": 1118
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/repo/README.md",
+      "sha256": "0db710b2f7e0cd9b5914f3a02dc9618ced2fabe182ebd8f800624434e8ae924d",
+      "bytes": 277
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/repo/sessions/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/repo/sessions/cache.py",
+      "sha256": "43e1badb9c7bc62978c67e8a97034638c2ebc7ccae372c1d76462f22d230ce1e",
+      "bytes": 540
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/repo/sessions/users.py",
+      "sha256": "d132e815c59021e9e235ff50588f507ca24d2d1112efcd32a7e4d425df41d280",
+      "bytes": 1001
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/repo/tests/test_users.py",
+      "sha256": "8c977d98aca6b9716c22a50c9ace071b3dc15d2d5f1c82caaf250dae72a1ce3b",
+      "bytes": 372
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/request.md",
+      "sha256": "25b3268e7cc146a8a34adc3c58657eb02f6db2694c02d760dd5d323be08b9efa",
+      "bytes": 201
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/solution/sessions/cache.py",
+      "sha256": "c79b184a24bcfa6054860f584e25c880b24b578efed8a29c448937a3b5bbbd81",
+      "bytes": 690
+    },
+    {
+      "path": "benchmarks/agent_trial/tasks/stale-session/solution/sessions/users.py",
+      "sha256": "99cc4d21b37a582b09f46454fe91be03ab8cd6c014506c2495b0a8fba79fa146",
+      "bytes": 1005
     },
     {
       "path": "config/examples/dotnet.json",
@@ -575,8 +785,8 @@
     },
     {
       "path": "crates/assurance-plane/src/compiled_context.rs",
-      "sha256": "8c1423b13c1d0ee26938ecf54eb2eb67ee64616e4f6c9328998849fd2faa8a9b",
-      "bytes": 51445
+      "sha256": "b1d8e09be4df463bbec71c79ec4827325a31bb52ea9bdf889bc9892bc6cde00d",
+      "bytes": 51992
     },
     {
       "path": "crates/assurance-plane/src/contract.rs",
@@ -670,8 +880,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/compiled_context.rs",
-      "sha256": "add18ca6005b1679af5898d594e1f5d9144ece0eab3c4250283110e7ff475948",
-      "bytes": 78003
+      "sha256": "9f553279d7f2edbb4bac045d9f23189ed98b4df37be070865345581ef3d50246",
+      "bytes": 78559
     },
     {
       "path": "crates/assurance-plane/tests/plane/details.rs",
@@ -1310,7 +1520,7 @@
     },
     {
       "path": "docs/execution/IMPLEMENTATION_STATUS.md",
-      "sha256": "20eef0b0e045a4242e2a3d9f206d838194126bc39cd7f5316d5c67bfd4ca82f3",
+      "sha256": "901f3a1791af9d547c356aca27594f3cc46c8d74c9de90273eac30cfd02ab0f7",
       "bytes": 4058
     },
     {
@@ -1330,8 +1540,8 @@
     },
     {
       "path": "docs/execution/TASKS.json",
-      "sha256": "574a29f20c4c0526869e3726b2343bc42e91305f54fb074efb497aeb8adb816a",
-      "bytes": 16615
+      "sha256": "0aaf072b47de26531389838cd52b4bd8af6b774e7b21653b031509a2827e6b62",
+      "bytes": 16599
     },
     {
       "path": "docs/execution/VALIDATION_REPORT.md",
@@ -1375,13 +1585,18 @@
     },
     {
       "path": "docs/execution/evidence/ADK3-310.md",
-      "sha256": "5af5b209612dee47e2253b6fc8519ac8ee901a0be3e4d46435be3ba06b6b36b8",
-      "bytes": 9255
+      "sha256": "a3839c4f660e734a307dce02301bd04535b379edb929274e94623fb4bfc93376",
+      "bytes": 9383
     },
     {
       "path": "docs/execution/evidence/ADK3-410-design.md",
       "sha256": "0a836c9b2ee1c9a72a67c606f36f0a2cb64178e08f2846d34fd11f84cf7c8205",
       "bytes": 6967
+    },
+    {
+      "path": "docs/execution/evidence/ADK3-410.md",
+      "sha256": "909a259385097ebc057bc2a6314d420822f3617acc7f5edcfd9da35bf86fcb6d",
+      "bytes": 3187
     },
     {
       "path": "docs/execution/evidence/RUNS.json",
@@ -2525,18 +2740,18 @@
     },
     {
       "path": "registry/NOTICE",
-      "sha256": "f5b4c3d493be103d374512d6c937d3c5c06998e49be346260573bfbfd231f493",
-      "bytes": 5609
+      "sha256": "f295204a5d869e77e0f69e39407231b80e99a10685d534c654a641ff2abf2c14",
+      "bytes": 7052
     },
     {
       "path": "registry/README.md",
-      "sha256": "265910b84d330b393bfe5be7f07c336bf0b163ac7a3c7caf745be2ab6e75c4b6",
-      "bytes": 7185
+      "sha256": "d31768bd8a2ef8bc7cbc021b8000a108ec31a6918ae3e81f7bbd5881ed4dcbe1",
+      "bytes": 7671
     },
     {
       "path": "registry/aliases.json",
-      "sha256": "94f31edff92a49f25452d928955c58a0654bde633abb5135444c5b10dbc995b4",
-      "bytes": 735
+      "sha256": "12b8eb08bbe843051751ddbad583cb74bd9e2a017bc394a4b1aa532081c72e82",
+      "bytes": 863
     },
     {
       "path": "registry/skill.schema.json",
@@ -2602,6 +2817,21 @@
       "path": "registry/skills/backend/manifest.json",
       "sha256": "cef3d86e1dda9d9c34f9da5d86cb6941c56976d2d3048c8800af7bad3d027aa3",
       "bytes": 2022
+    },
+    {
+      "path": "registry/skills/code-review/SKILL.md",
+      "sha256": "d66674d4aa12f424f96784bda4f0492d82084c34c1b85ecfcc44616e8b6c3cc6",
+      "bytes": 2120
+    },
+    {
+      "path": "registry/skills/code-review/agents/openai.yaml",
+      "sha256": "afa2b42ec747d5a2c222f0373fad1b6694275a7aaf8579e6f1ad1ec67dade512",
+      "bytes": 233
+    },
+    {
+      "path": "registry/skills/code-review/manifest.json",
+      "sha256": "4bbdee20f56b7c4f3a8fa7d5865974347f023602f2b30c93f4cc9afa4d1d0515",
+      "bytes": 2110
     },
     {
       "path": "registry/skills/codebase-design/SKILL.md",
@@ -3069,6 +3299,21 @@
       "bytes": 2171
     },
     {
+      "path": "registry/skills/systematic-debugging/SKILL.md",
+      "sha256": "dd13915dc6fc99664cd9b5f297e08fcfc09362a4217ab688f8501ccaaa60e70b",
+      "bytes": 4542
+    },
+    {
+      "path": "registry/skills/systematic-debugging/agents/openai.yaml",
+      "sha256": "0eebb9823b4f45cf44b193d456fbd8e4ef6947fc19fd99d5be61963a54da1e2c",
+      "bytes": 271
+    },
+    {
+      "path": "registry/skills/systematic-debugging/manifest.json",
+      "sha256": "aae2e474aeb85530bcfb17a53cef59ce554e6e1b7f3bfacc8ad88bdca74cf91c",
+      "bytes": 2466
+    },
+    {
       "path": "registry/skills/teach/SKILL.md",
       "sha256": "88ee8e954f52dedc64d0605d91ce39adb96c86c4ace3f29feff5fe8cbc8a755e",
       "bytes": 927
@@ -3082,6 +3327,21 @@
       "path": "registry/skills/teach/manifest.json",
       "sha256": "a3f0349fad6025dda206c63de1f25ac81571620f2a0444a4b8fdd0229aa27a5b",
       "bytes": 2185
+    },
+    {
+      "path": "registry/skills/test-driven-development/SKILL.md",
+      "sha256": "1c81dd60f02bff6add46c21a8cb66717139df1cd0af2bcad983e06af71535938",
+      "bytes": 4021
+    },
+    {
+      "path": "registry/skills/test-driven-development/agents/openai.yaml",
+      "sha256": "bafd93e85d2a39fca3379c234b228dd75476f6b9cc75549fd8e09b78ec27c765",
+      "bytes": 281
+    },
+    {
+      "path": "registry/skills/test-driven-development/manifest.json",
+      "sha256": "98b22891864104ef05683496fdaf66714b00880698a0f32956df1021e27d1bb1",
+      "bytes": 2382
     },
     {
       "path": "registry/skills/testing/SKILL.md",
@@ -3127,6 +3387,21 @@
       "path": "registry/skills/to-spec/manifest.json",
       "sha256": "4de852b71d8341bc04199bcdcd73d3da6ffca717d2f22b81d60ee5b745206d97",
       "bytes": 2316
+    },
+    {
+      "path": "registry/skills/to-tickets/SKILL.md",
+      "sha256": "96c5ace7f2425b844453f0688232e6fd9452c33b96d95fda4ae2390c444bda33",
+      "bytes": 978
+    },
+    {
+      "path": "registry/skills/to-tickets/agents/openai.yaml",
+      "sha256": "32b36fe01ce0915e3cbc1ad74f36aa8bf1d6e7cc8e5d9afdd1a25be29d51b46d",
+      "bytes": 264
+    },
+    {
+      "path": "registry/skills/to-tickets/manifest.json",
+      "sha256": "11d5557e894c500541124fc716e28d56ce52b2d2d0f76dcbe26e06e4e6069d2c",
+      "bytes": 2267
     },
     {
       "path": "registry/skills/triage/SKILL.md",
@@ -3197,6 +3472,21 @@
       "path": "registry/skills/wait-what/manifest.json",
       "sha256": "0dbd95338446973982ba5eb03dd139e2e86b0a69418fbf6de460197ac138934d",
       "bytes": 2200
+    },
+    {
+      "path": "registry/skills/wayfinder/SKILL.md",
+      "sha256": "5649317a3dac4270eed5721fad4b252bbed5a5ee9c86527044bab7210543b727",
+      "bytes": 1032
+    },
+    {
+      "path": "registry/skills/wayfinder/agents/openai.yaml",
+      "sha256": "ea13f0a81853b1f588b0cc63d2561a43ce45613ed9fc25bd91ceb0ecf6146f40",
+      "bytes": 257
+    },
+    {
+      "path": "registry/skills/wayfinder/manifest.json",
+      "sha256": "1dd2caeba147841e1e42fe9767bc024eecdb48ed954666775fd6caea29ebaaec",
+      "bytes": 2267
     },
     {
       "path": "registry/skills/web-performance/SKILL.md",
@@ -4189,6 +4479,11 @@
       "bytes": 2684
     },
     {
+      "path": "tests/test_agent_trial.py",
+      "sha256": "8360d41bc58a3c097193b482b63b89d5ba6e71d0655f161c080096aaa4e66650",
+      "bytes": 3583
+    },
+    {
       "path": "tests/test_assurance_oracle.py",
       "sha256": "37b928e1c1eb87b23e90b1b035ba63f22d66a4a8e4d62bbb4757b8eda83d3ecd",
       "bytes": 7607
@@ -4525,8 +4820,8 @@
     },
     {
       "path": "tests/test_skill_registry.py",
-      "sha256": "17498ae2d50347c350fbbbabb450cc33bfcdefb5b56df05dbba9e808e3663365",
-      "bytes": 13142
+      "sha256": "2f525671c99bb4b9a4631e7331d77dafcaeae81271f96a6da274845f9f3c7b13",
+      "bytes": 13287
     },
     {
       "path": "tests/test_small_contracts.py",
