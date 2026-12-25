@@ -127,6 +127,64 @@ jobs:
         if: steps.crate.outputs.present == 'true'
         run: cargo test --locked --manifest-path ${{ env.MANIFEST }}
 
+  # The other Rust crates, in two groups that share their dependencies. The assurance ones
+  # compare themselves with the Python control plane of the same checkout, so they need it
+  # installed. A crate that is not on the ref being checked is named and left out; every
+  # other one is checked to the end, and the step fails if any of them did.
+  rust-crates:
+    name: rust crates (${{ matrix.group }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        group: [assurance, knowledge]
+        include:
+          - group: assurance
+            crates: assurance assurance-store assurance-plane
+          - group: knowledge
+            crates: knowledge skills
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      CRATES: ${{ matrix.crates }}
+      # `python3` is not a command on the Windows runner.
+      ADK_ORACLE_PYTHON: python
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - name: Install the stable toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustc --version
+      - name: Format, lint and test each crate
+        run: |
+          failed=()
+          for crate in $CRATES; do
+            manifest="crates/$crate/Cargo.toml"
+            if [ ! -f "$manifest" ]; then
+              echo "$manifest is not on this ref; nothing to check."
+              continue
+            fi
+            echo "::group::$crate"
+            cargo fmt --check --manifest-path "$manifest" || failed+=("$crate: format")
+            cargo clippy --locked --all-targets --manifest-path "$manifest" -- -D warnings || failed+=("$crate: lint")
+            cargo test --locked --no-fail-fast --manifest-path "$manifest" || failed+=("$crate: test")
+            echo "::endgroup::"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            printf '::error::%s\n' "${failed[@]}"
+            exit 1
+          fi
+
   # Four shards run at once. A pull request mutates only the files its diff can
   # affect; main and a manual run mutate each shard's whole tree. `mutation` below
   # stays the single check: it passes only when every shard does.
