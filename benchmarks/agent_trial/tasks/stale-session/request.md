@@ -1,0 +1,1 @@
+Users report that they are signed out in the middle of their work, even though they use the application all the time. A session should end only after 30 minutes without use. Find the cause and fix it.
