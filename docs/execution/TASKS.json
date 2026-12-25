@@ -444,7 +444,7 @@
       "evidence": ["docs/execution/evidence/ADK3-210.md"],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Use the shadow comparison on real work for a while, final review and a CI job for the assurance crates"
+      "next_action": "Use the shadow comparison on real work for a while; the owner decides when Rust becomes the authority"
     },
     {
       "id": "ADK3-310",
