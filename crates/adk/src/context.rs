@@ -8,7 +8,7 @@ use adk_knowledge::contract::ContextContract;
 use clap::Args;
 use serde_json::Value;
 
-use crate::report::{Common, Report, entries, joined, plain};
+use crate::report::{Common, Report, entries, joined, plain, word};
 
 #[derive(Args)]
 #[command(
@@ -80,7 +80,7 @@ fn describe(report: &mut Report, context: &Value) {
     report.line(plain(&context["reading"]));
     for item in entries(&context["items"]) {
         report.line("");
-        report.line(format!("[{}] {}", plain(&item["type"]), plain(&item["id"])));
+        report.line(format!("[{}] {}", word(&item["type"]), word(&item["id"])));
         for (key, value) in item.as_object().into_iter().flatten() {
             match key.as_str() {
                 "id" | "type" => {}

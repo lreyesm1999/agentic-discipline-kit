@@ -144,6 +144,19 @@ pub fn plain(value: &Value) -> String {
     value.as_str().map_or(value.to_string(), String::from)
 }
 
+/// A name of something, as an id or a type. Agents and exports choose some of them, so one that
+/// could pass for a sentence of ADK is quoted.
+pub fn word(value: &Value) -> String {
+    let is_plain = |text: &str| {
+        let part = |c: char| c.is_ascii_alphanumeric() || "-_.:/@#+".contains(c);
+        !text.is_empty() && text.chars().all(part)
+    };
+    match value.as_str() {
+        Some(text) if is_plain(text) => text.to_owned(),
+        _ => value.to_string(),
+    }
+}
+
 pub fn entries(value: &Value) -> &[Value] {
     value.as_array().map_or(&[], Vec::as_slice)
 }

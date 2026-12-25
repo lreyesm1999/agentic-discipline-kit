@@ -16,7 +16,7 @@ use clap::Args;
 use serde_json::{Value, json};
 
 use crate::copy::Copy;
-use crate::report::{Common, Failure, Report, entries, joined, plain};
+use crate::report::{Common, Failure, Report, entries, joined, plain, word};
 
 /// The records of a kind that are printed when they are not what is approved. With --json they
 /// all are.
@@ -243,8 +243,8 @@ fn describe(report: &mut Report, question: &Value, command: &str) {
     for record in concerns {
         report.line(format!(
             "  About {} {}: {}",
-            plain(&record["type"]),
-            plain(&record["id"]),
+            word(&record["type"]),
+            word(&record["id"]),
             beginning(record, "title")
         ));
         if record["statement"] != "" {
@@ -269,7 +269,7 @@ fn describe(report: &mut Report, question: &Value, command: &str) {
         };
         report.line(format!(
             "  Option {}{text}: {}",
-            plain(&option["option"]),
+            word(&option["option"]),
             plain(&option["consequence"])
         ));
         let discarded = &option["discards"];
@@ -320,7 +320,7 @@ fn describe(report: &mut Report, question: &Value, command: &str) {
 
 /// Every field of what a record says.
 fn describe_whole(report: &mut Report, record: &Value) {
-    let (kind, id) = (plain(&record["type"]), plain(&record["id"]));
+    let (kind, id) = (word(&record["type"]), word(&record["id"]));
     report.line(format!("    {kind} {id}"));
     let (mut fields, mut empty) = (Vec::new(), Vec::new());
     flatten(String::new(), &record["content"], &mut fields, &mut empty);
@@ -406,23 +406,23 @@ fn standing(record: &Value) -> String {
     let origin = match origin["repo"].as_str() {
         Some(repo) => format!(
             "written outside ADK, in {repo} as {} at {}",
-            plain(&origin["node_id"]),
-            plain(&origin["commit"])
+            word(&origin["node_id"]),
+            word(&origin["commit"])
         ),
-        None => format!("origin {}", plain(origin)),
+        None => format!("origin {}", word(origin)),
     };
     format!(
         "Authority {}, observation {}, {origin}",
-        plain(&record["authority"]),
-        plain(&record["observation"])
+        word(&record["authority"]),
+        word(&record["observation"])
     )
 }
 
 fn describe_answer(report: &mut Report, answer: &Value) {
     report.line(format!(
         "    Option {}, by {}, because {}",
-        plain(&answer["option"]),
-        plain(&answer["proposed_by"]),
+        word(&answer["option"]),
+        word(&answer["proposed_by"]),
         answer["reason"]
     ));
     if !answer["text"].is_null() {
@@ -485,7 +485,7 @@ fn decide(report: &mut Report, project: &Path, given: &Answer) -> Result<(), Fai
         report.line("These need, directly or not, what is retired:");
     }
     for record in affected.iter().take(SHOWN) {
-        let (kind, id) = (plain(&record["type"]), plain(&record["id"]));
+        let (kind, id) = (word(&record["type"]), word(&record["id"]));
         report.line(format!("  {kind} {id}: {}", record["title"]));
     }
     more(report, affected.len().min(SHOWN), &json!(affected.len()));
@@ -604,11 +604,11 @@ fn named(record: &Record) -> Value {
 }
 
 fn describe_difference(report: &mut Report, record: &Value) {
-    let kind = plain(&record["kind"]);
+    let kind = word(&record["kind"]);
     if record["id"].is_null() {
         return report.line(format!("  add     {kind}"));
     }
-    report.line(format!("  change  {kind} {}", plain(&record["id"])));
+    report.line(format!("  change  {kind} {}", word(&record["id"])));
     for (field, change) in record["changes"].as_object().into_iter().flatten() {
         report.line(format!(
             "    {field}: {} -> {}",
