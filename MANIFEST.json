@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-25T07:29:47.524665+00:00",
+  "generated_at_utc": "2026-12-25T07:38:36.816626+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -1540,8 +1540,8 @@
     },
     {
       "path": "docs/execution/TASKS.json",
-      "sha256": "0aaf072b47de26531389838cd52b4bd8af6b774e7b21653b031509a2827e6b62",
-      "bytes": 16599
+      "sha256": "92bc984e938f20c18cae9d00cb5f279f25da8e4d24a27244cf8ddcca163b7e7e",
+      "bytes": 16626
     },
     {
       "path": "docs/execution/VALIDATION_REPORT.md",
@@ -1585,8 +1585,8 @@
     },
     {
       "path": "docs/execution/evidence/ADK3-310.md",
-      "sha256": "a3839c4f660e734a307dce02301bd04535b379edb929274e94623fb4bfc93376",
-      "bytes": 9383
+      "sha256": "96a0f72758485135848a388dd76f01a43bd746d3f0eacdf788844e35ec896ed1",
+      "bytes": 10361
     },
     {
       "path": "docs/execution/evidence/ADK3-410-design.md",
@@ -2740,8 +2740,8 @@
     },
     {
       "path": "registry/NOTICE",
-      "sha256": "f295204a5d869e77e0f69e39407231b80e99a10685d534c654a641ff2abf2c14",
-      "bytes": 7052
+      "sha256": "e85ccf72eb677ffd093084c3895a1eb8f89d5d21499bebea1b34a4807a509762",
+      "bytes": 7134
     },
     {
       "path": "registry/README.md",
