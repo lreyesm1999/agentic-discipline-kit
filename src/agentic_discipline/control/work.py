@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from ..common import AgenticError
-from .contracts import require
+from .contracts import ACCEPTANCE_NOTE, REQUEST_NOTE, require
 
 # A decision the system may not make for someone. Each one stops the work with the question
 # that has to be answered, rather than with a guess nobody asked for.
@@ -327,7 +327,7 @@ def derive(plane: Any, request: str) -> dict[str, Any]:
         "acceptance": acceptance,
         "dependencies": _dependencies(plane, scope),
         "boundaries": [],
-        "context": [f"request digest {digest(request)}", f"acceptance from {acceptance_source}"],
+        "context": [REQUEST_NOTE + digest(request), ACCEPTANCE_NOTE + acceptance_source],
         "verification": verifiers,
         "required_evidence": kinds,
         "rollback": "revert the changes this task made to its scope; nothing outside it was"
@@ -376,7 +376,7 @@ def _existing(plane: Any, request: str, scope: list[str]) -> dict[str, Any] | No
         task for task in plane.store.list("task") if task["state"] not in {"COMPLETED", "CANCELLED"}
     ]
     for task in open_tasks:
-        if any(f"request digest {wanted}" == line for line in task.get("context", [])):
+        if any(REQUEST_NOTE + wanted == line for line in task.get("context", [])):
             return {"task": task, "matched_by": "the same request was made before"}
     if not scope:
         return None
