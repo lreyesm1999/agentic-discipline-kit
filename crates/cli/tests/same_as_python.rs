@@ -156,7 +156,8 @@ fn mask(text: &str) -> String {
         let is_word =
             |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '+' | ':');
         let end = rest.find(|c| !is_word(c)).unwrap_or(rest.len());
-        if end == 0 {
+        // In JSON without spaces a colon comes right before the value.
+        if end == 0 || rest.starts_with(':') {
             let next = rest.chars().next().expect("a character").len_utf8();
             out.push_str(&rest[..next]);
             rest = &rest[next..];
@@ -385,12 +386,7 @@ fn the_gates_over_a_change() {
     pair.ask(&["agentic-discipline", "evidence-verify", "--check-artifacts"]);
     pair.ask(&["agentic-discipline", "verify"]);
     pair.ask(&["agentic-discipline", "verifier", "list"]);
-    pair.ask(&[
-        "agentic-discipline",
-        "verifier",
-        "inspect",
-        "nothing",
-    ]);
+    pair.ask(&["agentic-discipline", "verifier", "inspect", "nothing"]);
     pair.ask(&["agentic-discipline", "hygiene"]);
     pair.compare_files();
     pair.finish();
