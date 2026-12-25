@@ -1,0 +1,84 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "testing",
+  "name": "Testing Workflow",
+  "version": "1.0.0",
+  "description": "Design or improve automated tests for observable behavior, boundaries, regressions, and failures without requiring a TDD workflow.",
+  "category": "quality",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "vitest",
+    "playwright",
+    "xunit",
+    "pytest"
+  ],
+  "dependencies": [
+    "architecture"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "testing",
+    "quality"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:647e1f1a3f19e0218799431d75a977ea48676a714430a4bf9db862dbc014ee9b",
+    "agents/openai.yaml": "sha256:68a4e0363ed307e55b935d261b3c240ed9e537f0daea76198350c24434a7522b"
+  },
+  "applicable_tasks": [
+    "designing or improving automated tests"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2335,
+    "total": 2335
+  },
+  "mandatory_conditions": [
+    "Tests are not skipped or weakened to pass."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/testing",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

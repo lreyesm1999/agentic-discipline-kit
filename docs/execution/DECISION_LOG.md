@@ -13,6 +13,8 @@ Las secciones 12 a 14 del prompt maestro, que citan las tareas de la Fase 3, no 
 
 **Titularidad de SkillMesh (2026-12-24).** El titular confirma que la empresa que figura en el aviso de copyright de SkillMesh es suya y autoriza publicar sus skills bajo la licencia MIT de este repositorio sin nombrarla. Los avisos de terceros se conservan en `registry/NOTICE`.
 
+**Skills con fuentes privadas (2026-12-25).** El titular confirma que las 24 skills de SkillMesh que citaban proyectos privados son suyas y que se pueden publicar. Se incluyen sin nombrar esas fuentes.
+
 | ADR | Problema y alternativas | Decisión y evidencia | Consecuencia, coste, riesgo y reconsideración |
 | --- | --- | --- | --- |
 | 001 Rust | Portabilidad. Empaquetar Python o migrar. | Rust en paralelo según la misión, con oráculo v2. | Coste de portar semántica. Revaluar el orden al medir paridad y rendimiento. |

@@ -1,0 +1,84 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "api-design",
+  "name": "API Design",
+  "version": "1.0.0",
+  "description": "Design or review API contracts and integration boundaries. Use for HTTP, REST, RPC, GraphQL, webhooks, events, schemas, errors, compatibility, or authorization.",
+  "category": "engineering",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "rest",
+    "json",
+    "graphql"
+  ],
+  "dependencies": [
+    "architecture"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "api",
+    "contracts",
+    "validation"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:711ec0034f21103522fb9dc0f9536b4038a59f0f67a8117f861a34c7cf9fdf0d",
+    "agents/openai.yaml": "sha256:87a18bdfe9cb7bdec78ad6e427a0695d43b46c237beedc3523fd78a7c7ec8d63"
+  },
+  "applicable_tasks": [
+    "designing or reviewing an API contract"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2541,
+    "total": 2541
+  },
+  "mandatory_conditions": [
+    "A breaking change needs explicit authorization and a migration."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/api-design",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "SKILL.md: reference to a file that does not exist removed",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

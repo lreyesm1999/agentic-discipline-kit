@@ -1,0 +1,83 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "backend",
+  "name": "Backend Engineering",
+  "version": "1.0.0",
+  "description": "Implement or revise backend behavior. Use for services, application use cases, persistence, jobs, integrations, observability, or server-side state.",
+  "category": "engineering",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "nodejs",
+    "dotnet",
+    "python"
+  ],
+  "dependencies": [
+    "architecture"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "backend",
+    "api",
+    "services"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:7b8ac783467993e8b85431f3a10e27bf16903e3facc25d7dce5fad3a40acbbb5",
+    "agents/openai.yaml": "sha256:74d7fdfdb135dd98924e1c2c99977a0e6b13aec963712ce37738514ada29dee7"
+  },
+  "applicable_tasks": [
+    "implementing or revising server-side behavior"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2445,
+    "total": 2445
+  },
+  "mandatory_conditions": [
+    "Secrets and protected data are not logged."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/backend",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

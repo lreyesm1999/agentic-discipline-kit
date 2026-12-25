@@ -1,0 +1,81 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "completion-verification",
+  "name": "Completion Verification",
+  "version": "1.0.0",
+  "description": "Run the final evidence gate before declaring a task, fix, feature, migration, build, deployment, or review complete.",
+  "category": "quality",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [
+    "quality-assurance"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "verification",
+    "completion",
+    "quality-gate"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:94db9550dfcd6b2f679e975d9b4cf280c59bfe15a1fcc4d1291da5e0c60cbf59",
+    "agents/openai.yaml": "sha256:fbaec2c3abb5b436020d578c4f7a915eb900d8b7ce785c0c1599406405278626"
+  },
+  "applicable_tasks": [
+    "checking a task before calling it complete"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2159,
+    "total": 2159
+  },
+  "mandatory_conditions": [
+    "A skipped or stale check is not reported as passing.",
+    "It does not replace the gates or the evidence of ADK."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/completion-verification",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

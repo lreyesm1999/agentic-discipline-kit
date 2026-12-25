@@ -1,0 +1,7 @@
+interface:
+  display_name: "Frontend Engineering"
+  short_description: "Implement or revise accessible, responsive browser UI"
+  default_prompt: "Use $frontend to help with this frontend engineering task."
+
+policy:
+  allow_implicit_invocation: false

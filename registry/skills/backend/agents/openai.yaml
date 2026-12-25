@@ -1,0 +1,7 @@
+interface:
+  display_name: "Backend Engineering"
+  short_description: "Implement or revise backend behavior"
+  default_prompt: "Use $backend to help with this backend engineering task."
+
+policy:
+  allow_implicit_invocation: false

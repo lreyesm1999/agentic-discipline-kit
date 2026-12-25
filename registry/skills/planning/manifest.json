@@ -1,0 +1,80 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "planning",
+  "name": "Implementation Planning",
+  "version": "1.0.0",
+  "description": "Create an executable implementation plan with ordered slices, dependencies, risks, validation, migration, and rollback.",
+  "category": "planning",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [
+    "architecture"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "planning",
+    "tdd",
+    "delivery"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:b24fe2595688af441ac012f0fd6ba896108d1c78c8a2ecfde8541b16b1f3eb2e",
+    "agents/openai.yaml": "sha256:77ef2429eb39e4dbd30f0d23ff5e18095780334c803132b3175b6e931a5f8475"
+  },
+  "applicable_tasks": [
+    "writing an implementation plan"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 3747,
+    "total": 3747
+  },
+  "mandatory_conditions": [
+    "Irreversible steps state how to recover."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/planning",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

@@ -1,0 +1,97 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "ui-experience-forge",
+  "name": "UI Experience Forge",
+  "version": "2.0.0",
+  "description": "Coordinate design research, implementation, browser evidence, scoring, and bounded repair for complete user-facing web UI requests.",
+  "category": "frontend",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "playwright",
+    "threejs",
+    "typescript",
+    "css"
+  ],
+  "dependencies": [
+    "ui-design",
+    "design-evidence-loop"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "references/design-context-template.md",
+    "references/ui-evidence-template.md",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "user-provided-ai-web-ui-quality-kit"
+  ],
+  "tags": [
+    "ui",
+    "ux",
+    "design-system",
+    "playwright",
+    "threejs",
+    "frontend",
+    "autonomous",
+    "scorecard"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:39e9a0c6a997cd5427ebe505f052f7e520c07ec48561746a4deb542bf4eb114f",
+    "agents/openai.yaml": "sha256:a514ed8debcb17ab92a177e243cf9ed265f350a6bdebea7a1ffe5755d23cf6b5",
+    "references/design-context-template.md": "sha256:7497c16594ecb452c9d1a89662aa170c6ed520c588ee3cba621df6ea61633b8b",
+    "references/ui-evidence-template.md": "sha256:c89b49d1295865c385b1deaade17f67889ed27e97f747aa75ac2c669b5febfde"
+  },
+  "applicable_tasks": [
+    "carrying a web UI request from design to evidence"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 4748,
+    "total": 6280
+  },
+  "mandatory_conditions": [
+    "At most three automatic repair cycles unless the user asks for more.",
+    "An existing design context is not overwritten."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/ui-experience-forge",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "SKILL.md: references to a file of SkillMesh and to reference-to-threejs removed",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

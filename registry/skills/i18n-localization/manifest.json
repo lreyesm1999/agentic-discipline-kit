@@ -1,0 +1,96 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "i18n-localization",
+  "name": "Internationalization and Localization",
+  "version": "1.1.0",
+  "description": "Implement or review localization, locale routing, messages, formatting, pluralization, fallbacks, metadata, text expansion, and RTL behavior.",
+  "category": "frontend",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "i18n",
+    "l10n"
+  ],
+  "dependencies": [
+    "frontend"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "scripts/i18n_checker.py",
+    "scripts/tests/test_i18n_checker.py",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "i18n",
+    "localization",
+    "rtl"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:1586502a973adad9f42ea460324b204da882b3aa76877a06ca4b379255fb2d4f",
+    "agents/openai.yaml": "sha256:38d036c33f2ad9b368daa4838eca7424ca6596f7db0fdd946281ac9614b9ddd0",
+    "scripts/i18n_checker.py": "sha256:447e4df8cf5fd888a2b85f17bd1281491cb5f9002a5ecd66b746104e75140181",
+    "scripts/tests/test_i18n_checker.py": "sha256:dd549a7963a462bf768a2677dec0b56599957e4aa82ead2869ed4919cd0a4a20"
+  },
+  "applicable_tasks": [
+    "implementing or reviewing localization"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2852,
+    "total": 2852
+  },
+  "mandatory_conditions": [
+    "The bundled script runs only with authorization.",
+    "The findings of the script are candidates, not a verdict."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/i18n-localization",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/vudovn/ag-kit",
+        "relation": "rewritten-from",
+        "release": "v2026.8.31",
+        "commit": "549ba3dc2eb1d40fccb5b6d792eba4101c80cd69",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

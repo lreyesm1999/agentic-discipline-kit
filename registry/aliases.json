@@ -2,16 +2,20 @@
   "schemaVersion": 1,
   "skills": {
     "context7-research": "research",
+    "documentation-visual-architect": "documentation",
     "grill-me": "decision-interview",
     "grill-with-docs": "decision-interview",
     "grilling": "decision-interview",
+    "implement": "feature-delivery",
     "improve-codebase-architecture": "codebase-design",
+    "nextjs-architect": "nextjs-app-router",
     "ponytail": "engineering-simplicity",
     "ponytail-audit": "engineering-simplicity",
     "ponytail-debt": "engineering-simplicity",
     "ponytail-gain": "engineering-simplicity",
     "ponytail-help": "engineering-simplicity",
-    "ponytail-review": "engineering-simplicity"
+    "ponytail-review": "engineering-simplicity",
+    "ui-ux-pro-max": "ui-experience-forge"
   },
   "presets": {}
 }

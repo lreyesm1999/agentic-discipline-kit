@@ -1,0 +1,7 @@
+interface:
+  display_name: "UI Experience Forge"
+  short_description: "Coordinate design research, implementation, browser evidence..."
+  default_prompt: "Use $ui-experience-forge to help with this ui experience forge task."
+
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,84 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "frontend",
+  "name": "Frontend Engineering",
+  "version": "1.0.0",
+  "description": "Implement or revise accessible, responsive browser UI. Use for components, forms, navigation, client state, data flow, or other visible web behavior.",
+  "category": "engineering",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "react",
+    "nextjs",
+    "typescript"
+  ],
+  "dependencies": [
+    "architecture"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "frontend",
+    "ui",
+    "accessibility"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:11dc0b47c8aa354192da1b692d34c6f4c37dde24512baa94eba37ce3b3580b0b",
+    "agents/openai.yaml": "sha256:037cde2bdd04ef236e09bc3337a564a0b90e276bd130e2abb80a503026771699"
+  },
+  "applicable_tasks": [
+    "implementing or revising browser UI"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2359,
+    "total": 2359
+  },
+  "mandatory_conditions": [
+    "Authorization is enforced on the server, not only in the interface."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/frontend",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

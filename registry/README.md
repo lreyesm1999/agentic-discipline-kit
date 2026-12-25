@@ -28,16 +28,26 @@ El texto se copió sin adaptarlo, así que `context-efficiency` propone un coman
 
 `codebase-design`, `decision-interview`, `domain-modeling`, `engineering-simplicity`, `prototype` y `to-spec`. `prototype` necesita `engineering-simplicity`.
 
+## Tercer lote
+
+Las 24 que citaban fuentes privadas: `api-design`, `api-documentation-generator`, `architecture`, `backend`, `coding-standards`, `completion-verification`, `design-evidence-loop`, `documentation`, `feature-delivery`, `frontend`, `git-worktrees`, `i18n-localization`, `mermaid-expert`, `nextjs-app-router`, `planning`, `prisma-data-modeling`, `prisma-ddd-expert`, `prisma-postgres-workflow`, `quality-assurance`, `security`, `testing`, `ui-design`, `ui-experience-forge` y `web-performance`.
+
+- El titular confirmó el 2026-12-25 que son suyas y se pueden publicar. Se leyeron enteras y no contienen datos privados. En `sourceRepositories`, `private-project-redacted` ocupa el lugar de esas fuentes.
+- Siete llevan un cambio en el texto: se quitaron referencias a archivos que no existen aquí. Cada manifiesto lo dice.
+- Varias hablan de `.skillmesh/project-context.md`. En un proyecto con ADK, esas reglas van donde el proyecto guarde las suyas.
+- `architecture`, `completion-verification`, `planning`, `quality-assurance`, `security` y `testing`, entre otras, tratan lo mismo que una disciplina de ADK. Son guía opcional: no sustituyen a la disciplina, a sus puertas ni a su evidencia.
+- `i18n-localization` incluye un programa en Python. Nada lo ejecuta por su cuenta.
+
 ## Qué no está, y por qué
 
 | Skills de SkillMesh | Motivo |
 | --- | --- |
 | `api-patterns` | Seis de sus archivos son texto de [`vudovn/ag-kit`](https://github.com/vudovn/ag-kit) (MIT), aunque su manifiesto no lo dice. Solo puede entrar con ese aviso |
 | `workflow-bootstrap` | Solo sirve para instalar SkillMesh |
-| `reference-to-threejs` | Remite a un archivo que ADK no incluye |
-| Las que citan fuentes privadas, y las que dependen de ellas | Esperan a que el titular confirme que su texto se puede publicar |
+| `reference-to-threejs` | Remite a un archivo que ADK no incluye y desciende de un proyecto que falta revisar |
+| `code-review`, `disciplined-delivery`, `evolution-hygiene`, `systematic-debugging`, `test-driven-development`, `to-tickets`, `verification-engineering` y `wayfinder` | Falta leerlas y comprobar su origen. Casi todas repiten una disciplina de ADK |
 
-El 2026-12-25 se comparó el texto de todas las skills de SkillMesh con siete colecciones públicas, en grupos de seis palabras seguidas. Solo `api-patterns` tenía archivos copiados. En `i18n-localization` coincide el 7 % del script de comprobación con el de `vudovn/ag-kit`. No aparecer en esa comparación no prueba que un texto sea original.
+El 2026-12-25 se comparó el texto de todas las skills de SkillMesh con doce colecciones públicas, en grupos de seis palabras seguidas. De las tres más grandes que citan las skills de interfaz solo se comparó una parte. Solo `api-patterns` tenía archivos copiados. En `i18n-localization` coincide el 7 % del script de comprobación con el de `vudovn/ag-kit`. No aparecer en esa comparación no prueba que un texto sea original.
 
 ## El manifiesto
 

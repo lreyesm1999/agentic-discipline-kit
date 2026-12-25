@@ -1,0 +1,77 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "architecture",
+  "name": "Software Architecture",
+  "version": "1.0.0",
+  "description": "Plan a software change through explicit boundaries, data flow, risks, and reversible slices. Use when work crosses modules, services, or integrations.",
+  "category": "engineering",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "architecture",
+    "planning"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:7b4f9f7d055482b87c946a2f9ebe219996a03291b92544a0a79972ca3b3d44be",
+    "agents/openai.yaml": "sha256:4c8555a40ab02ffb0579eb7bb4badd030a0342d620f5d21669e65d47f69d4426"
+  },
+  "applicable_tasks": [
+    "planning a change that crosses modules or services"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2470,
+    "total": 2470
+  },
+  "mandatory_conditions": [
+    "Work stops when a missing product decision would change the contract.",
+    "A destructive migration needs explicit authorization."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/architecture",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

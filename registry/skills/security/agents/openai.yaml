@@ -1,0 +1,7 @@
+interface:
+  display_name: "Security Baseline"
+  short_description: "Review or implement safe handling of identity, permissions..."
+  default_prompt: "Use $security to help with this security baseline task."
+
+policy:
+  allow_implicit_invocation: false

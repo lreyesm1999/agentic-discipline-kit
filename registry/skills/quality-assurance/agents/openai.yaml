@@ -1,0 +1,7 @@
+interface:
+  display_name: "Quality Assurance"
+  short_description: "Verify release readiness through proportionate static..."
+  default_prompt: "Use $quality-assurance to help with this quality assurance task."
+
+policy:
+  allow_implicit_invocation: false

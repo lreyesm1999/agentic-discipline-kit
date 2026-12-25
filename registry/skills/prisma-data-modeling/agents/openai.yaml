@@ -1,0 +1,7 @@
+interface:
+  display_name: "Prisma Data Modeling"
+  short_description: "Design Prisma schemas, relations, constraints, indexes..."
+  default_prompt: "Use $prisma-data-modeling to help with this prisma data modeling task."
+
+policy:
+  allow_implicit_invocation: false

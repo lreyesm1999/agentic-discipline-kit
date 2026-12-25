@@ -1,0 +1,80 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "feature-delivery",
+  "name": "Feature Delivery",
+  "version": "1.0.0",
+  "description": "Deliver a user-visible feature as a verified vertical slice across the necessary UI, API, data, tests, documentation, and rollout layers.",
+  "category": "delivery",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [
+    "planning",
+    "quality-assurance"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "features",
+    "delivery",
+    "workflow"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:0f8407ce68e788875cb1cbd84c5992bcf98f2f230ebd6e1a088d490667465444",
+    "agents/openai.yaml": "sha256:9cffaaf33310a103373e8cf03693b03dc5d0c62b9cd321c096855d16d2b845b2"
+  },
+  "applicable_tasks": [
+    "delivering a user-visible feature"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2309,
+    "total": 2309
+  },
+  "mandatory_conditions": [
+    "Publishing, deploying, merging, migrating production data and contacting third parties need authorization."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/feature-delivery",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

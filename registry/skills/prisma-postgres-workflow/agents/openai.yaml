@@ -1,0 +1,7 @@
+interface:
+  display_name: "Prisma & Postgres Workflow (Python)"
+  short_description: "Synchronize Prisma Python and PostgreSQL"
+  default_prompt: "Use $prisma-postgres-workflow to evolve this Prisma Python schema, client, mappings, and migration evidence safely."
+
+policy:
+  allow_implicit_invocation: false

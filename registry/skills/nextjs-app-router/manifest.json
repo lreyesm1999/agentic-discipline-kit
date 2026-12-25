@@ -1,0 +1,87 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "nextjs-app-router",
+  "name": "Next.js App Router",
+  "version": "1.1.0",
+  "description": "Implement or review Next.js App Router routes, layouts, components, handlers, actions, caching, metadata, and server-client boundaries.",
+  "category": "frontend",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "nextjs",
+    "react"
+  ],
+  "dependencies": [
+    "architecture",
+    "frontend"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "references/topology-and-url-state.md",
+    "references/rendering-and-cache.md",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "nextjs",
+    "app-router",
+    "react"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:1eb247b25217f1e9b9e321e24f30d241a4ee76b95a2516f987466d29c6f6bd41",
+    "agents/openai.yaml": "sha256:5264151cc8a8df09eceeee5f364cead37218d9425a8a1d8aa69a113326edb231",
+    "references/rendering-and-cache.md": "sha256:dbc5a8ec5d9599c8bca57a13e21ecbd49ffa1abb04122fbcba42d0738f922506",
+    "references/topology-and-url-state.md": "sha256:deca67e5554057d00e5c6c20cd435f351b619f112c57ad9dd5cc2cbf7debf466"
+  },
+  "applicable_tasks": [
+    "implementing or reviewing Next.js App Router code"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2534,
+    "total": 4258
+  },
+  "mandatory_conditions": [
+    "Authorization decisions and user data are not cached in a shared scope."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/nextjs-app-router",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

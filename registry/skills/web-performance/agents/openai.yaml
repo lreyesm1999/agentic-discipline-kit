@@ -1,0 +1,7 @@
+interface:
+  display_name: "Web Performance"
+  short_description: "Measure and improve web performance, loading, rendering..."
+  default_prompt: "Use $web-performance to help with this web performance task."
+
+policy:
+  allow_implicit_invocation: false

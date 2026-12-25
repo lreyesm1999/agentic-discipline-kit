@@ -1,0 +1,85 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "prisma-data-modeling",
+  "name": "Prisma Data Modeling",
+  "version": "1.0.0",
+  "description": "Design Prisma schemas, relations, constraints, indexes, migrations, and transactions. Use for persisted-data changes and integrity or query issues.",
+  "category": "backend",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "prisma",
+    "postgresql",
+    "database"
+  ],
+  "dependencies": [
+    "backend",
+    "architecture"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "prisma",
+    "domain-modeling",
+    "database"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:bb196abaa9b7042b69b6ceda18e9e2fb96ccfbffef8561185eac3d07bfb12939",
+    "agents/openai.yaml": "sha256:119f8c190c3cea748760c917f8eb8d5d1c6743a819d214efab1eb6108493d95a"
+  },
+  "applicable_tasks": [
+    "designing Prisma schemas and migrations"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2465,
+    "total": 2465
+  },
+  "mandatory_conditions": [
+    "A destructive production migration needs explicit authorization and evidence of a backup or recovery."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/prisma-data-modeling",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "SKILL.md: reference to a file that does not exist removed",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

@@ -1,0 +1,7 @@
+interface:
+  display_name: "API Documentation Generator"
+  short_description: "Synchronize REST docs with behavior"
+  default_prompt: "Use $api-documentation-generator to update OpenAPI and REST guidance from verified implementation behavior."
+
+policy:
+  allow_implicit_invocation: false

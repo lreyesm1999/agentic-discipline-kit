@@ -1,0 +1,87 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "quality-assurance",
+  "name": "Quality Assurance",
+  "version": "1.0.0",
+  "description": "Verify release readiness through proportionate static, automated, integration, browser, accessibility, and manual checks.",
+  "category": "quality",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "vitest",
+    "playwright",
+    "pytest",
+    "xunit"
+  ],
+  "dependencies": [
+    "testing"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "qa",
+    "testing",
+    "verification"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:ed2f3655358584cbb00db4f9fb338284f3f6f9d2d0cbf29ed693ef7a40968961",
+    "agents/openai.yaml": "sha256:8c7cff08d79e7e43442f8f655b76944fa2c1c1752fd222eee4115e2705c20a2a"
+  },
+  "applicable_tasks": [
+    "choosing and running the checks of a change"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2164,
+    "total": 2164
+  },
+  "mandatory_conditions": [
+    "Checks are not weakened to hide a failure.",
+    "It does not replace the gates or the evidence of ADK."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/quality-assurance",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "SKILL.md: reference to a file that does not exist removed",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

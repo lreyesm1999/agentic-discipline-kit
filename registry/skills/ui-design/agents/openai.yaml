@@ -1,0 +1,7 @@
+interface:
+  display_name: "UI Design"
+  short_description: "Design or refine web UI hierarchy, responsive behavior..."
+  default_prompt: "Use $ui-design to help with this ui design task."
+
+policy:
+  allow_implicit_invocation: false

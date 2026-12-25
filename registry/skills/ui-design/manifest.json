@@ -1,0 +1,85 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "ui-design",
+  "name": "UI Design",
+  "version": "1.0.0",
+  "description": "Design or refine web UI hierarchy, responsive behavior, component states, interaction, and visual consistency within the product design system.",
+  "category": "frontend",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "css",
+    "tailwind",
+    "react"
+  ],
+  "dependencies": [
+    "frontend"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "ui",
+    "ux",
+    "accessibility",
+    "design-system"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:99f38f2a342476e38955e2e57984a29ecfff09af039650094686691c7b9badf3",
+    "agents/openai.yaml": "sha256:2de658fd585076b33708a2f049e332e6c7167dd1eeb821816ea7bb7fbc2fd096"
+  },
+  "applicable_tasks": [
+    "designing or refining web UI"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 4022,
+    "total": 4022
+  },
+  "mandatory_conditions": [
+    "The design system of the project comes first."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/ui-design",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

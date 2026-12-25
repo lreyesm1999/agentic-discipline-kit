@@ -1,0 +1,87 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "prisma-postgres-workflow",
+  "name": "Prisma & Postgres Workflow (Python)",
+  "version": "2.0.0",
+  "description": "Operate Prisma Client Python with PostgreSQL through reviewed schema changes, generated-client synchronization, repository mapping, and safe migration evidence. Use only for Python services using Prisma.",
+  "category": "backend",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [
+    "prisma",
+    "postgresql",
+    "python",
+    "timescaledb"
+  ],
+  "dependencies": [
+    "backend",
+    "prisma-data-modeling"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis",
+    "private-project-redacted"
+  ],
+  "tags": [
+    "prisma",
+    "postgresql",
+    "python",
+    "timescaledb"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:dfbd93df636a5a7a8885a8a006ad7b02e53ae1da0ca7bf09d13036ff3a95c4d5",
+    "agents/openai.yaml": "sha256:58df5f4f7d120a0660858f80b70302cbd26df6796e447eedb230dca9b343f736"
+  },
+  "applicable_tasks": [
+    "evolving Prisma Client Python with PostgreSQL"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1707,
+    "total": 1707
+  },
+  "mandatory_conditions": [
+    "Connection strings are not printed and credential files are not read.",
+    "Destructive schema changes need explicit authorization."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/prisma-postgres-workflow",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added, $schema path changed and private sources redacted"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

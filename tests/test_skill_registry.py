@@ -23,6 +23,30 @@ REPOSITORY = next(
 )
 REGISTRY = REPOSITORY / "registry"
 BATCH = {
+    "api-design",
+    "api-documentation-generator",
+    "architecture",
+    "backend",
+    "coding-standards",
+    "completion-verification",
+    "design-evidence-loop",
+    "documentation",
+    "feature-delivery",
+    "frontend",
+    "git-worktrees",
+    "i18n-localization",
+    "mermaid-expert",
+    "nextjs-app-router",
+    "planning",
+    "prisma-data-modeling",
+    "prisma-ddd-expert",
+    "prisma-postgres-workflow",
+    "quality-assurance",
+    "security",
+    "testing",
+    "ui-design",
+    "ui-experience-forge",
+    "web-performance",
     "codebase-design",
     "decision-interview",
     "domain-modeling",
@@ -219,7 +243,8 @@ def test_first_batch_is_the_agreed_one_and_has_no_measurements() -> None:
 
 def test_notice_keeps_the_upstream_licence() -> None:
     notice = (REGISTRY / "NOTICE").read_text(encoding="utf-8")
-    assert "Copyright (c) 2026 Matt Pocock" in notice
+    for holder in ("Matt Pocock", "DietrichGebert", "VUDOVN"):
+        assert f"Copyright (c) 2026 {holder}" in notice
     assert "Permission is hereby granted, free of charge" in notice
     assert "The above copyright notice and this permission notice shall be included" in notice
     assert "https://www.apache.org/licenses/LICENSE-2.0" in notice
