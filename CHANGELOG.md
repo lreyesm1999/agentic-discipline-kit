@@ -7,6 +7,9 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 ## [Unreleased]
 
 ### Added
+- **`agentic work widen`** (and the operation `work_widen`) adds files or directories to the
+  scope of claimed work. It needs a reason, which stays on record. Protected paths and paths
+  another agent is working on are refused.
 - **One-line installer.** `scripts/install.sh` (Linux, macOS) and `scripts/install.ps1`
   (Windows PowerShell 5.1 and 7) install `agentic-discipline` and `agentic` for the user.
   On Linux x64 and Windows x64 they download the standalone build of the latest (or a
@@ -18,6 +21,13 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - **`SHA256SUMS` on every release**, covering each asset, written by the release workflow.
 
 ### Fixed
+- **Work derived from a request can be finished.** Naming a document in the request made it the
+  only file the task could change, and one new test file was enough for `work finish` to refuse
+  complete work. The code that a named document describes is now in scope too, and new tests
+  and new files beside the scope are added on the record. A refusal names the files outside
+  the scope.
+- **The installed `AGENTS.md` says how to use the workflow.** It did not mention `preflight`,
+  `work start` or `work finish`, so agents did the work without them.
 - **`agentic work start` no longer takes the files of the kit for the scope of a request.**
   In a small project, ordinary words such as "report" or "title" matched the files under
   `.agentic/`, and the work stopped to ask for permission to change them. A request that

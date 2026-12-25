@@ -117,6 +117,7 @@ Three things happen without being asked for:
 
 ```sh
 agentic work checkpoint --task TASK-... --session-file s.json --reason slice_complete
+agentic work widen      --task TASK-... --session-file s.json --path src/other.py --why "..."
 agentic work verify     --task TASK-... --session-file s.json
 agentic work finish     --task TASK-... --session-file s.json
 agentic work next
