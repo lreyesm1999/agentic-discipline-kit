@@ -12,10 +12,9 @@
 
 use crate::compiled_context::{Known, Pool, READING};
 use crate::knowledge::{changeset, impact, promote, submit};
-use crate::knowledge_import::{RESEARCH_FINDING, RESEARCH_SOURCE};
 use crate::plane::{Env, Plane};
 use crate::record::{flag, malformed, record, text, texts, version, with};
-use crate::{Record, Result, Store, StoreError};
+use crate::{Record, Result, Store};
 use adk_assurance::ControlError;
 use adk_assurance::error::require;
 use adk_assurance::json::{digest, encode, object, py_blank};
@@ -30,7 +29,10 @@ pub const MAX_OPEN: i64 = 50;
 pub const DEFAULT_OPEN: i64 = 10;
 /// The bytes after which no further question is listed.
 pub const MAX_OPEN_BYTES: usize = 64_000;
-/// The options and records one question shows. The others can still be answered.
+/// The most bytes of the records and options of a question. One that has more is shown
+/// incomplete, and no answer to it can be confirmed.
+pub const MAX_QUESTION_BYTES: usize = 40_000;
+/// The options and records an incomplete question shows.
 pub const MAX_SHOWN: usize = 20;
 /// The proposals one question shows.
 pub const MAX_SHOWN_ANSWERS: usize = 5;
@@ -167,7 +169,11 @@ struct Question {
     reasons: BTreeSet<String>,
     /// The records it is about, in the order they are shown.
     concerns: Vec<String>,
+    /// The kind each of those is in the store, when it is knowledge.
+    stored: HashMap<String, &'static str>,
     choices: Vec<Choice>,
+    /// Whether all that an option would approve fits in what is shown.
+    is_complete: bool,
     /// How many relations reach the records concerned.
     weight: usize,
 }
@@ -182,20 +188,35 @@ impl Question {
         choices: Vec<Choice>,
     ) -> Question {
         let id = digest(&[&[kind.as_str()], about].concat().into());
+        let whole = concerns
+            .iter()
+            .map(|id| shown_record(&pool.known[id], true));
+        let options = choices.iter().map(Choice::to_json);
+        let bytes: usize = whole.chain(options).map(|part| encode(&part).len()).sum();
+        let stored = concerns.iter();
+        let stored = stored.filter_map(|id| Some((id.clone(), pool.known[id].knowledge?)));
         Question {
             kind,
             id: format!("QUESTION-{}", &id[..24]),
             fingerprint: fingerprint(pool, kind, &concerns, &reasons),
             reasons,
+            stored: stored.collect(),
             concerns,
             choices,
+            is_complete: bytes <= MAX_QUESTION_BYTES,
             weight: 0,
         }
     }
 
     fn to_json(&self, pool: &Pool, answers: &[&Record]) -> Value {
-        let concerns = self.concerns.iter().take(MAX_SHOWN);
-        let choices = self.choices.iter().take(MAX_SHOWN);
+        let most = if self.is_complete {
+            usize::MAX
+        } else {
+            MAX_SHOWN
+        };
+        let concerns = self.concerns.iter().take(most);
+        let choices = self.choices.iter().take(most);
+        let incomplete = (!self.is_complete).then(incomplete);
         let shown = answers.iter().take(MAX_SHOWN_ANSWERS);
         object([
             ("id", self.id.as_str().into()),
@@ -203,9 +224,12 @@ impl Question {
             ("kind", self.kind.as_str().into()),
             ("question", self.kind.question().into()),
             ("reasons", self.reasons.iter().cloned().collect()),
+            ("incomplete", incomplete.into()),
             (
                 "concerns",
-                concerns.map(|id| shown_record(&pool.known[id])).collect(),
+                concerns
+                    .map(|id| shown_record(&pool.known[id], self.is_complete))
+                    .collect(),
             ),
             ("concerns_total", self.concerns.len().into()),
             ("options", choices.map(Choice::to_json).collect()),
@@ -229,7 +253,23 @@ fn clip(text: &str, limit: usize) -> String {
     format!("{}…", &text[..text.floor_char_boundary(limit)])
 }
 
-fn shown_record(known: &Known) -> Value {
+fn incomplete() -> String {
+    format!(
+        "What this is about has more than {MAX_QUESTION_BYTES} bytes and is not all shown, so no \
+         answer can be confirmed. Shorten it in its source or settle it with another operation \
+         of the owner"
+    )
+}
+
+/// What a record says: all that an answer about it stands on.
+fn says(known: &Known) -> Record {
+    let mut content = known.content.clone();
+    content.retain(|key, _| !BOOKKEEPING.contains(&key.as_str()));
+    content
+}
+
+/// A record with the start of its texts and, if it is `whole`, with all it says.
+fn shown_record(known: &Known, whole: bool) -> Value {
     object([
         ("id", known.node.id.as_str().into()),
         ("type", known.node.kind.as_str().into()),
@@ -238,6 +278,7 @@ fn shown_record(known: &Known) -> Value {
         ("authority", known.authority.as_str().into()),
         ("observation", known.observation.as_str().into()),
         ("origin", known.origin.clone()),
+        ("content", whole.then(|| says(known)).into()),
     ])
 }
 
@@ -250,14 +291,12 @@ pub(crate) fn is_settled(record: &Record, reason: &str) -> bool {
 /// Identifies a question together with what its records say, and not with their versions:
 /// an import that only adds a relation leaves the answer as good as it was.
 fn fingerprint(pool: &Pool, kind: Kind, concerns: &[String], reasons: &BTreeSet<String>) -> String {
-    let says = |id: &String| -> Value {
-        let mut content = pool.known[id].content.clone();
-        content.retain(|key, _| !BOOKKEEPING.contains(&key.as_str()));
-        vec![Value::from(id.as_str()), content.into()].into()
+    let all = |id: &String| -> Value {
+        vec![Value::from(id.as_str()), says(&pool.known[id]).into()].into()
     };
     let parts: Vec<Value> = vec![
         kind.as_str().into(),
-        concerns.iter().map(says).collect(),
+        concerns.iter().map(all).collect(),
         reasons.iter().cloned().collect(),
     ];
     digest(&parts.into())
@@ -309,7 +348,15 @@ fn reasons(known: &Known) -> BTreeSet<String> {
 /// The questions about any of these records, or about all of them: first those that keep
 /// something from being settled, and of each kind of urgency the most connected.
 fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Result<Open> {
-    let within = |id: &str| scope.is_none_or(|scope| scope.contains(id));
+    let asked = |id: &str| scope.is_none_or(|scope| scope.contains(id));
+    let (conflicts, unexamined) = match pool.conflicts(&asked) {
+        Ok(conflicts) => (conflicts, None),
+        Err(refusal) => (Vec::new(), Some(refusal.message)),
+    };
+    // A context has both sides of a conflict, so what is unsettled in either matters.
+    let sides = conflicts.iter().flat_map(|conflict| &conflict.node_ids);
+    let sides: BTreeSet<&str> = sides.map(String::as_str).collect();
+    let within = |id: &str| asked(id) || sides.contains(id);
     let mut accepted: BTreeSet<String> = BTreeSet::new();
     for task in store.list("task")? {
         // A task cannot be created without acceptance criteria.
@@ -324,13 +371,14 @@ fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Resul
 
     let mut questions = Vec::new();
     let mut claims: BTreeMap<(&str, String), Vec<&Known>> = BTreeMap::new();
+    let active = pool.claims.iter().map(|id| &pool.known[id]);
+    for claim in active.filter(|claim| claim.is_active) {
+        let predicate = claim.content.get("predicate").map(encode);
+        let key = (claim.own("subject"), predicate.unwrap_or_default());
+        claims.entry(key).or_default().push(claim);
+    }
     for (id, known) in pool.known.iter().filter(|(_, known)| known.is_active) {
-        if known.node.kind == "claim" && known.content.contains_key("disposition") {
-            let predicate = known.content.get("predicate").map(encode);
-            let key = (known.own("subject"), predicate.unwrap_or_default());
-            claims.entry(key).or_default().push(known);
-        }
-        if !known.is_knowledge || known.is_code() || !within(id) {
+        if known.knowledge.is_none() || known.is_code() || !within(id) {
             continue;
         }
         let reasons = reasons(known);
@@ -363,24 +411,15 @@ fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Resul
             questions.push(Question::new(pool, kind, &about, concerns, none, choices));
         }
     }
-    let unexamined = match pool.conflicts(&within) {
-        Ok(conflicts) => {
-            for conflict in conflicts {
-                let pair = conflict.node_ids;
-                let keep = pair.iter().cloned().map(Choice::Keep);
-                let choices = keep.chain([Choice::Both]).collect();
-                let about = [pair[0].as_str(), pair[1].as_str()];
-                let (none, kind) = (BTreeSet::new(), Kind::Conflict);
-                let concerns = pair.to_vec();
-                questions.push(Question::new(pool, kind, &about, concerns, none, choices));
-            }
-            None
-        }
-        Err(StoreError::Control(refusal)) if refusal.code == "CONTEXT_LIMIT" => {
-            Some(refusal.message)
-        }
-        Err(error) => return Err(error),
-    };
+    for conflict in &conflicts {
+        let pair = &conflict.node_ids;
+        let keep = pair.iter().cloned().map(Choice::Keep);
+        let choices = keep.chain([Choice::Both]).collect();
+        let about = [pair[0].as_str(), pair[1].as_str()];
+        let (none, kind) = (BTreeSet::new(), Kind::Conflict);
+        let concerns = pair.to_vec();
+        questions.push(Question::new(pool, kind, &about, concerns, none, choices));
+    }
     let mut degree: HashMap<&str, usize> = HashMap::new();
     for link in &pool.links {
         *degree.entry(&link.source).or_default() += 1;
@@ -421,6 +460,19 @@ fn gather(plane: &Plane, task_id: Option<&str>) -> Result<(Pool, Open)> {
     Ok((pool, open))
 }
 
+/// The answers that wait for the owner, by the fingerprint of their question. A question
+/// shows the first [`MAX_SHOWN_ANSWERS`].
+fn waiting(answers: &[Record]) -> Result<HashMap<&str, Vec<&Record>>> {
+    let mut waiting: HashMap<&str, Vec<&Record>> = HashMap::new();
+    for answer in answers {
+        if text(answer, "state")? == PROPOSED {
+            let answered = text(answer, "fingerprint")?;
+            waiting.entry(answered).or_default().push(answer);
+        }
+    }
+    Ok(waiting)
+}
+
 /// The open questions, with the answers that wait for the owner. It only reads.
 pub fn open(plane: &Plane, task_id: Option<&str>, limit: Option<i64>) -> Result<Record> {
     let limit = limit.unwrap_or(DEFAULT_OPEN);
@@ -431,13 +483,7 @@ pub fn open(plane: &Plane, task_id: Option<&str>, limit: Option<i64>) -> Result<
     )?;
     let (pool, found) = gather(plane, task_id)?;
     let answers = plane.store.list(ANSWER)?;
-    let mut waiting: HashMap<&str, Vec<&Record>> = HashMap::new();
-    for answer in &answers {
-        if text(answer, "state")? == PROPOSED {
-            let answered = text(answer, "fingerprint")?;
-            waiting.entry(answered).or_default().push(answer);
-        }
-    }
+    let waiting = waiting(&answers)?;
     let mut by_kind: BTreeMap<&str, usize> = BTreeMap::new();
     for question in &found.questions {
         *by_kind.entry(question.kind.as_str()).or_default() += 1;
@@ -565,7 +611,8 @@ pub fn propose(plane: &mut Plane, given: &Proposal<'_>, by_owner: bool) -> Resul
 }
 
 /// The owner accepts an answer, and ADK does what its option says. Refused when the
-/// question is no longer the one that was answered.
+/// question is no longer the one that was answered, or when it does not show all of itself or
+/// this answer.
 pub fn confirm(plane: &mut Plane, id: &str, reason: &str) -> Result<Record> {
     require(
         !py_blank(reason),
@@ -583,6 +630,20 @@ pub fn confirm(plane: &mut Plane, id: &str, reason: &str) -> Result<Record> {
         let concerns = texts(&answer, "concerns")?;
         let question = current(store, &concerns, text(&answer, "question_id")?)?;
         let question = unchanged(question, text(&answer, "fingerprint")?)?;
+        require(question.is_complete, "INCOMPLETE_QUESTION", &incomplete())?;
+        let answers = store.list(ANSWER)?;
+        let waiting = waiting(&answers)?;
+        let mut shown = waiting[question.fingerprint.as_str()]
+            .iter()
+            .take(MAX_SHOWN_ANSWERS);
+        // The owner knows their own words, but not those of somebody else that no list has.
+        require(
+            text(&answer, "proposed_by")? == OWNER
+                || shown.any(|shown| shown["id"] == answer["id"]),
+            "ANSWER_NOT_SHOWN",
+            "Too many answers wait for this question and it does not show this one; the owner \
+             can give it as their own",
+        )?;
         let option = text(&answer, "option")?;
         let choice = question.choices.iter().find(|c| c.id() == option);
         let choice = choice.ok_or_else(|| malformed("answer option"))?;
@@ -682,7 +743,9 @@ fn carry_out(
             ("lifecycle", "RETIRED".into()),
             ("lifecycle_reason", reason.into()),
         ];
-        if write(store, id, reason, |found| Ok(with(found, retire)))? == "entity" {
+        let kind = question.stored[id];
+        write(store, kind, id, reason, |found| Ok(with(found, retire)))?;
+        if kind == "entity" {
             let reached = impact(store, id, "in", 4)?;
             affected = reached
                 .iter()
@@ -691,7 +754,7 @@ fn carry_out(
         }
         changed.push(id.to_owned());
     } else if *choice == Choice::Holds {
-        write(store, first, reason, |found| {
+        write(store, question.stored[first], first, reason, |found| {
             settle(found, question, &outcome)
         })?;
         changed.push(first.to_owned());
@@ -732,28 +795,23 @@ fn settle(found: &Record, question: &Question, decision: &str) -> Result<Record>
     Ok(lifted)
 }
 
-/// Writes a piece of knowledge as the owner, and returns its kind.
+/// Writes a piece of knowledge as the owner.
 fn write(
     store: &mut Store,
+    kind: &str,
     id: &str,
     reason: &str,
     change: impl FnOnce(&Record) -> Result<Record>,
-) -> Result<&'static str> {
-    for kind in ["entity", RESEARCH_SOURCE, RESEARCH_FINDING] {
-        let found = match store.get(id, Some(kind)) {
-            Err(error) if error.code() == Some("NOT_FOUND") => continue,
-            found => found?,
-        };
-        let (changed, expected) = (change(&found)?, version(&found)?);
-        if kind == "entity" {
-            let changed = with(&changed, [("expected_version", expected.into())]);
-            let base = store.knowledge_version()?;
-            changeset(store, &[changed], base, reason, OWNER)?;
-        } else {
-            store.bump()?;
-            store.put(kind, &changed, Some(expected), OWNER)?;
-        }
-        return Ok(kind);
+) -> Result<()> {
+    let found = store.get(id, Some(kind))?;
+    let (changed, expected) = (change(&found)?, version(&found)?);
+    if kind == "entity" {
+        let changed = with(&changed, [("expected_version", expected.into())]);
+        let base = store.knowledge_version()?;
+        changeset(store, &[changed], base, reason, OWNER)?;
+    } else {
+        store.bump()?;
+        store.put(kind, &changed, Some(expected), OWNER)?;
     }
-    Err(malformed("answer concerns"))
+    Ok(())
 }

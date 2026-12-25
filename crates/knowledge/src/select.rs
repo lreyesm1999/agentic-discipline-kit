@@ -318,9 +318,10 @@ pub fn select_as(request: &Request<'_>, presenter: &dyn Presenter) -> Result<Sel
     let ranks: BTreeMap<&str, usize> = optional
         .iter()
         .enumerate()
-        .map(|(rank, (_, node))| (node.id.as_str(), rank + 1))
+        .map(|(rank, (_, node))| (node.id.as_str(), rank))
         .collect();
-    items.sort_by_key(|i| ranks.get(i.id.as_str()).copied().unwrap_or(0));
+    // What is mandatory has no rank and goes first.
+    items.sort_by_key(|i| ranks.get(i.id.as_str()).copied());
     let unmet = required
         .iter()
         .filter(|kind| !items.iter().any(|i| i.kind == **kind))

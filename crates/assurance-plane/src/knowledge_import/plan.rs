@@ -267,7 +267,8 @@ pub(super) fn cyclic<'a>(edges: &[(&'a str, &'a str)]) -> HashSet<&'a str> {
         let mut arriving: HashMap<&str, usize> = HashMap::new();
         let mut next: HashMap<&str, Vec<&str>> = HashMap::new();
         for (from, to) in edges {
-            if left.contains(from) && left.contains(to) {
+            // What a node on or after a cycle leads to is also after it, so it is left too.
+            if left.contains(from) {
                 let (from, to) = if forward { (from, to) } else { (to, from) };
                 *arriving.entry(to).or_default() += 1;
                 next.entry(from).or_default().push(to);

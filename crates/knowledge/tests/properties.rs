@@ -406,7 +406,10 @@ fn an_origin_is_exact_or_refused() {
         "content_hash": "0".repeat(64),
     });
     let node = with(good.clone()).expect("an exact origin");
-    assert_eq!(node.origin.as_ref().map(|o| o.node_id.as_str()), Some("X"));
+    assert_eq!(
+        node.origin.as_ref().map(|o| o.to_json()),
+        Some(good.clone())
+    );
     assert_eq!(node.standing().authority, Authority::Documentation);
     for (key, value) in [
         ("repo", json!(" ")),
@@ -419,6 +422,45 @@ fn an_origin_is_exact_or_refused() {
         let mut origin = good.clone();
         origin[key] = value;
         assert!(with(origin).is_err(), "{key}");
+    }
+}
+
+#[test]
+fn knowledge_has_an_id_and_a_type() {
+    let good = json!({
+        "id": "N", "type": "note", "title": "t", "statement": "s", "domain": "orders",
+        "status": "understood", "epistemic_type": "fact", "confidence": 1,
+        "applicability": 1, "freshness": "high",
+    });
+    assert!(KnowledgeNode::from_json(&good).is_ok());
+    for key in ["id", "type"] {
+        let mut record = good.clone();
+        record[key] = "".into();
+        assert!(KnowledgeNode::from_json(&record).is_err(), "{key}");
+    }
+}
+
+/// The bounds a payload with these dates has, and whether they could be read.
+fn window(from: Value, to: Value) -> Window {
+    let payload = json!({"effective_from": from, "effective_to": to});
+    Window::of(payload.as_object().expect("an object"))
+}
+
+#[test]
+fn a_window_goes_from_its_first_instant_to_its_last() {
+    // No date is the first or the last one there is.
+    let whole = window(json!("0001-01-01"), json!("9999-12-31T23:59:59.999999"));
+    assert_eq!(window(Value::Null, Value::Null), whole);
+    assert!(!whole.malformed);
+    // One instant is a window, and it does not go backwards.
+    let instant = window(json!("2026-04-30"), json!("2026-04-30"));
+    assert!(!instant.malformed && instant.from == instant.to);
+    let next = window(json!("2026-05-01"), json!("2026-05-01"));
+    assert_eq!(next.from - instant.to, 86_400_000_000);
+    assert!(window(json!("2026-04-30"), json!("2026-04-29")).malformed);
+    // A date is written in one way, and has to exist.
+    for date in ["2026-04/30", "2026/04-30", "2026-04-31", "2026-13-01"] {
+        assert!(window(json!(date), Value::Null).malformed, "{date}");
     }
 }
 

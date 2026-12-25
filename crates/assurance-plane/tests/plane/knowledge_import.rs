@@ -346,6 +346,14 @@ fn an_import_adds_blocks_and_never_removes_them() {
         node("REQ-2", "requirement", json!({"freshness": "stale"})),
         node("REQ-3", "requirement", json!({"status": "blocked"})),
         node("REQ-4", "requirement", json!({"superseded_by": "REQ-1"})),
+        node("REQ-5", "business_rule", json!({"status": "ambiguous"})),
+        node(
+            "REQ-6",
+            "requirement",
+            json!({"epistemic_type": "assumption"}),
+        ),
+        // Nothing but a requirement holds a task up.
+        node("ADR-1", "decision", json!({"status": "blocked"})),
     ];
     let depends = [relation("REQ-1", "depends_on", "CON-1")];
     import(&mut store, &first, &depends);
@@ -354,8 +362,11 @@ fn an_import_adds_blocks_and_never_removes_them() {
         ("CON-1", false),
         ("REQ-1", true),
         ("REQ-2", true),
-        ("REQ-3", false),
+        ("REQ-3", true),
         ("REQ-4", true),
+        ("REQ-5", true),
+        ("REQ-6", true),
+        ("ADR-1", false),
     ] {
         assert_eq!(stale(&store, id), expected, "{id}");
     }
@@ -410,6 +421,85 @@ fn an_import_adds_blocks_and_never_removes_them() {
     let before = tables(&store);
     import(&mut store, &third, &[]);
     assert_eq!(tables(&store), before);
+}
+
+/// The report is all the owner sees of what was not taken, and the batch keeps it.
+#[test]
+fn the_report_counts_what_was_read_and_the_batch_keeps_it() {
+    let scratch = Scratch::new("import-report");
+    let mut store = store(&scratch);
+    let nodes = [
+        node("REQ", "requirement", json!({"status": "approved"})),
+        node("BAD", "nonsense", json!({})),
+    ];
+    let relations = [relation("REQ", "depends_on", "BAD")];
+    let report = import(&mut store, &nodes, &relations);
+    assert_eq!(
+        (report.nodes, report.relations, report.contracts),
+        (2, 1, 0)
+    );
+    let batch = store.get(report.batch.as_deref().expect("a batch"), None);
+    let batch = batch.expect("a record");
+    let shown = |subject: &str, finding: &Finding| {
+        json!({"subject": subject, "id": finding.id, "code": finding.code,
+            "detail": finding.detail})
+    };
+    assert_eq!(codes(&report.rejected).len(), 2);
+    for (key, findings) in [
+        ("rejected", &report.rejected),
+        ("downgraded", &report.downgraded),
+    ] {
+        let expected: Vec<Value> = findings
+            .iter()
+            .map(|finding| match finding.subject {
+                Subject::Node => shown("node", finding),
+                Subject::Relation => shown("relation", finding),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert!(!expected.is_empty(), "{key}");
+        assert_eq!(batch[key], json!(expected), "{key}");
+    }
+    // One that writes nothing says at which version it found the knowledge.
+    let again = import(&mut store, &nodes, &relations);
+    assert_eq!((again.batch, again.nodes, again.relations), (None, 2, 1));
+    let version = store.knowledge_version().expect("a version");
+    assert_eq!((again.knowledge_version, version), (1, 1));
+}
+
+/// The graph has no room for who thinks that two things contradict each other.
+#[test]
+fn a_conflict_only_a_model_sees_is_not_a_row_of_the_graph() {
+    let scratch = Scratch::new("import-reviewed");
+    let mut store = store(&scratch);
+    let nodes = [
+        node("ONE", "decision", json!({})),
+        node("TWO", "decision", json!({})),
+    ];
+    let mut reviewed = relation("ONE", "contradicts", "TWO");
+    reviewed["payload"] = json!({"origin": "semantic_conflict_review"});
+    let report = import(&mut store, &nodes, &[reviewed]);
+    let kept = ("ONE contradicts TWO", "REVIEW_NOT_CONFIRMED");
+    assert_eq!(codes(&report.downgraded), [kept]);
+    assert_eq!(report.linked, 0);
+    // Once somebody confirms it, it is one like any other.
+    let confirmed = [relation("ONE", "contradicts", "TWO")];
+    let report = import(&mut store, &nodes, &confirmed);
+    assert_eq!((codes(&report.downgraded).len(), report.linked), (0, 1));
+}
+
+#[test]
+fn a_record_that_cannot_be_read_is_not_taken_for_a_free_place() {
+    let scratch = Scratch::new("import-unreadable");
+    let store = store(&scratch);
+    let plan = planned(&export(&[node("REQ", "requirement", json!({}))], &[]));
+    let created = preview(&store, &plan).expect("a preview").created;
+    let row = (&created[0], "agent", 1, "{broken");
+    let insert = "INSERT INTO records VALUES (?,?,?,?)";
+    store.connection().execute(insert, row).expect("a row");
+    let error = preview(&store, &plan).expect_err("unreadable");
+    // It is the failure to read, and not a refusal of the import.
+    assert_eq!(error.code(), None, "{error}");
 }
 
 #[test]
@@ -1139,6 +1229,13 @@ fn write_export(folder: &Path, export: &Export) {
 
 #[test]
 fn an_export_is_read_from_a_folder_of_the_project() {
+    // A place that cannot be looked at is not one where there is nothing.
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let error = Export::read(here, "no\0where").expect_err("unreadable");
+    assert_eq!(error.code(), None, "{error}");
+    let error = Export::read(here, "nowhere").expect_err("missing");
+    assert_eq!(error.code(), Some("INVALID_PATH"));
+
     let scratch = Scratch::new("import-read");
     let root = &scratch.0;
     let (nodes, relations) = library();
@@ -1283,6 +1380,7 @@ fn a_failure_at_any_write_leaves_nothing() {
                     break;
                 }
                 failures += 1;
+                assert!(failures <= expected, "{table}: {:?}", outcome.err());
                 assert_eq!(tables(&store), before, "{table} {failures}");
                 assert!(!store.in_transaction());
                 let audit = store.audit().expect("audit");

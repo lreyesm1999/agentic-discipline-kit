@@ -279,13 +279,15 @@ fn an_approved_constraint_never_leaves() {
                 let stored = project.plane.store.get(&id, None).expect("the record");
                 assert_eq!(found["content"]["node"], stored["node"]);
                 let reasons = found.get("blocked").map_or("[]".into(), encode);
+                // The export says that the owner approved each of them.
+                assert!(reasons.contains("unapproved_obligation"), "{reasons}");
                 match blocked {
                     // The threshold is the one of each role.
                     Some(reason) if reason.starts_with("confidence<") => {
                         assert!(reasons.contains("confidence<"), "{reasons}");
                     }
                     Some(reason) => assert!(reasons.contains(reason), "{reasons}"),
-                    None => assert_eq!(reasons, "[]", "{id}"),
+                    None => assert_eq!(reasons, r#"["unapproved_obligation"]"#, "{id}"),
                 }
             }
             for id in ["FOREIGN", "OTHER-TASK", "ADVICE"] {
@@ -604,6 +606,8 @@ fn conflicts_that_concern_the_task_are_mandatory() {
     knowledge::resolve_claim(&mut project.plane.store, &one, "It is one").expect("resolved");
     let context = project.compile(&task, json!({}));
     assert_eq!(whys(&context, &one), json!(["owner_decision"]));
+    // What the owner said is settled, unlike what somebody only proposes.
+    assert_eq!(item(&context, &one).expect("a claim").get("blocked"), None);
     assert_eq!(item(&context, &one).expect("a claim")["authority"], "human");
     assert!(item(&context, &two).is_none());
 }
@@ -911,6 +915,373 @@ fn lists_are_cut_and_say_so() {
     assert!(size < MAX_LISTED_BYTES + 1_000, "{size}");
 }
 
+/// The labels of the optional items decide whether they are offered at all.
+#[test]
+fn an_option_that_does_not_stand_is_not_offered() {
+    let mut project = Project::new("compile-options");
+    let extracted = json!({"status": "approved", "payload": {"origin": "discovery_extraction"}});
+    let mut nodes = vec![
+        node("REQ", "requirement", json!({})),
+        node("TWICE", "decision", json!({"status": "blocked"})),
+        node("SETTLED", "risk", json!({"freshness": "stale"})),
+        node("EDITED", "pattern", json!({})),
+        node("EXTRACTED", "actor", extracted),
+    ];
+    let relations: Vec<Value> = ["TWICE", "SETTLED", "EDITED", "EXTRACTED"]
+        .iter()
+        .map(|id| relation("REQ", "references", id))
+        .collect();
+    project.import(&nodes, &relations);
+    // The first block stays next to the second, and the graver one counts.
+    nodes[1] = node("TWICE", "decision", json!({"status": "contradicted"}));
+    project.import(&nodes, &relations);
+    for (id, stale) in [("SETTLED", false), ("EDITED", true)] {
+        let entity = project.plane.store.get(&project.id(id), None);
+        let entity = with(
+            &entity.expect("an entity"),
+            [
+                ("blockers", json!([])),
+                ("stale", stale.into()),
+                ("expected_version", 1.into()),
+            ],
+        );
+        project.owner(entity.into());
+    }
+    // Two of ADK's own that nobody is sure of, and only one of them is a guess.
+    let requirement = project.id("REQ");
+    let [written, guessed] = ["documentation", "inference"].map(|authority| {
+        let entity = knowledge_entity("evolution", authority, authority);
+        let id = project.owner(with_field(entity, "confidence", json!(0.1)));
+        let store = &mut project.plane.store;
+        knowledge::link(store, &requirement, &id, "affects").expect("linked");
+        id
+    });
+    let task = project.task(&["REQ"]);
+    let context = project.compile(&task, json!({}));
+    let named = |id: &str| project.id(id);
+    for (id, offered) in [
+        (named("TWICE"), false),
+        (named("SETTLED"), true),
+        (named("EDITED"), false),
+        (named("EXTRACTED"), true),
+        (written, true),
+        (guessed, false),
+    ] {
+        let found = item(&context, &id);
+        assert_eq!(found.is_some(), offered, "{id}: {}", context["excluded"]);
+        assert!(found.is_none_or(|item| item.get("mandatory").is_none()));
+    }
+    assert_eq!(context["excluded"]["by_reason"]["firewall"], 3);
+    let listed = context["excluded"]["listed"].as_array().expect("a list");
+    let twice = named("TWICE");
+    let mut listed = listed.iter().filter(|row| row["id"] == twice.as_str());
+    let reason = encode(&listed.next().expect("a reason")["reason"]);
+    assert!(reason.contains("contradicted"), "{reason}");
+}
+
+/// A task is not given as mandatory what only has something to do with what it needs.
+#[test]
+fn what_the_task_does_not_need_is_not_mandatory() {
+    let mut project = Project::new("compile-unneeded");
+    let blocked = json!({"status": "blocked"});
+    project.import(
+        &[
+            node("REQ", "requirement", json!({})),
+            node("OTHER", "requirement", json!({})),
+            node("GONE", "decision", json!({})),
+            node("BEHIND", "decision", blocked),
+            node("CHECKS", "acceptance_test", json!({})),
+            node("QUOTED", "acceptance_test", json!({})),
+            node("FOREIGN", "acceptance_test", json!({})),
+        ],
+        &[
+            relation("REQ", "affects", "GONE"),
+            relation("GONE", "depends_on", "BEHIND"),
+            relation("REQ", "verified_by", "CHECKS"),
+            relation("REQ", "references", "QUOTED"),
+            relation("OTHER", "verified_by", "FOREIGN"),
+        ],
+    );
+    let gone = project.id("GONE");
+    let behind = project.id("BEHIND");
+    let task = project.task(&["REQ"]);
+    let context = project.compile(&task, json!({}));
+    assert_eq!(whys(&context, &behind), json!(["blocker"]));
+    knowledge::lifecycle(&mut project.plane.store, &gone, "RETIRED", "gone").expect("retired");
+    // The owner has decided about something else.
+    let subject = project.id("OTHER");
+    let data = claim(subject.into(), json!(1), "documentation");
+    let data = data.as_object().expect("a claim").clone();
+    let claim = project.plane.record_claim(&data).expect("a claim");
+    let claim = claim["id"].as_str().expect("an id");
+    knowledge::resolve_claim(&mut project.plane.store, claim, "It is one").expect("resolved");
+    let code = |name: &str| {
+        let entity = knowledge_entity("code", name, "verified");
+        with_field(entity, "source_ref", name.into())
+    };
+    let away = project.owner(code("away.py"));
+    let context = project.compile(&task, json!({}));
+    assert_eq!(whys(&context, &project.id("CHECKS")), json!(["acceptance"]));
+    for id in [&project.id("QUOTED"), &project.id("FOREIGN"), &behind] {
+        assert_eq!(whys(&context, id), Value::Null, "{id}");
+    }
+    assert_eq!(whys(&context, claim), Value::Null);
+    // Code is offered when the task may change it.
+    assert!(item(&context, &away).is_none());
+    let items = context["items"].as_array().expect("items").iter();
+    let near = items.filter(|item| item["type"] == "file" || item["type"] == "code");
+    assert!(near.count() > 0, "{context}");
+}
+
+/// The records of ADK at each level. Those of an import are shown by `adk-knowledge`.
+#[test]
+fn a_level_adds_to_what_the_one_before_shows() {
+    let mut project = Project::new("compile-levels");
+    let requirement = project.owner(knowledge_entity("requirement", "Days", "human"));
+    let sourced = project.owner(knowledge_entity("evolution", "Sourced", "documentation"));
+    let store = &mut project.plane.store;
+    knowledge::link(store, &requirement, &sourced, "affects").expect("linked");
+    let said = claim(requirement.as_str().into(), json!(7), "documentation");
+    let said = said.as_object().expect("a claim");
+    let said = project.plane.record_claim(said).expect("a claim")["id"].clone();
+    let said = said.as_str().expect("an id");
+    let task = project.task_on(json!([requirement]), json!([]));
+    for (depth, level) in ["L0", "L1", "L2", "L3"].into_iter().enumerate() {
+        let context = project.compile(&task, json!({"level": level}));
+        // What each has, besides its title, and from which level on.
+        for (id, statement) in [(said, Some("7")), (sourced.as_str(), None)] {
+            let shown = item(&context, id).expect("an option");
+            assert!(shown.get("mandatory").is_none() && shown["title"].is_string());
+            let text = |key: &str| shown.get(key).and_then(Value::as_str);
+            assert_eq!(
+                text("statement"),
+                statement.filter(|_| depth >= 1),
+                "{level}"
+            );
+            assert_eq!(
+                text("source_ref"),
+                (depth >= 1).then_some("brief.md"),
+                "{level}"
+            );
+            assert_eq!(shown.get("confidence").is_some(), depth >= 2, "{level}");
+            assert_eq!(shown.get("content").is_some(), depth >= 3, "{level}");
+        }
+    }
+}
+
+/// What is said about a mandatory item comes with it, whatever made it mandatory.
+#[test]
+fn claims_about_anything_mandatory_are_mandatory() {
+    let mut project = Project::new("compile-claims");
+    let days = |id: &str, value: u32| {
+        let payload = json!({"topic": "days", "value": value});
+        node(id, "decision", json!({"payload": payload}))
+    };
+    project.import(
+        &[
+            node("REQ", "requirement", json!({})),
+            rule("RULE", json!({})),
+            days("ONE", 1),
+            days("TWO", 2),
+            node("APART", "decision", json!({})),
+        ],
+        &[relation("REQ", "depends_on", "ONE")],
+    );
+    let protected = project.owner(knowledge_entity("decision", "Keep it", "human"));
+    // Nothing links the first three to the task, and nothing makes the last one mandatory.
+    let subjects = [
+        protected,
+        project.id("RULE"),
+        project.id("TWO"),
+        project.id("APART"),
+    ];
+    let task = project.task(&["REQ"]);
+    for (at, subject) in subjects.iter().enumerate() {
+        let claims = [1, 2].map(|value| {
+            let data = claim(subject.as_str().into(), json!(value), "documentation");
+            let data = data.as_object().expect("a claim").clone();
+            let claim = project.plane.record_claim(&data).expect("a claim");
+            claim["id"].as_str().expect("an id").to_owned()
+        });
+        let context = project.compile(&task, json!({}));
+        let open = json!({"task_id": task, "limit": 50});
+        let open = open.as_object().expect("arguments");
+        let open =
+            adk_assurance_plane::api::call(&mut project.plane, "open_questions", open, false);
+        let open = encode(&open.expect("questions")["data"]["questions"]);
+        let is_mandatory = at < 3;
+        for id in &claims {
+            let why = whys(&context, id);
+            assert_eq!(why == json!(["conflict"]), is_mandatory, "{at} {why}");
+            assert_eq!(open.contains(&format!("claim:{id}")), is_mandatory, "{at}");
+        }
+        // And so does the word of the owner.
+        let store = &mut project.plane.store;
+        knowledge::resolve_claim(store, &claims[0], "It is one").expect("resolved");
+        let context = project.compile(&task, json!({}));
+        let why = whys(&context, &claims[0]);
+        assert_eq!(why == json!(["owner_decision"]), is_mandatory, "{at} {why}");
+    }
+    // One that a contract settles is not the owner's word.
+    let requirement = project.id("REQ");
+    let settled = claim(requirement.into(), json!(1), "contract");
+    let settled = settled.as_object().expect("a claim").clone();
+    let settled = project.plane.record_claim(&settled).expect("a claim");
+    assert_eq!(settled["disposition"], "CANONICAL");
+    let context = project.compile(&task, json!({}));
+    let shown = item(&context, settled["id"].as_str().expect("an id"));
+    assert!(shown.expect("an option").get("mandatory").is_none());
+}
+
+#[test]
+fn a_rule_that_is_contradicted_shows_who_contradicts_it() {
+    let mut project = Project::new("compile-against");
+    let mut reviewed = relation("ASKED", "contradicts", "REQ");
+    reviewed["payload"] = json!({"origin": "semantic_conflict_review"});
+    project.import(
+        &[
+            node("REQ", "requirement", json!({})),
+            node("ASKED", "decision", json!({})),
+            rule("RULE", json!({})),
+            node("AGAINST", "decision", json!({})),
+        ],
+        &[relation("AGAINST", "contradicts", "RULE"), reviewed],
+    );
+    let task = project.task(&["REQ"]);
+    let context = project.compile(&task, json!({}));
+    // Nothing links either of them to the task. The rule holds for it all the same.
+    for id in ["RULE", "AGAINST"] {
+        let found = item(&context, &project.id(id)).expect("a side");
+        assert!(encode(&found["mandatory"]).contains("conflict"), "{id}");
+    }
+    // What a model proposed as a conflict is said, and is not one.
+    assert_eq!(context["conflicts"].as_array().map(Vec::len), Some(1));
+    let notices = encode(&context["notices"]);
+    assert!(notices.contains("model_review_not_evaluated"), "{notices}");
+    assert_eq!(whys(&context, &project.id("REQ")), json!(["requirement"]));
+}
+
+#[test]
+fn what_is_left_out_says_which_rules_and_how_much() {
+    let mut project = Project::new("compile-left-out");
+    let away = |id: &str, approved: bool| {
+        let mut row = rule(id, json!({"tier": "domain", "domain": "music"}));
+        if approved {
+            row["payload"] = json!({});
+        } else {
+            row["status"] = "discovered".into();
+        }
+        row
+    };
+    // One is approved and compiles to nothing; the other is mandatory and not approved.
+    let mut nodes = vec![
+        node("REQ", "requirement", json!({})),
+        away("SAID", true),
+        away("WRITTEN", false),
+    ];
+    project.import(&nodes, &[]);
+    let task = project.task(&["REQ"]);
+    let context = project.compile(&task, json!({}));
+    assert_eq!(context["excluded"]["by_reason"]["other_scope"], 2);
+
+    // Every block a rule ever had, for more rules than are listed. The list is cut by
+    // its bytes before it is by its length.
+    for status in [
+        "blocked",
+        "ambiguous",
+        "needs_revalidation",
+        "unsupported",
+        "contradicted",
+    ] {
+        nodes.truncate(1);
+        nodes.extend((0..=MAX_LISTED).map(|n| {
+            let doubts = json!({"status": status, "freshness": "stale",
+                "epistemic_type": "assumption"});
+            rule(&format!("R{n}"), doubts)
+        }));
+        import(&mut project.plane.store, &nodes, &[]);
+    }
+    let most = json!({"budget": MAX_CONTEXT_BYTES});
+    let context = project.compile(&task, most);
+    let blocked = &context["blocked"];
+    assert_eq!(blocked["total"], MAX_LISTED + 1);
+    assert!(blocked["listed"].as_array().map(Vec::len) < Some(MAX_LISTED));
+}
+
+#[test]
+fn a_refusal_names_the_first_items_and_counts_the_others() {
+    for (count, others) in [(MAX_LISTED, None), (MAX_LISTED + 2, Some(" and 2 more"))] {
+        let mut project = Project::new("compile-refusal");
+        let mut nodes = vec![node("REQ", "requirement", json!({}))];
+        nodes.extend((0..count).map(|n| rule(&format!("R{n}"), json!({}))));
+        let mut full = export(&nodes, &[]);
+        let contract = json!({"name": "no-rules",
+            "excluded_types": ["raw_source", "constraint"], "min_confidence": 0.55,
+            "min_applicability": 0.55, "max_tokens": 5_000, "max_depth": 3});
+        full.contracts = vec![("no-rules".into(), contract.to_string())];
+        apply(&mut project.plane.store, &planned(&full)).expect("an import");
+        let task = project.task(&["REQ"]);
+        let refused = project.try_compile(&task, json!({"contract": "no-rules"}));
+        let (code, message) = refused.expect_err("refused");
+        assert_eq!(code, "MANDATORY_EXCLUDED");
+        assert_eq!(message.matches("excluded node type").count(), MAX_LISTED);
+        match others {
+            Some(others) => assert!(message.ends_with(others), "{message}"),
+            None => assert!(!message.contains(" more"), "{message}"),
+        }
+    }
+}
+
+#[test]
+fn the_nearest_are_offered_when_there_are_too_many() {
+    const NEAR: usize = 30;
+    let mut project = Project::new("compile-nearest");
+    let mut nodes = vec![
+        node("REQ", "requirement", json!({})),
+        node("HUB", "actor", json!({})),
+    ];
+    let mut relations = vec![relation("REQ", "references", "HUB")];
+    for number in 0..NEAR + MAX_CANDIDATES {
+        let is_near = number < NEAR;
+        let id = format!("N{number}");
+        let changes = json!({"statement": id, "priority": if is_near { 100 } else { 0 }});
+        nodes.push(node(&id, "decision", changes));
+        let from = if is_near { "REQ" } else { "HUB" };
+        relations.push(relation(from, "references", &id));
+    }
+    project.import(&nodes, &relations);
+    let task = project.task(&["REQ"]);
+    let context = project.compile(&task, json!({}));
+    assert!(context["excluded"]["by_reason"]["limit"].as_u64() >= Some(NEAR as u64));
+    for number in 0..NEAR {
+        let id = project.id(&format!("N{number}"));
+        assert!(item(&context, &id).is_some(), "N{number}");
+    }
+}
+
+/// Only what can be in conflict counts for the limit of what is compared.
+#[test]
+fn many_statements_that_cannot_conflict_are_not_too_many() {
+    let mut project = Project::new("compile-apart");
+    let mut nodes = vec![node("REQ", "requirement", json!({}))];
+    let mut relations = Vec::new();
+    for number in 0..=MAX_MANDATORY + 46 {
+        // Most speak of something of their own, and some name no topic at all.
+        let payload = if number < 46 {
+            json!({"value": number})
+        } else {
+            json!({"topic": format!("t{number}"), "value": number})
+        };
+        let id = format!("N{number}");
+        nodes.push(node(&id, "decision", json!({"payload": payload})));
+        relations.push(relation("REQ", "depends_on", &id));
+    }
+    project.import(&nodes, &relations);
+    let task = project.task(&["REQ"]);
+    let context = project.compile(&task, json!({}));
+    assert_eq!(context["conflicts"], json!([]));
+}
+
 #[test]
 fn there_is_a_limit_to_what_can_be_mandatory() {
     let mut project = Project::new("compile-limit");
@@ -1062,7 +1433,8 @@ fn an_agent_compiles_the_context_of_its_task() {
     check(context);
     assert_eq!(whys(context, &requirement), json!(["requirement"]));
     let blocked = item(context, &constraint).expect("the constraint");
-    assert_eq!(blocked["blocked"], json!(["stale"]));
+    let reasons = json!(["stale", "unapproved_obligation"]);
+    assert_eq!(blocked["blocked"], reasons);
     let forced = json!({"task_id": task, "role": ROLE, "budget": 100});
     let refused = tool("compile_context", forced);
     assert_eq!(refused["isError"], true);

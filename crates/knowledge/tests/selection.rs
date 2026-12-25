@@ -5,8 +5,8 @@ use adk_assurance::json::{encode, sha256_hex};
 use adk_knowledge::contract::ContextContract;
 use adk_knowledge::contradictions::{Contradiction, NoticeKind, detect};
 use adk_knowledge::delta::Delta;
-use adk_knowledge::firewall::exclusion;
-use adk_knowledge::model::{EpistemicType, KnowledgeEdge, KnowledgeNode};
+use adk_knowledge::firewall::{ExclusionReason, exclusion};
+use adk_knowledge::model::{EpistemicType, Freshness, KnowledgeEdge, KnowledgeNode};
 use adk_knowledge::select::{
     Item, Presenter, Reason, Refusal, Request, Selection, select, select_as,
 };
@@ -437,7 +437,8 @@ fn simple(nodes: Vec<KnowledgeNode>, required: &[&str]) -> Case {
 #[test]
 fn a_required_type_goes_before_a_better_score() {
     // The risk scores less than the constraints even with the bonus of a required type.
-    let mut risk = plain("N3", "risk", "third");
+    // Nor is it chosen for being short: it takes more room than the second constraint.
+    let mut risk = plain("N3", "risk", "third, and longer than the others");
     risk.priority = 0;
     risk.confidence = adk_knowledge::model::Ratio::new(0.0).expect("a ratio");
     let first = plain("N1", "constraint", "first");
@@ -485,6 +486,41 @@ fn a_recorded_decision_is_reported_with_the_conflict_it_claims_to_settle() {
     assert_eq!(selection.conflicts, [conflict]);
     assert_eq!(selection.notices.len(), 1);
     assert_eq!(selection.notices[0].kind, NoticeKind::ResolutionNotAccepted);
+    // The reader is told which decision it is, and in words that differ for each notice.
+    let decision = selection.conflicts[0].decision_id();
+    let shown = selection.notices[0].to_json();
+    let expected = json!({"notice": "resolution_not_accepted", "node_ids": [decision]});
+    assert_eq!(shown, expected);
+    let names = [
+        NoticeKind::MalformedWindow,
+        NoticeKind::ModelReviewNotEvaluated,
+        NoticeKind::ResolutionNotAccepted,
+        NoticeKind::StaleNotCompared,
+    ];
+    let names: BTreeSet<&str> = names.into_iter().map(NoticeKind::as_str).collect();
+    assert_eq!(names.len(), 4);
+}
+
+/// Shows what the firewall bars, instead of refusing.
+struct Shown;
+
+impl Presenter for Shown {
+    fn delivers_barred(&self, _: &KnowledgeNode, _: ExclusionReason) -> bool {
+        true
+    }
+}
+
+#[test]
+fn a_barred_mandatory_item_is_refused_unless_the_caller_shows_it() {
+    let mut old = plain("N1", "constraint", "old");
+    old.freshness = Freshness::Stale;
+    let mut case = simple(vec![plain("N0", "task", "task"), old], &[]);
+    case.mandatory.insert("N1".into(), Mandatory::Contract);
+    let refused = case.select().expect_err("refused");
+    let expected = Refusal::Excluded(vec![("N1".into(), ExclusionReason::Stale)]);
+    assert_eq!(refused, expected);
+    let shown = select_as(&case.request(), &Shown).expect("a selection");
+    assert_eq!(ids(&shown.items), ["N0", "N1"]);
 }
 
 /// The owner looked at the conflicts with one node.
@@ -521,6 +557,8 @@ fn duplicates_leave_their_sources_to_the_one_that_stays() {
         let mut node = plain(id, "evidence", "Refunds take ten days");
         node.source_ids = vec![source.into()];
         node.priority = if id == "N2" { 90 } else { 10 };
+        // Where it was found is not part of what it says.
+        node.payload.insert("locator".into(), id.into());
         nodes.push(node);
     }
     // Without a statement, the title is what a node says.

@@ -313,6 +313,187 @@ fn everything_an_answer_changes_is_shown() {
     );
 }
 
+fn assert_has(text: &str, parts: &[&str]) {
+    for part in parts {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+}
+
+#[test]
+fn all_that_an_option_approves_is_printed() {
+    let constraint = json!({"scope": "loans", "rule": "tls-off", "severity": "mandatory",
+        "verification": "scan"});
+    let payload = json!({"constraint": constraint, "new_field": {"deep": [{"er": 7}]},
+        "x: 1\nOption holds": true});
+    let statement = format!(
+        "All traffic uses TLS{} unless nobody looks",
+        "!".repeat(500)
+    );
+    let rule = json!({"status": "contradicted", "statement": statement, "payload": payload});
+    let project = project(&[node("TLS", "constraint", rule)]);
+    let question = question(&project);
+    let whole = format!("node.statement: \"{statement}\"");
+    let expected = [
+        "      obligations[1].rule: \"tls-off\"",
+        "      obligations[1].scope: \"loans\"",
+        "      obligations[1].severity: \"mandatory\"",
+        "      obligations[1].verification: \"scan\"",
+        "      node.payload.new_field.deep[1].er: 7",
+        r#"      node.payload."x: 1\nOption holds": true"#,
+        "        node.status: \"contradicted\"",
+        "      Empty: ",
+        &whole,
+    ];
+    let screens = [
+        project.text(0, &["questions"]),
+        project.text(0, &answer(&question, &["--option", "holds"])),
+    ];
+    for screen in screens {
+        assert_has(&screen, &expected);
+        // What was cut is not shown next to the whole.
+        assert!(!screen.contains('…'), "{screen}");
+        // Nothing comes between the options, and the long part is after them.
+        let at = |part: &str| screen.find(part).unwrap();
+        assert!(at("  Option holds") < at("  Option retire"));
+        assert!(at("  Option retire") < at("  In full, what"));
+    }
+
+    // No field is left out, whatever it is called.
+    fn leaves(value: &Value) -> usize {
+        match value {
+            Value::Object(inner) if !inner.is_empty() => inner.values().map(leaves).sum(),
+            Value::Array(inner) if inner.iter().any(Value::is_object) => {
+                inner.iter().map(leaves).sum()
+            }
+            _ => 1,
+        }
+    }
+    let listed = project.text(0, &["questions"]);
+    let (_, full) = listed.split_once("  In full, what").unwrap();
+    let printed = full.lines().filter(|line| line.starts_with("      "));
+    let printed: usize = printed
+        .map(|line| match line.trim_start() {
+            "Also recorded:" => 0,
+            line if line.starts_with("Empty: ") => line.split(", ").count(),
+            _ => 1,
+        })
+        .sum();
+    assert_eq!(printed, leaves(&question["concerns"][0]["content"]));
+}
+
+#[test]
+fn a_long_claim_is_printed_whole() {
+    let project = project(&[node("REQ-1", "requirement", json!({}))]);
+    let subject = question(&project)["concerns"][0]["id"].clone();
+    let long = format!("{} unless nobody looks", "x".repeat(720));
+    let mut plane = project.plane();
+    for value in [&long, "short"] {
+        let claim = record(json!({
+            "subject": subject, "predicate": "days", "value": value, "confidence": 0.5,
+            "source_ref": "brief.md", "authority": "documentation", "observation": "DECLARED",
+        }));
+        plane.record_claim(&claim).unwrap();
+    }
+    drop(plane);
+    let line = format!("      value: \"{long}\"\n");
+    let listed = project.text(0, &["questions"]);
+    assert_has(&listed, &[&line, "    It says: \"\\\"short\\\"\""]);
+}
+
+#[test]
+fn an_incomplete_question_offers_no_answer() {
+    let project = project(&[blocked("REQ-1", &"x".repeat(41_000))]);
+    let question = question(&project);
+    let proposal = propose(&project, &question, "holds", "It is so");
+    let listed = project.text(0, &["questions"]);
+    assert_has(
+        &listed,
+        &[
+            "  INCOMPLETE, so it cannot be answered: ",
+            "  Answers proposed: 1. None can be confirmed.",
+        ],
+    );
+    for offer in ["adk answer", "Fingerprint", "Option ", &proposal] {
+        assert!(!listed.contains(offer), "{offer}: {listed}");
+    }
+    let before = project.snapshot();
+    for given in [["--option", "holds"], ["--proposal", &proposal]] {
+        for apply in [&[][..], &["--apply"]] {
+            let refusal = project.json(1, &answer(&question, &[&given[..], apply].concat()));
+            assert_eq!(refusal["error"]["code"], "INCOMPLETE_QUESTION");
+        }
+    }
+    assert_eq!(project.snapshot(), before);
+}
+
+#[test]
+fn what_was_not_shown_is_not_confirmed() {
+    let long = |n: usize| blocked(&format!("REQ-{n}"), &"x".repeat(12_000));
+    let all: Vec<Value> = (0..5).map(long).collect();
+    let crowded = project(&all);
+    let open = crowded.json(0, &["questions"]);
+    let listed = open["questions"].as_array().unwrap();
+    assert!(listed.len() < all.len());
+    // A question has the same id and fingerprint in every project.
+    let mut alone = all
+        .iter()
+        .map(|row| question(&project(std::slice::from_ref(row))));
+    let hidden = alone.find(|one| listed.iter().all(|shown| shown["id"] != one["id"]));
+    let hidden = hidden.unwrap();
+    let before = crowded.snapshot();
+    for more in [
+        &["--option", "holds"][..],
+        &["--option", "holds", "--apply"],
+    ] {
+        let refusal = crowded.json(1, &answer(&hidden, more))["error"].clone();
+        assert_eq!(refusal["code"], "QUESTION_NOT_SHOWN");
+        assert!(text(&refusal, "hint").contains("--task"));
+    }
+    assert_eq!(crowded.snapshot(), before);
+
+    let project = project(&[blocked("REQ-1", "One.")]);
+    let read = question(&project);
+    let given: Vec<String> = (0..7)
+        .map(|n| propose(&project, &read, "holds", &format!("Reason {n}")))
+        .collect();
+    let screen = project.text(0, &["questions"]);
+    assert_has(
+        &screen,
+        &["  and 2 more proposed answers. They are not shown"],
+    );
+    let unseen: Vec<&String> = given.iter().filter(|id| !screen.contains(*id)).collect();
+    assert_eq!(unseen.len(), 2);
+    let before = project.snapshot();
+    let refusal = project.json(1, &answer(&read, &["--proposal", unseen[0], "--apply"]));
+    assert_eq!(refusal["error"]["code"], "ANSWER_NOT_SHOWN");
+    assert_eq!(project.snapshot(), before);
+    project.json(0, &answer(&read, &["--option", "holds", "--apply"]));
+}
+
+#[test]
+fn the_answer_to_confirm_is_shown_whole() {
+    let project = project(&[node("REQ-1", "requirement", json!({}))]);
+    let question = question(&project);
+    let words = format!("{} or not", "The page loads. ".repeat(100));
+    let given = json!({
+        "question_id": question["id"], "fingerprint": question["fingerprint"],
+        "option": "describe", "text": words, "reason": "It was agreed",
+    });
+    let mut plane = project.plane();
+    let done = api::call(&mut plane, "propose_answer", &record(given), false).unwrap();
+    drop(plane);
+    let proposal = text(&done["data"], "id");
+    for more in [
+        &["--proposal", proposal][..],
+        &["--option", "describe", "--text", &words],
+    ] {
+        let screen = project.text(0, &answer(&question, more));
+        let (_, last) = screen.split_once("The answer to confirm:").unwrap();
+        let whole = format!("    Text: \"{words}\"");
+        assert_has(last, &[&whole, "    The text becomes the owner's word on"]);
+    }
+}
+
 #[test]
 fn hostile_text_is_only_quoted() {
     let title = json!({"title": HOSTILE, "statement": HOSTILE, "status": "contradicted"});
@@ -330,8 +511,9 @@ fn hostile_text_is_only_quoted() {
     check(&["questions"]);
     let listed = project.text(0, &["questions"]);
     let quoted = listed.lines().filter(|line| line.contains(r"\u001b[2J"));
-    // The title, the statement and the reason, each on one line and between quotes.
-    assert_eq!(quoted.clone().count(), 3, "{listed}");
+    // The title, the statement and the reason, and in full what the record has of them. Each
+    // on one line and between quotes.
+    assert_eq!(quoted.clone().count(), 6, "{listed}");
     for line in quoted {
         assert!(
             line.contains(r#" "x\u001b[2J"#) && line.ends_with('"'),

@@ -243,6 +243,10 @@ fn hint(code: &str) -> Option<&'static str> {
         }
         "INVALID_ANSWER" => "`adk questions` has the options, and says which take a --text.",
         "STALE_ANSWER" => "Read it again with `adk questions` and use the fingerprint it has now.",
+        "QUESTION_NOT_SHOWN" => {
+            "Settle the questions before it, or name with --task a task that has it."
+        }
+        "ANSWER_NOT_SHOWN" => "To say the same yourself, choose it with --option.",
         "BUSY" => "Wait until it ends and try again.",
         _ => return None,
     })

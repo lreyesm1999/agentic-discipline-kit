@@ -1,8 +1,8 @@
 //! What an import changes in a store, and the transaction that does it.
 
 use super::plan::{
-    CONTEXT_CONTRACT, ENTITY, ImportPlan, Item, RESEARCH_FINDING, RESEARCH_SOURCE, cyclic, loosens,
-    record_id,
+    CONTEXT_CONTRACT, ENTITY, ImportPlan, Item, RESEARCH_FINDING, RESEARCH_SOURCE, Relation,
+    cyclic, loosens, record_id,
 };
 use super::{Finding, MAX_STORED_FINDINGS, Report, Subject};
 use crate::contract::entity_contract;
@@ -12,6 +12,7 @@ use crate::record::{list, record, text, version, with};
 use crate::{Record, Result, Store};
 use adk_assurance::json::{encode, object};
 use adk_knowledge::contract::ContextContract;
+use adk_knowledge::contradictions::MODEL_REVIEW;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -25,6 +26,10 @@ const NOT_CURRENT: [&str; 5] = [
     "needs_revalidation",
     "superseded",
 ];
+
+/// Those that also keep a requirement from being current: a task is not ready on what its
+/// own source does not call settled. Readiness looks only at `stale`, in v2 as well.
+const NOT_SETTLED: [&str; 3] = ["blocked", "ambiguous", "assumption"];
 
 struct Change {
     kind: &'static str,
@@ -216,13 +221,13 @@ fn next(
         let detail = "The export no longer has this relation";
         keep(&name, Subject::Relation, "RELATION_KEPT", detail.into());
     }
+    let content = same.unwrap_or(&item.content);
+    let has = |any: &[&str]| any.iter().any(|blocker| blockers.contains(blocker));
+    let is_stale = has(&NOT_CURRENT) || (is(content, "graph", "requirement") && has(&NOT_SETTLED));
     Ok(with(
-        same.unwrap_or(&item.content),
+        content,
         [
-            (
-                "stale",
-                NOT_CURRENT.iter().any(|b| blockers.contains(b)).into(),
-            ),
+            ("stale", is_stale.into()),
             ("blockers", blockers.into_iter().collect()),
             ("obligations", obligations.into()),
             ("relations", relations),
@@ -304,7 +309,7 @@ fn merge(store: &Store, plan: &ImportPlan) -> Result<Merge> {
                 report.rejected.push(finding);
                 continue;
             }
-            match linkable(&item.content, &relation.relation, ends[target]) {
+            match linkable(&item.content, relation, ends[target]) {
                 Linkable::Yes => {
                     let relation = relation.relation.clone();
                     let link = (item.record_id.clone(), target.to_owned(), relation);
@@ -355,7 +360,9 @@ enum Linkable {
 }
 
 /// Whether a relation can also be a row of the graph, under the rules `knowledge::link` has.
-fn linkable(source: &Record, relation: &str, target: &Record) -> Linkable {
+fn linkable(source: &Record, relation: &Relation, target: &Record) -> Linkable {
+    let origin = relation.payload.get("origin").and_then(Value::as_str);
+    let relation = relation.relation.as_str();
     let graph = target.get("graph").and_then(Value::as_str);
     if target_graph(relation).is_some_and(|needed| graph != Some(needed)) {
         return Linkable::No(
@@ -367,6 +374,13 @@ fn linkable(source: &Record, relation: &str, target: &Record) -> Linkable {
         return Linkable::No(
             "RESOLUTION_NOT_ACCEPTED",
             "Kept as documentation: only the owner settles a conflict",
+        );
+    }
+    // A row of the graph says only that there is a conflict, and not who thinks so.
+    if relation == "contradicts" && origin == Some(MODEL_REVIEW) {
+        return Linkable::No(
+            "REVIEW_NOT_CONFIRMED",
+            "Kept as documentation: a model proposed this conflict and nobody confirmed it",
         );
     }
     if !source.contains_key("graph") || graph.is_none() {

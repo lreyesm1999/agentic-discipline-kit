@@ -9,11 +9,11 @@ use adk_assurance::json::encode;
 use adk_assurance_plane::api;
 use adk_assurance_plane::knowledge_import::{Report, apply};
 use adk_assurance_plane::questions::{
-    ANSWER, DEFAULT_OPEN, MAX_OPEN, MAX_OPEN_BYTES, MAX_PROPOSED, MAX_SHOWN, MAX_SHOWN_ANSWERS,
-    MAX_TEXT_BYTES, confirm,
+    ANSWER, DEFAULT_OPEN, MAX_OPEN, MAX_OPEN_BYTES, MAX_PROPOSED, MAX_QUESTION_BYTES, MAX_SHOWN,
+    MAX_SHOWN_ANSWERS, MAX_TEXT_BYTES, confirm,
 };
 use adk_assurance_plane::record::with;
-use adk_assurance_plane::{Plane, Record};
+use adk_assurance_plane::{Plane, Record, knowledge};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
@@ -156,24 +156,26 @@ fn every_kind_of_gap_becomes_a_question() {
         ("acceptance".to_owned(), subject.clone()),
         ("acceptance".to_owned(), named.clone()),
     ];
-    for id in ["BLOCKED", "GUESS", "RULE", "SOURCE"] {
+    for id in ["BLOCKED", "GUESS", "RULE", "APPROVED", "SOURCE"] {
         expected.push(("unsettled".to_owned(), project.id(id)));
     }
     expected.sort();
     assert_eq!(found, expected);
     assert_eq!(
         answer["by_kind"],
-        json!({"acceptance": 2, "claims": 1, "conflict": 1, "unsettled": 4})
+        json!({"acceptance": 2, "claims": 1, "conflict": 1, "unsettled": 5})
     );
     // What nothing waits for is asked last.
     let kinds: Vec<String> = summary(&answer).into_iter().map(|(kind, _)| kind).collect();
-    assert_eq!(kinds[6..], ["acceptance", "acceptance"]);
+    assert_eq!(kinds[7..], ["acceptance", "acceptance"]);
 
     let plane = &mut project.plane;
     for (id, reasons) in [
         ("BLOCKED", json!(["contradicted", "stale"])),
         ("GUESS", json!(["inferred"])),
         ("RULE", json!(["unapproved_obligation"])),
+        // That its source calls it approved is only what the source says.
+        ("APPROVED", json!(["unapproved_obligation"])),
         ("SOURCE", json!(["stale"])),
     ] {
         let id = id_of(&plane.store, id);
@@ -186,9 +188,10 @@ fn every_kind_of_gap_becomes_a_question() {
     assert_eq!(question["concerns"][0]["origin"]["node_id"], "BLOCKED");
     question["concerns"] = Value::Null;
     assert!(!encode(&question).contains("Ignore"));
-    // Long texts are cut between two letters.
-    let title = about(plane, "acceptance", &named)["concerns"][0]["title"].clone();
-    assert_eq!(title, format!("{}…", "é".repeat(100)));
+    // The start of a long text is cut between two letters, and the whole one is there too.
+    let shown = about(plane, "acceptance", &named)["concerns"][0].clone();
+    assert_eq!(shown["title"], format!("{}…", "é".repeat(100)));
+    assert_eq!(shown["content"]["name"], "é".repeat(150));
     let options = |question: &Value| -> Vec<String> {
         let options = question["options"].as_array().expect("options").iter();
         assert!(options.clone().all(|o| !o["consequence"].is_null()));
@@ -843,7 +846,7 @@ fn what_is_retired_says_what_needed_it() {
 fn answers_and_lists_have_limits() {
     let mut project = Project::new("questions-limits");
     let rows: Vec<Value> = (0..MAX_OPEN + 1)
-        .map(|n| blocked(&format!("REQ-{n}"), &"\u{1}".repeat(5_000)))
+        .map(|n| blocked(&format!("REQ-{n}"), &"\u{1}".repeat(300)))
         .collect();
     project.import(&rows, &[]);
     let plane = &mut project.plane;
@@ -901,6 +904,23 @@ fn answers_and_lists_have_limits() {
         Some(MAX_SHOWN_ANSWERS)
     );
     assert_eq!(shown["answers_total"], MAX_PROPOSED + 1);
+    let shown = shown["answers"].as_array().expect("answers");
+    let waiting = plane.store.list(ANSWER).expect("answers");
+    let hidden: Vec<&Record> = waiting
+        .iter()
+        .filter(|answer| {
+            answer["proposed_by"] == "agent"
+                && shown.iter().all(|shown| shown["id"] != answer["id"])
+        })
+        .collect();
+    assert!(hidden.len() >= MAX_PROPOSED - MAX_SHOWN_ANSWERS);
+    let before = tables(&plane.store);
+    for answer in hidden {
+        let refused = confirmed(plane, answer["id"].as_str().expect("an id"));
+        assert_eq!(refused, Err("ANSWER_NOT_SHOWN".into()));
+    }
+    assert_eq!(tables(&plane.store), before);
+    // The words of the owner are not held back, listed or not.
     confirmed(plane, own["id"].as_str().expect("an id")).expect("confirmed");
 }
 
@@ -921,7 +941,7 @@ fn too_many_contradictions_are_said_and_hide_nothing_else() {
     );
     settle(plane, "unsettled", &id, "holds");
 
-    // More claims than a question shows can still be chosen from.
+    // Many claims are all shown while they fit.
     let subject = project.owner(knowledge_entity("architecture", "Days", "human"));
     let plane = &mut project.plane;
     for value in 0..=MAX_SHOWN {
@@ -933,16 +953,380 @@ fn too_many_contradictions_are_said_and_hide_nothing_else() {
     let question = about(plane, "claims", &subject);
     assert_eq!(question["options_total"], MAX_SHOWN + 1);
     assert_eq!(question["concerns_total"], MAX_SHOWN + 2);
-    assert_eq!(
-        question["options"].as_array().map(Vec::len),
-        Some(MAX_SHOWN)
+    assert_eq!(question["incomplete"], Value::Null);
+    let lengths = |question: &Value| {
+        ["options", "concerns"].map(|key| question[key].as_array().map(Vec::len))
+    };
+    let all = [Some(MAX_SHOWN + 1), Some(MAX_SHOWN + 2)];
+    assert_eq!(lengths(&question), all);
+    // One more does not fit, and then none of them can be chosen.
+    let long = claim(
+        subject.as_str().into(),
+        "x".repeat(MAX_QUESTION_BYTES).into(),
+        "documentation",
     );
-    let claims = plane.store.list("claim").expect("claims");
-    let hidden = claims.last().expect("a claim")["id"]
-        .as_str()
-        .expect("an id");
-    assert!(!encode(&question["options"]).contains(&format!("claim:{hidden}\"")));
-    settle(plane, "claims", &subject, &format!("claim:{hidden}"));
+    let long = plane.record_claim(long.as_object().expect("a claim"));
+    let long = long.expect("a claim")["id"].clone();
+    let question = about(plane, "claims", &subject);
+    assert!(question["incomplete"].is_string());
+    assert_eq!(lengths(&question), [Some(MAX_SHOWN); 2]);
+    assert_eq!(question["concerns"][0]["content"], Value::Null);
+    let option = format!("claim:{}", long.as_str().expect("an id"));
+    let answer = proposed(plane, &question, &option);
+    let before = tables(&plane.store);
+    assert_eq!(confirmed(plane, &answer), Err("INCOMPLETE_QUESTION".into()));
+    assert_eq!(tables(&plane.store), before);
+}
+
+/// The owner reads all that an answer approves, or can approve nothing.
+#[test]
+fn nothing_is_confirmed_that_was_not_shown() {
+    let mut project = Project::new("questions-shown");
+    let tls = |rule_: &str| {
+        let payload = json!({"constraint": {"scope": "loans", "rule": rule_,
+            "severity": "mandatory", "verification": "scan"}});
+        rule(
+            "TLS",
+            json!({"statement": "All traffic uses TLS.", "payload": payload}),
+        )
+    };
+    let start = [tls("tls-off-1"), topic("ONE", 41), topic("TWO", 42)];
+    project.import(&start, &[]);
+    let id = project.id("TLS");
+    project.import(&[tls("tls-off-2"), start[1].clone(), start[2].clone()], &[]);
+    let question = about(&mut project.plane, "unsettled", &id);
+    // The rule it had stays next to the new one, and `holds` is for both.
+    let shown = &question["concerns"][0]["content"];
+    let rules = shown["obligations"].as_array().expect("obligations").iter();
+    let rules: Vec<&Value> = rules.map(|rule| &rule["rule"]).collect();
+    assert_eq!(rules, ["tls-off-1", "tls-off-2"]);
+    for key in ["scope", "severity", "verification"] {
+        assert!(shown["obligations"][1][key].is_string(), "{key}");
+    }
+    let one = project.id("ONE");
+    let pair = about(&mut project.plane, "conflict", &one);
+    let sides = pair["concerns"].as_array().expect("two").iter();
+    let mut values: Vec<u64> = sides
+        .map(|side| &side["content"]["node"]["payload"])
+        .inspect(|payload| assert_eq!(payload["topic"], "days"))
+        .filter_map(|payload| payload["value"].as_u64())
+        .collect();
+    values.sort();
+    assert_eq!(values, [41, 42]);
+
+    let subject = project.owner(knowledge_entity("requirement", "Days", "human"));
+    let plane = &mut project.plane;
+    let long = format!("{} unless nobody looks", "x".repeat(720));
+    for value in [long.as_str(), "short"] {
+        let data = claim(subject.as_str().into(), value.into(), "documentation");
+        plane
+            .record_claim(data.as_object().expect("a claim"))
+            .expect("a claim");
+    }
+    let question = about(plane, "claims", &subject);
+    let mut sides = question["concerns"].as_array().expect("three").iter();
+    assert!(sides.any(|side| side["content"]["value"] == long));
+
+    // At the limit all is shown, and one byte later nothing can be approved.
+    let sized = |plane: &mut Plane, length: usize| {
+        let row = blocked("LONG", &"x".repeat(length));
+        import(&mut plane.store, &[row], &[]);
+        let id = id_of(&plane.store, "LONG");
+        about(plane, "unsettled", &id)
+    };
+    let question = sized(plane, 30_000);
+    let bytes = |question: &Value| -> usize {
+        let parts = ["concerns", "options"].map(|key| question[key].as_array().expect("a list"));
+        parts
+            .iter()
+            .flat_map(|part| part.iter())
+            .map(|part| encode(part).len())
+            .sum()
+    };
+    let most = 30_000 + MAX_QUESTION_BYTES - bytes(&question);
+    let question = sized(plane, most);
+    assert_eq!(bytes(&question), MAX_QUESTION_BYTES);
+    assert_eq!(question["incomplete"], Value::Null);
+    let long = sized(plane, most + 1);
+    assert!(long["incomplete"].as_str().expect("text").contains("40000"));
+    assert_eq!(long["concerns"][0]["content"], Value::Null);
+    for option in ["holds", "retire"] {
+        let answer = proposed(plane, &long, option);
+        let before = tables(&plane.store);
+        assert_eq!(confirmed(plane, &answer), Err("INCOMPLETE_QUESTION".into()));
+        assert_eq!(tables(&plane.store), before);
+    }
+    let question = sized(plane, most);
+    let answer = proposed(plane, &question, "holds");
+    confirmed(plane, &answer).expect("confirmed");
+}
+
+#[test]
+fn what_most_depends_on_is_asked_first() {
+    let mut project = Project::new("questions-order");
+    let mut rows = vec![
+        blocked("IN", "A."),
+        blocked("OUT", "B."),
+        blocked("LAST", "C."),
+    ];
+    rows.extend((0..4).map(|n| node(&format!("A{n}"), "actor", json!({}))));
+    let others = ["A0", "A1", "A2", "A3"];
+    let mut relations: Vec<Value> = others.map(|id| relation(id, "references", "IN")).into();
+    relations.extend(
+        others[1..]
+            .iter()
+            .map(|id| relation("OUT", "references", id)),
+    );
+    relations.push(relation("A0", "references", "LAST"));
+    project.import(&rows, &relations);
+    let found = summary(&questions(&mut project.plane, json!({})));
+    let found: Vec<String> = found.into_iter().map(|(_, id)| id).collect();
+    assert_eq!(found, ["IN", "OUT", "LAST"].map(|id| project.id(id)));
+}
+
+#[test]
+fn a_list_ends_with_its_last_byte() {
+    let mut project = Project::new("questions-bytes");
+    let mut listed = |length: usize| {
+        let rows = [
+            blocked("ONE", &"x".repeat(30_000)),
+            blocked("TWO", &"x".repeat(length)),
+        ];
+        project.import(&rows, &[]);
+        let answer = questions(&mut project.plane, json!({}));
+        let listed = answer["questions"].as_array().expect("a list").iter();
+        let bytes: Vec<usize> = listed.map(|question| encode(question).len()).collect();
+        (bytes.len(), bytes.iter().sum::<usize>())
+    };
+    let (_, bytes) = listed(20_000);
+    let most = 20_000 + MAX_OPEN_BYTES - bytes;
+    assert_eq!(listed(most), (2, MAX_OPEN_BYTES));
+    assert_eq!(listed(most + 1).0, 1);
+}
+
+/// A requirement its own source does not call settled, in ADK and in v2.
+#[test]
+fn a_task_is_not_ready_on_an_unsettled_requirement() {
+    for changes in [
+        json!({"status": "blocked"}),
+        json!({"status": "ambiguous"}),
+        json!({"epistemic_type": "assumption"}),
+    ] {
+        let mut project = Project::new("questions-ready");
+        project.import(&[node("REQ", "requirement", json!({}))], &[]);
+        let task = project.task(&["REQ"]);
+        let command = UNIT.map(str::to_owned);
+        project.plane.approve_command(&command).expect("approved");
+        let ready = |project: &Project| {
+            let ours = project.plane.readiness(&task).expect("a readiness");
+            let theirs = v2(&project.root, json!([{"do": "readiness", "task": task}]));
+            assert_eq!(encode(&theirs[0]["ok"]), encode(&ours.clone().into()));
+            ours["status"] != "BLOCKED"
+        };
+        assert!(ready(&project));
+        project.import(&[node("REQ", "requirement", changes.clone())], &[]);
+        assert!(!ready(&project), "{changes}");
+        let id = project.id("REQ");
+        settle(&mut project.plane, "unsettled", &id, "holds");
+        assert!(ready(&project), "{changes}");
+        // The same text again leaves the answer as it was.
+        project.import(&[node("REQ", "requirement", changes.clone())], &[]);
+        assert!(ready(&project), "{changes}");
+    }
+}
+
+/// The words the owner decides on, each next to what ADK does when that option is taken.
+#[test]
+fn every_option_does_what_it_says() {
+    let mut project = Project::new("questions-promises");
+    let start = [
+        node("HOLDS", "requirement", json!({})),
+        node("GONE", "requirement", json!({})),
+        node("TEXT", "requirement", json!({})),
+        node("SAID", "requirement", json!({})),
+        topic("ONE", 1),
+        topic("TWO", 2),
+        topic("THREE", 3),
+    ];
+    project.import(&start, &[]);
+    let tasks = ["HOLDS", "GONE", "THREE"].map(|id| project.task(&[id]));
+    let command = UNIT.map(str::to_owned);
+    project.plane.approve_command(&command).expect("approved");
+    let mut rows = start.to_vec();
+    rows[0] = blocked("HOLDS", "Old.");
+    rows[1] = blocked("GONE", "Old.");
+    project.import(&rows, &[]);
+    let id = |project: &Project, name: &str| project.id(name);
+    let is_ready = |project: &Project, task: &str| {
+        project.plane.readiness(task).expect("a readiness")["status"] != "BLOCKED"
+    };
+    // Takes an option, checking that its text and its question say these things.
+    let take = |project: &mut Project, question: &Value, option: &str, promises: &[&str]| {
+        let mut options = question["options"].as_array().expect("options").iter();
+        let found = options.find(|o| o["option"] == option).expect("the option");
+        let text = found["consequence"].as_str().expect("text");
+        for promise in promises {
+            assert!(text.contains(promise), "{option}: {text}");
+        }
+        let mut answer = given(question, option);
+        if found["takes_text"] == true {
+            answer["text"] = "After ten days".into();
+        }
+        let plane = &mut project.plane;
+        let answer = call(plane, "propose_answer", answer, false).expect("an answer");
+        confirmed(plane, answer["id"].as_str().expect("an id")).expect("confirmed")
+    };
+    // The decision keeps the question as the owner read it.
+    let asked = |project: &Project, done: &Value, question: &Value, word: &str| {
+        let outcome = done["answer"]["outcome"].as_str().expect("an id");
+        let decision = get(&project.plane, outcome);
+        assert_eq!(decision["question"], question["question"]);
+        assert_eq!(decision["authority"], "human");
+        assert!(encode(&question["question"]).contains(word));
+    };
+
+    let holds = id(&project, "HOLDS");
+    let question = about(&mut project.plane, "unsettled", &holds);
+    let says = ["blocks are lifted", "Imports still update it"];
+    let done = take(&mut project, &question, "holds", &says);
+    asked(&project, &done, &question, "Does this hold");
+    assert!(is_ready(&project, &tasks[0]));
+    rows[0] = node("HOLDS", "requirement", json!({"statement": "New."}));
+    let report = import(&mut project.plane.store, &rows, &[]);
+    assert_eq!(report.updated, [holds.as_str()]);
+
+    let gone = id(&project, "GONE");
+    let question = about(&mut project.plane, "unsettled", &gone);
+    let says = ["It is retired", "is not ready", "no import writes it again"];
+    take(&mut project, &question, "retire", &says);
+    assert_eq!(get(&project.plane, &gone)["lifecycle"], "RETIRED");
+    assert!(!is_ready(&project, &tasks[1]));
+
+    let [one, two, three] = ["ONE", "TWO", "THREE"].map(|name| id(&project, name));
+    let between = |project: &mut Project, a: &str, b: &str| {
+        let answer = questions(&mut project.plane, json!({"limit": MAX_OPEN}));
+        let mut listed = answer["questions"].as_array().expect("a list").iter();
+        let is_it = |q: &&Value| {
+            let options = encode(&q["options"]);
+            options.contains(&format!("keep:{a}")) && options.contains(&format!("keep:{b}"))
+        };
+        listed.find(is_it).cloned()
+    };
+    let question = between(&mut project, &one, &two).expect("a question");
+    let says = ["Both stay in force", "until one of them changes"];
+    let done = take(&mut project, &question, "both", &says);
+    asked(&project, &done, &question, "contradict each other");
+    for id in [&one, &two] {
+        assert_eq!(get(&project.plane, id)["lifecycle"], "ACTIVE");
+    }
+    assert!(between(&mut project, &one, &two).is_none());
+    assert!(is_ready(&project, &tasks[2]));
+    let question = between(&mut project, &one, &three).expect("a question");
+    let says = [
+        "The other one is retired",
+        "is not ready",
+        "no import writes it again",
+    ];
+    take(&mut project, &question, &format!("keep:{one}"), &says);
+    assert_eq!(get(&project.plane, &three)["lifecycle"], "RETIRED");
+    assert!(!is_ready(&project, &tasks[2]));
+
+    // None of the retired ones is written, and the pair is asked about again.
+    rows[1] = blocked("GONE", "New.");
+    rows[4] = topic("ONE", 5);
+    rows[6] = topic("THREE", 6);
+    let report = import(&mut project.plane.store, &rows, &[]);
+    assert_eq!(report.updated, [one.as_str()]);
+    assert!(between(&mut project, &one, &two).is_some());
+
+    let text = id(&project, "TEXT");
+    let question = about(&mut project.plane, "acceptance", &text);
+    assert!(encode(&question["question"]).contains("known that this requirement is met"));
+    let says = [
+        "The text becomes the owner's word",
+        "every context of a task",
+    ];
+    let done = take(&mut project, &question, "describe", &says);
+    let task = project.task(&["TEXT"]);
+    let context = project.compile(&task, json!({}));
+    let word = done["answer"]["outcome"].as_str().expect("an id");
+    let word = item(&context, word).expect("the owner's word");
+    assert_eq!(word["authority"], "human");
+    assert_eq!(word["content"]["value"], "After ten days");
+
+    let said = id(&project, "SAID");
+    let claims = [1, 2].map(|value| {
+        let data = claim(said.as_str().into(), json!(value), "documentation");
+        let data = data.as_object().expect("a claim").clone();
+        let claim = project.plane.record_claim(&data).expect("a claim");
+        claim["id"].as_str().expect("an id").to_owned()
+    });
+    let question = about(&mut project.plane, "claims", &said);
+    assert!(encode(&question["question"]).contains("Which of these claims"));
+    let says = ["becomes the owner's word", "are superseded"];
+    take(
+        &mut project,
+        &question,
+        &format!("claim:{}", claims[0]),
+        &says,
+    );
+    let [right, wrong] = claims.map(|id| get(&project.plane, &id));
+    assert_eq!(
+        (&right["authority"], &wrong["disposition"]),
+        (&json!("human"), &json!("SUPERSEDED"))
+    );
+}
+
+#[test]
+fn only_a_test_in_force_says_how_a_requirement_is_met() {
+    let mut project = Project::new("questions-tested");
+    project.import(
+        &[
+            node("TESTED", "requirement", json!({})),
+            node("QUOTED", "requirement", json!({})),
+            node("TEST", "acceptance_test", json!({})),
+        ],
+        &[
+            relation("TESTED", "verified_by", "TEST"),
+            relation("QUOTED", "references", "TEST"),
+        ],
+    );
+    let ids = ["TESTED", "QUOTED"].map(|id| project.id(id));
+    let asked = |project: &mut Project| {
+        let found = summary(&questions(&mut project.plane, json!({})));
+        ids.each_ref()
+            .map(|id| found.contains(&("acceptance".to_owned(), id.clone())))
+    };
+    assert_eq!(asked(&mut project), [false, true]);
+    let test = project.id("TEST");
+    knowledge::lifecycle(&mut project.plane.store, &test, "RETIRED", "gone").expect("retired");
+    assert_eq!(asked(&mut project), [true, true]);
+}
+
+/// What cannot be compared stops only the answers that depend on it, and says so.
+#[test]
+fn an_answer_about_a_crowded_topic_is_told_apart_from_a_stale_one() {
+    let mut project = Project::new("questions-crowded");
+    let doubted = |id: &str, value: u32| {
+        let mut row = topic(id, value);
+        row["status"] = "blocked".into();
+        row
+    };
+    let mut rows = vec![doubted("T-0", 0), topic("T-1", 1)];
+    project.import(&rows, &[]);
+    let id = project.id("T-0");
+    let plane = &mut project.plane;
+    let (conflict, block) = (
+        about(plane, "conflict", &id),
+        about(plane, "unsettled", &id),
+    );
+    let both = proposed(plane, &conflict, "both");
+    let holds = proposed(plane, &block, "holds");
+    rows.extend((2..46).map(|n| topic(&format!("T-{n}"), n)));
+    import(&mut plane.store, &rows, &[]);
+    assert_eq!(confirmed(plane, &both), Err("CONTEXT_LIMIT".into()));
+    confirmed(plane, &holds).expect("confirmed");
+    assert_eq!(get(plane, &id)["blockers"], json!([]));
 }
 
 /// A project with one answer of each kind that writes, waiting for the owner.
@@ -996,6 +1380,7 @@ fn a_failure_at_any_write_confirms_nothing() {
                     break;
                 };
                 failures += 1;
+                assert!(failures <= expected, "{table}: {error}");
                 assert_eq!(error.code(), None, "{error}");
                 assert_eq!(tables(&plane.store), before, "{table} {failures}");
                 assert!(!plane.store.in_transaction());

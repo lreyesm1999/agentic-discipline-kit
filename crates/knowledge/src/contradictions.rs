@@ -14,6 +14,9 @@ use std::collections::{BTreeMap, BTreeSet};
 /// How far from a conflict a task or acceptance test still counts as affected.
 const AFFECTED_DEPTH: usize = 3;
 
+/// The `payload.origin` of a `contradicts` relation a model proposed and nobody confirmed.
+pub const MODEL_REVIEW: &str = "semantic_conflict_review";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ConflictKind {
     /// Two values for one topic.
@@ -208,7 +211,7 @@ pub fn detect(nodes: &[KnowledgeNode], edges: &[KnowledgeEdge]) -> Result<Detect
             continue;
         };
         let origin = edge.payload.get("origin").and_then(Value::as_str);
-        if origin == Some("semantic_conflict_review") {
+        if origin == Some(MODEL_REVIEW) {
             let kind = NoticeKind::ModelReviewNotEvaluated;
             notices.insert(notice(kind, [&left.id, &right.id]));
         } else if compared(&[*left, *right], &mut notices).len() == 2 {
@@ -256,9 +259,9 @@ fn overlapping<'a>(group: &[&'a KnowledgeNode]) -> Vec<(&'a KnowledgeNode, &'a K
     let windows: Vec<Window> = group.iter().map(|n| Window::of(&n.payload)).collect();
     let mut pairs = Vec::new();
     for (i, left) in group.iter().enumerate() {
-        for (j, right) in group.iter().enumerate().skip(i + 1) {
+        for (j, right) in group.iter().enumerate().take(i) {
             if windows[i].overlaps(&windows[j]) {
-                pairs.push((*left, *right));
+                pairs.push((*right, *left));
             }
         }
     }

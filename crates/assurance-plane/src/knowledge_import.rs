@@ -27,7 +27,7 @@ use adk_assurance::json::object;
 use adk_assurance::paths::relative_path;
 use adk_assurance::secrets::looks_secret;
 use serde_json::Value;
-use std::fs::{self, File};
+use std::fs::{self, File, Metadata};
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
@@ -131,26 +131,27 @@ impl Export {
 
 const NOT_A_FOLDER: &str = "The export must be a folder of the project, not a link";
 
-/// Whether there is a real folder at `path`; a link to one is not.
-fn is_folder(path: &Path) -> Result<bool> {
+/// What there is at `path`, a link itself and not where it leads. Not being able to look is
+/// not the same as finding nothing.
+fn look(path: &Path) -> Result<Option<Metadata>> {
     match fs::symlink_metadata(path) {
-        Ok(data) => Ok(data.is_dir()),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Ok(data) => Ok(Some(data)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),
     }
 }
 
+/// Whether there is a real folder at `path`; a link to one is not.
+fn is_folder(path: &Path) -> Result<bool> {
+    Ok(look(path)?.is_some_and(|data| data.is_dir()))
+}
+
 fn read_text(path: &Path) -> Result<String> {
-    let data = match fs::symlink_metadata(path) {
-        Err(error) if error.kind() == ErrorKind::NotFound => {
-            return Err(ControlError::new(
-                "INVALID_EXPORT",
-                format!("The export needs {MANIFEST}, {NODES} and {RELATIONS}"),
-            )
-            .into());
-        }
-        data => data?,
+    let missing = || {
+        let message = format!("The export needs {MANIFEST}, {NODES} and {RELATIONS}");
+        ControlError::new("INVALID_EXPORT", message)
     };
+    let data = look(path)?.ok_or_else(missing)?;
     require(
         data.is_file(),
         "INVALID_PATH",
@@ -172,7 +173,7 @@ fn read_text(path: &Path) -> Result<String> {
 }
 
 fn read_contracts(folder: &Path) -> Result<Vec<(String, String)>> {
-    if fs::symlink_metadata(folder).is_err_and(|e| e.kind() == ErrorKind::NotFound) {
+    if look(folder)?.is_none() {
         return Ok(Vec::new());
     }
     require(is_folder(folder)?, "INVALID_PATH", NOT_A_FOLDER)?;

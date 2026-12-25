@@ -29,6 +29,20 @@ const FIELDS: [&str; 6] = [
     "state",
 ];
 
+/// What a person decides on, which is printed before the rest of a record. A field that is
+/// not here is printed as well, only later.
+const FIRST: [&str; 9] = [
+    "name",
+    "statement",
+    "subject",
+    "predicate",
+    "value",
+    "obligations",
+    "node.title",
+    "node.statement",
+    "node.payload",
+];
+
 #[derive(Args)]
 #[command(after_help = "\
 Texts between quotation marks come from the records, not from ADK. An answer that is listed \
@@ -121,16 +135,23 @@ fn describe_open(report: &mut Report, open: &Value) {
         describe(report, question);
     }
     report.line("");
+    if listed.iter().any(|question| !is_incomplete(question)) {
+        report.line(
+            "The owner answers with `adk answer QUESTION --fingerprint FINGERPRINT --option \
+             OPTION --reason REASON`.",
+        );
+    }
     if open["truncated"] == true {
         report.line(format!(
             "Only the first {} are here. Name a task or a larger --limit, up to {MAX_OPEN}.",
             listed.len()
         ));
     }
-    report.line(
-        "The owner answers with `adk answer QUESTION --fingerprint FINGERPRINT --option OPTION \
-         --reason REASON`.",
-    );
+}
+
+/// Whether the plane could not show all that an answer would approve. It confirms none then.
+fn is_incomplete(question: &Value) -> bool {
+    !question["incomplete"].is_null()
 }
 
 fn describe(report: &mut Report, question: &Value) {
@@ -139,10 +160,18 @@ fn describe(report: &mut Report, question: &Value) {
         plain(&question["id"]),
         plain(&question["question"])
     ));
-    report.line(format!(
-        "  Fingerprint: {}",
-        plain(&question["fingerprint"])
-    ));
+    let is_incomplete = is_incomplete(question);
+    if is_incomplete {
+        report.line(format!(
+            "  INCOMPLETE, so it cannot be answered: {}",
+            plain(&question["incomplete"])
+        ));
+    } else {
+        report.line(format!(
+            "  Fingerprint: {}",
+            plain(&question["fingerprint"])
+        ));
+    }
     if !entries(&question["reasons"]).is_empty() {
         report.line(format!("  Reasons: {}", joined(&question["reasons"])));
     }
@@ -152,14 +181,23 @@ fn describe(report: &mut Report, question: &Value) {
             "  About {} {}: {}",
             plain(&record["type"]),
             plain(&record["id"]),
-            record["title"]
+            beginning(record, "title")
         ));
         if record["statement"] != "" {
-            report.line(format!("    It says: {}", record["statement"]));
+            report.line(format!("    It says: {}", beginning(record, "statement")));
         }
         report.line(format!("    {}", standing(record)));
     }
     more(report, concerns.len(), &question["concerns_total"]);
+    if is_incomplete {
+        let waiting = &question["answers_total"];
+        if *waiting != 0 {
+            report.line(format!(
+                "  Answers proposed: {waiting}. None can be confirmed."
+            ));
+        }
+        return;
+    }
     let options = entries(&question["options"]);
     for option in options {
         let text = if option["takes_text"] == true {
@@ -182,7 +220,86 @@ fn describe(report: &mut Report, question: &Value) {
         ));
         describe_answer(report, answer);
     }
-    more(report, answers.len(), &question["answers_total"]);
+    let total = question["answers_total"].as_u64().unwrap_or(0);
+    let hidden = total.saturating_sub(answers.len() as u64);
+    if hidden > 0 {
+        report.line(format!(
+            "  and {hidden} more proposed answers. They are not shown, so they cannot be confirmed"
+        ));
+    }
+    report.line("  In full, what an answer is about:");
+    for record in concerns {
+        let (kind, id) = (plain(&record["type"]), plain(&record["id"]));
+        report.line(format!("    {kind} {id}"));
+        let (mut fields, mut empty) = (Vec::new(), Vec::new());
+        flatten(String::new(), &record["content"], &mut fields, &mut empty);
+        let (first, rest): (Vec<_>, Vec<_>) = fields.into_iter().partition(|(path, _)| {
+            let mut heads = FIRST.iter().filter_map(|head| path.strip_prefix(head));
+            heads.any(|rest| rest.is_empty() || rest.starts_with(['.', '[']))
+        });
+        for (path, value) in first {
+            report.line(format!("      {path}: {value}"));
+        }
+        if !rest.is_empty() {
+            report.line("      Also recorded:");
+        }
+        for (path, value) in rest {
+            report.line(format!("        {path}: {value}"));
+        }
+        if !empty.is_empty() {
+            report.line(format!("      Empty: {}", empty.join(", ")));
+        }
+    }
+}
+
+/// The start of a text of a record. Where the plane cut it, the whole is further down.
+fn beginning(record: &Value, field: &str) -> String {
+    let is_cut = record[field]
+        .as_str()
+        .is_some_and(|text| text.ends_with('…'));
+    if is_cut && !record["content"].is_null() {
+        "a long text, which is in full below".into()
+    } else {
+        record[field].to_string()
+    }
+}
+
+/// Every value inside `value` with the path to it. It knows no field by name, so that a new
+/// one is printed too, and those without a value are at least named.
+fn flatten(
+    path: String,
+    value: &Value,
+    fields: &mut Vec<(String, String)>,
+    empty: &mut Vec<String>,
+) {
+    let below = |step: String| match path.is_empty() {
+        true => step,
+        false => format!("{path}.{step}"),
+    };
+    match value {
+        Value::Object(inner) if !inner.is_empty() => {
+            for (key, value) in inner {
+                // A key can come from outside as well.
+                let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+                let is_plain = !key.is_empty() && key.chars().all(word);
+                let key = if is_plain {
+                    key.clone()
+                } else {
+                    json!(key).to_string()
+                };
+                flatten(below(key), value, fields, empty);
+            }
+        }
+        Value::Array(inner) if inner.iter().any(|item| item.is_object() || item.is_array()) => {
+            for (index, value) in inner.iter().enumerate() {
+                flatten(format!("{path}[{}]", index + 1), value, fields, empty);
+            }
+        }
+        Value::Null => empty.push(path),
+        Value::Object(_) => empty.push(path),
+        Value::Array(inner) if inner.is_empty() => empty.push(path),
+        _ => fields.push((path, value.to_string())),
+    }
 }
 
 fn more(report: &mut Report, shown: usize, total: &Value) {
@@ -248,6 +365,14 @@ fn decide(report: &mut Report, project: &Path, given: &Answer) -> Result<(), Fai
         .collect::<Result<_, StoreError>>()?;
     drop(copy);
 
+    // The plane lists only so many questions. The owner has not seen the content of the rest.
+    let question = question.ok_or_else(|| Failure {
+        code: "QUESTION_NOT_SHOWN",
+        message: format!(
+            "{} is not among the first questions, so what an answer approves cannot be shown",
+            given.question
+        ),
+    })?;
     let mut answer = rehearsed["answer"].clone();
     if given.apply {
         answer = given.confirm(&mut plane)?["answer"].clone();
@@ -258,16 +383,14 @@ fn decide(report: &mut Report, project: &Path, given: &Answer) -> Result<(), Fai
     }
 
     report.line(format!("Project: {}", project.display()));
-    match question {
-        Some(question) => describe(report, question),
-        None => report.line(format!(
-            "{} is not among the first {MAX_OPEN} questions, so it is not shown here",
-            given.question
-        )),
-    }
+    describe(report, question);
     report.line("");
     report.line("The answer to confirm:");
     describe_answer(report, &answer);
+    let mut options = entries(&question["options"]).iter();
+    if let Some(chosen) = options.find(|option| option["option"] == answer["option"]) {
+        report.line(format!("    {}", plain(&chosen["consequence"])));
+    }
     if given.proposal.is_some() {
         report.line(format!("    Your reason: {}", json!(given.reason)));
     }

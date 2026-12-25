@@ -92,7 +92,7 @@ Rollback consists of stopping use of this executable and retaining its data dire
 
 ## Install skills
 
-A skill is a guidance text for a coding agent. The executable includes the catalogue in [`registry/`](../../registry), so these commands need no checkout, network, Python or Node.js. No skill is active by default, and none has been measured yet.
+A skill is a guidance text for a coding agent. The executable includes the catalogue in [`registry/`](../../registry), so these commands need no checkout, network, Python or Node.js. None is installed unless you ask for it, and none has been measured yet.
 
 ```sh
 adk skills list merge conflicts
@@ -116,6 +116,18 @@ adk skills status
 | `licenses` | Print the licences and notices of the catalogue |
 
 `install`, `update`, `uninstall` and `rollback` only print their plan. Add `--apply` to carry it out. `recover` and `forget-history` act at once. All commands take `--project DIR`, by default the current directory, and `--json`, which prints one object with `format` 1 on standard output, errors included.
+
+Installing a skill puts it where agents look, and most agents start a skill on their own when it seems to fit. The included skills carry the two switches that agents document against this: `disable-model-invocation: true` in `SKILL.md`, for Claude Code and Cursor, and `allow_implicit_invocation: false` in `agents/openai.yaml`, for Codex. adk checks the files, not what your agent does with them.
+
+| Directory | Read by | Can the included skills start on their own, by the documentation of each agent? |
+| --- | --- | --- |
+| `.claude/skills` | Claude Code, Cursor | Turned off |
+| `.cursor/skills` | Cursor | Turned off |
+| `.agents/skills` | Codex, Cursor, Antigravity | Turned off, except in Antigravity |
+| `.agent/skills` | Antigravity | Yes: Antigravity documents no way to prevent it |
+| Any other | Not known | Not known |
+
+The plan warns about every case that is not turned off, before anything is installed. It judges skills from `--registry` in the same way, by their files. Where it is turned off, a skill starts only when you call it by name, even if another skill mentions it.
 
 Files that you edited, or that adk did not install, are reported as conflicts and never overwritten. An installed skill is only text: adk runs nothing from it, and its conditions of use grant no permission. Manifests have no field for permissions.
 
@@ -172,9 +184,13 @@ adk answer QUESTION_ID --fingerprint FINGERPRINT --option holds --reason "I chec
 adk answer QUESTION_ID --fingerprint FINGERPRINT --proposal ANSWER_ID --reason "I agree" --apply
 ```
 
-`adk questions` changes no record. It lists each question with its reasons, the records it is about, the options with their consequences, and the answers already proposed. Texts between quotation marks come from the records, not from ADK, and the line below them says who stands behind them and where they were written.
+`adk questions` changes no record. It lists each question with its reasons, the records it is about, the options with their consequences, and up to five of the answers already proposed. After them it prints in full what each record says, with every field: the obligations with their rules, the whole text of a claim, the values of a conflict. That is what an option approves, so read it before you answer. Texts between quotation marks come from the records, not from ADK, and each record says who stands behind it and where it was written.
 
-`adk answer` first shows what the answer would do, tried on a temporary copy of the control database. Add `--apply` to confirm it. Choose an option yourself with `--option`, or accept an answer somebody proposed with `--proposal`. An option that says it needs a text takes it with `--text`. The fingerprint identifies the question as you read it: if what it is about changes, the answer is refused with `STALE_ANSWER` and you have to read the question again.
+A question with more than 40,000 bytes is marked `INCOMPLETE`. It is not all shown, so it cannot be answered: shorten the record in its source.
+
+`adk answer` first shows the question again with the same full content, the whole answer and what it would do, tried on a temporary copy of the control database. Add `--apply` to confirm it. Choose an option yourself with `--option`, or accept an answer somebody proposed with `--proposal`. An option that says it needs a text takes it with `--text`. The fingerprint identifies the question as you read it: if what it is about changes, the answer is refused with `STALE_ANSWER` and you have to read the question again.
+
+What was not shown cannot be confirmed. A proposed answer that the question does not list is refused with `ANSWER_NOT_SHOWN`: choose the option yourself instead. A question too far down the list is refused with `QUESTION_NOT_SHOWN`: settle the ones before it, or name a task that has it with `--task`.
 
 **Confirming an answer is the act of the project owner, and it is recorded as theirs.** An agent can propose an answer through the MCP server, but it cannot confirm one there. ADK cannot tell the owner from an agent that runs local commands as them. Do not let an agent run `adk answer --apply` unless the decision is already yours.
 
