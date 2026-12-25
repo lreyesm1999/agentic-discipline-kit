@@ -17,7 +17,10 @@ def intelligence_snapshot(root: Path, task_id: str) -> dict[str, Any]:
     if not directory.exists():
         return empty
     if directory.is_symlink() or not directory.is_dir():
-        return {**empty, "reasons": [{"type": "intelligence_invalid", "detail": "handoff directory"}]}
+        return {
+            **empty,
+            "reasons": [{"type": "intelligence_invalid", "detail": "handoff directory"}],
+        }
 
     def read_json(name: str) -> Any:
         path = directory / name
@@ -27,12 +30,19 @@ def intelligence_snapshot(root: Path, task_id: str) -> dict[str, Any]:
 
     try:
         readiness = read_json("readiness.json")
-        if (not isinstance(readiness, dict) or not isinstance(readiness.get("ready"), bool)
-                or not isinstance(readiness.get("blockers"), list)
-                or readiness["ready"] == bool(readiness["blockers"])):
+        if (
+            not isinstance(readiness, dict)
+            or not isinstance(readiness.get("ready"), bool)
+            or not isinstance(readiness.get("blockers"), list)
+            or readiness["ready"] == bool(readiness["blockers"])
+        ):
             raise ValueError("Invalid readiness report")
-        if any(not isinstance(row, dict) or not isinstance(row.get("code"), str)
-               or not isinstance(row.get("id"), str) for row in readiness["blockers"]):
+        if any(
+            not isinstance(row, dict)
+            or not isinstance(row.get("code"), str)
+            or not isinstance(row.get("id"), str)
+            for row in readiness["blockers"]
+        ):
             raise ValueError("Invalid readiness blocker")
         reasons = [
             {"type": "intelligence_blocker", "code": row.get("code"), "id": row.get("id")}
@@ -45,8 +55,11 @@ def intelligence_snapshot(root: Path, task_id: str) -> dict[str, Any]:
             raise ValueError("Invalid task context")
         if context.get("root_id") != task_id:
             raise ValueError("Handoff context belongs to a different task")
-        included_ids = {item["node"].get("id") for item in context["items"]
-                        if isinstance(item, dict) and isinstance(item.get("node"), dict)}
+        included_ids = {
+            item["node"].get("id")
+            for item in context["items"]
+            if isinstance(item, dict) and isinstance(item.get("node"), dict)
+        }
         reasons.extend(
             {"type": "intelligence_blocker", "code": row.get("code"), "id": row.get("id")}
             for row in readiness["blockers"]

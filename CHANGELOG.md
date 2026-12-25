@@ -29,6 +29,11 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
   not start never replaces a working install. Both uninstall too.
 - **`SHA256SUMS` on every release**, covering each asset, written by the release workflow.
 
+### Security
+- **Every change to a protected path is found.** `protected`, `risk`, `integrity` and `hygiene`
+  missed a file whose name Git quotes, such as `specs/ñ.md`, a protected file that was moved
+  somewhere else, and everything when Git was set to show paths without a prefix.
+
 ### Fixed
 - **Work derived from a request can be finished.** Naming a document in the request made it the
   only file the task could change, and one new test file was enough for `work finish` to refuse
