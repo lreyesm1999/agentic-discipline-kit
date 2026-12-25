@@ -70,8 +70,8 @@ class Server:
         if not line:
             raise RuntimeError(f"The server ended while answering {message['method']}")
         response = json.loads(line)
-        if response.get("id") != message["id"]:
-            raise RuntimeError(f"The answer to {message['method']} has another id")
+        if not isinstance(response, dict) or response.get("id") != message["id"]:
+            raise RuntimeError(f"The answer to {message['method']} is not a response to it")
         return response
 
     def close(self) -> None:
