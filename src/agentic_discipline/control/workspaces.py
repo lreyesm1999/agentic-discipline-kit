@@ -221,19 +221,16 @@ def _keep_reviewed_endings(primary: Path, reviewed: Path) -> None:
     the caller to refuse.
     """
     merged, expected = fingerprint(primary), fingerprint(reviewed)
-    restored = []
-    for name in git(primary, ["ls-files", "-z"]).split("\x00"):
-        if name not in merged or name not in expected or merged[name] == expected[name]:
+    tracked = git(primary, ["ls-files", "-z"]).split("\x00")
+    for name in sorted(merged.keys() & expected.keys() & set(tracked)):
+        if merged[name] == expected[name]:
             continue
         content = (reviewed / name).read_bytes()
         found = (primary / name).read_bytes()
         if found.replace(b"\r\n", b"\n") == content.replace(b"\r\n", b"\n"):
             (primary / name).write_bytes(content)
-            restored.append(name)
-    # The index remembers the size Git wrote, and calls any other one a modification.
-    for start in range(0, len(restored), 100):
-        names = restored[start : start + 100]
-        run_git(["--literal-pathspecs", "add", "--", *names], cwd=primary)
+            # The index remembers the size Git wrote, and calls any other one a modification.
+            run_git(["--literal-pathspecs", "add", "--", name], cwd=primary)
 
 
 def merge_workspace(plane: Plane, task_id: str, session: str) -> dict[str, Any]:
