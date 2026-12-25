@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use adk_assurance_plane::{Plane, Record, Store};
+use adk_assurance_plane::{Plane, Record, Store, api};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -282,6 +282,46 @@ fn the_preview_measures_the_rules_as_the_context_does() {
         .unwrap();
     assert!(bytes > 6_000);
     assert_eq!(audit(&project) - without, bytes);
+}
+
+/// An export can call the type of a node anything.
+#[test]
+fn a_measure_counts_what_only_looks_like_the_task() {
+    let project = Project::new();
+    let said = |value: u32| json!({"payload": {"topic": "days", "value": value}});
+    let mut rule = rule("CON-1", 100);
+    rule["payload"] = said(1)["payload"].clone();
+    let audit = || {
+        let context = project.json(0, &project.context(&[]));
+        let bytes = &context["context"]["audit"]["mandatory_bytes"];
+        bytes.as_u64().unwrap()
+    };
+    let without = audit();
+    // In conflict with the rule, so it is mandatory too.
+    project.export(&[rule, node("OTHER", "task", said(2))]);
+    let plan = project.json(0, &import(&["--apply"]));
+    let bytes = &load(&plan, "backend-implementer")["rule_bytes"];
+    assert_eq!(*bytes, audit() - without);
+}
+
+/// An agent can give a claim any id.
+#[test]
+fn an_import_needs_no_id_that_an_agent_can_take() {
+    let project = Project::new();
+    project.export(&[rule("CON-1", 100)]);
+    project.json(0, &import(&["--apply"]));
+    let mut plane = project.plane();
+    let subject = plane.store.list("entity").unwrap()[0]["id"].clone();
+    let claim = json!({"data": {
+        "id": "TASK-MEASURE", "subject": subject, "predicate": "p", "value": 1,
+        "confidence": 0.5, "source_ref": "brief.md", "authority": "inference",
+        "observation": "INFERRED",
+    }});
+    api::call(&mut plane, "record_discovery", &record(claim), false).unwrap();
+    drop(plane);
+    project.export(&[rule("CON-1", 100), node("REQ-1", "requirement", json!({}))]);
+    let done = project.json(0, &import(&["--apply"]));
+    assert_eq!(done["changes"]["counts"]["created"], 1);
 }
 
 #[test]

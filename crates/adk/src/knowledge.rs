@@ -158,24 +158,23 @@ impl Load {
     /// Imports into a copy of the store and compiles there the context of a task that names
     /// nothing, so these are the bytes the engine itself counts. The copy is deleted.
     fn measure(plane: &Plane, plan: &ImportPlan) -> Result<Vec<Load>, Failure> {
-        const TASK: &str = "TASK-MEASURE";
         let mut copy = Copy::of(plane)?;
         let plane = &mut copy.plane;
         apply(&mut plane.store, plan)?;
+        // The store gives it an id that nobody could have taken.
         let task = json!({
-            "id": TASK, "objective": "", "state": "PLANNED", "scope": [], "requirements": [],
+            "objective": "", "state": "PLANNED", "scope": [], "requirements": [],
             "context": [], "acceptance": [],
         });
         let task = task.as_object().cloned().unwrap_or_default();
-        plane
-            .store
-            .transaction(|store| store.put("task", &task, None, "local"))?;
+        let store = &mut plane.store;
+        let task = store.transaction(|store| store.put("task", &task, None, "local"))?;
 
         let mut loads = Vec::new();
         for role in ContextContract::role_names() {
             let contract = ContextContract::role(role).map_err(StoreError::from)?;
             let budget = contract.map_or(0, |contract| contract.budget_bytes());
-            let request = json!({"task_id": TASK, "role": role, "budget": MAX_CONTEXT_BYTES});
+            let request = json!({"task_id": task["id"], "role": role, "budget": MAX_CONTEXT_BYTES});
             let request: Record = request.as_object().cloned().unwrap_or_default();
             let bytes = match api::call(plane, "compile_context", &request, false) {
                 Ok(answer) => Ok(rules(&answer["data"])),
@@ -212,11 +211,16 @@ impl Load {
 }
 
 /// The bytes of what is mandatory in a context, without and with the task and the policy
-/// that every context has.
+/// that every context has. Those are told by why they are there, which only ADK says: an
+/// export can call the type of a node anything.
 fn rules(context: &Value) -> (u64, u64) {
     let all = context["audit"]["mandatory_bytes"].as_u64().unwrap_or(0);
     let items = context["items"].as_array().into_iter().flatten();
-    let own = items.filter(|item| item["type"] == "task" || item["type"] == "policy");
+    let is = |item: &Value, why: &str| {
+        let mut whys = item["mandatory"].as_array().into_iter().flatten();
+        whys.any(|found| found == why)
+    };
+    let own = items.filter(|item| is(item, "task") || is(item, "policy"));
     let own: usize = own.map(|item| encode(item).len()).sum();
     (all.saturating_sub(own as u64), all)
 }

@@ -424,7 +424,7 @@ impl Open {
 }
 
 fn is_requirement(known: &Known) -> bool {
-    known.own("graph") == "requirement"
+    known.graph() == "requirement"
         && matches!(known.node.kind.as_str(), "requirement" | "business_rule")
 }
 
