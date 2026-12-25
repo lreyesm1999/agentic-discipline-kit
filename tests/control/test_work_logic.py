@@ -334,7 +334,7 @@ def test_the_next_ready_task_is_one_the_plane_would_let_start(plane: Any) -> Non
     assert ready["id"] == first
 
 
-def test_index_search_uses_eight_code_hits_a_word_and_keeps_twelve(
+def test_index_search_asks_for_eight_code_hits_and_keeps_twelve(
     plane: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[dict[str, Any]] = []
