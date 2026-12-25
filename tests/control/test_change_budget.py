@@ -83,7 +83,13 @@ def test_every_change_must_fall_inside_the_scope(
     if allowed:
         assert check_changes(project, task) is None
     else:
-        _refused(project, task, "SCOPE_EXCEEDED", "Changes outside task scope")
+        _refused(
+            project,
+            task,
+            "SCOPE_EXCEEDED",
+            f"Changes outside task scope: {path}. Undo them, or add them to the task with a"
+            " reason (work widen)",
+        )
 
 
 @pytest.mark.parametrize("target", ["AGENTS.md", ".agentic/notes.md"])

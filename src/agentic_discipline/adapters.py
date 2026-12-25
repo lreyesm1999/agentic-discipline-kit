@@ -131,10 +131,28 @@ def _skill_document(discipline: Discipline, core: str) -> str:
     )
 
 
+# What an agent has to do with the kit, where it reads it first. Left to a discipline two
+# files away, agents did the work without the control plane.
+WORKFLOW = """When you are asked to implement or change something and the `agentic` command is available:
+
+1. Run `agentic preflight` before the first edit. `BLOCKED` stops the work. If it says that the \
+project has no control plane by choice, follow the disciplines below and say so.
+2. Run `agentic work start "<the request>" --session-out .agentic/control/session`. It makes the \
+task and claims it. If it asks for a decision, ask the user; do not answer it yourself.
+3. Work inside the scope of the task. If the work needs another file, add it with a true reason: \
+`agentic work widen --task <id> --session-file .agentic/control/session --path <file> --why \
+"<reason>"`. New tests, and new files beside the ones in scope, are added for you.
+4. Before you say that the work is complete, go through the request point by point, and then run \
+`agentic work finish --task <id> --session-file .agentic/control/session`. If it refuses, fix the \
+cause, run `agentic work verify` with the same options and finish again, or report what is missing. Never claim completion that it refused."""
+
+
 def _index(disciplines: list[Discipline], core: str, location: str) -> str:
     rows = "\n".join(f"- **{item.title}** (`{item.name}`) - {item.summary}" for item in disciplines)
     return (
         "# Agentic Discipline\n\n"
+        "## How to work here\n\n"
+        f"{WORKFLOW}\n\n"
         "## Non-negotiables\n\n"
         f"{_rules(core)}\n\n"
         "## Disciplines\n\n"

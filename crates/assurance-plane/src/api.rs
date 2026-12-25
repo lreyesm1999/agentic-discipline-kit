@@ -225,6 +225,7 @@ fn dispatch(plane: &mut Plane, name: &str, args: &Arguments, local: bool) -> Res
         )?,
         "work_verify" => work::verify(plane, task, session)?,
         "work_finish" => work::finish(plane, task, session, &args.texts("summary"))?,
+        "work_widen" => work::widen(plane, task, session, &args.texts("paths"), reason)?,
         "work_next" => return Ok(work::next_ready(plane)?.map_or(Value::Null, Value::Object)),
         "query_knowledge" => {
             let query = Query {

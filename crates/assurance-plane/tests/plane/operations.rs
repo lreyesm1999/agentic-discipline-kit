@@ -190,6 +190,110 @@ fn a_worker_goes_from_joining_to_completion() {
     assert_eq!(results[finished]["ok"]["data"]["status"], "PASS");
 }
 
+/// A task derived from a request takes in its own new files; the rest needs a reason.
+#[test]
+fn the_scope_grows_on_the_record() {
+    let mut s = Builder::default();
+    let mut data = work(
+        json!(["src/a.py"]),
+        "LOW",
+        json!([verifier("unit", PASSES, json!([0]))]),
+    );
+    data["context"] = json!(["request digest abc"]);
+    s.step(json!({"do": "write", "path": "src/a.py", "text": "a = 1\n"}));
+    s.step(json!({"do": "write", "path": "lib/old.py", "text": "old = 1\n"}));
+    let held = Held::new(&mut s, data);
+    let owner = json!({"task_id": held.task, "session": held.session});
+    let widen = |paths: Value, reason: &str| {
+        remote(
+            "work_widen",
+            json!({"task_id": held.task, "session": held.session, "paths": paths,
+                "reason": reason}),
+        )
+    };
+    let mut refused = Vec::new();
+    for (code, paths, reason) in [
+        ("REASON_REQUIRED", json!(["lib"]), " \u{1c}\t"),
+        ("INVALID_PATH", json!([]), "why"),
+        ("INVALID_PATH", json!(["."]), "why"),
+        ("INVALID_PATH", json!(["../x.py"]), "why"),
+        ("PROTECTED_CHANGE", json!(["lib", "policies/risk.md"]), "why"),
+    ] {
+        refused.push((s.step(widen(paths, reason)), code));
+    }
+    for path in [
+        "src/new.py",
+        "Tests/deep/x.py",
+        "web/test_a.py",
+        "web/a_test.py",
+        "web/a.test.js",
+        "web/a.spec.ts",
+    ] {
+        s.step(json!({"do": "write", "path": path, "text": "x = 1\n"}));
+    }
+    s.step(json!({"do": "write", "path": "lib/old.py", "text": "old = 2\n"}));
+    let outside = s.step(remote("work_verify", owner.clone()));
+    let widened = s.step(widen(
+        json!(["lib/old.py", "./lib/old.py", "src/a.py"]),
+        " the cause is there\u{1f}",
+    ));
+    let again = s.step(widen(json!(["lib/old.py"]), "nothing new"));
+    s.step(json!({"do": "advance", "seconds": 1}));
+    let finished = s.step(remote("work_finish", owner));
+    s.step(widen(json!(["other"]), "too late"));
+    s.step(remote("task_list", json!({})));
+    s.step(remote("assurance_status", json!({})));
+    s.step(remote(
+        "timeline",
+        json!({"identifier": held.task, "limit": 60}),
+    ));
+    let results = run("widening", s);
+    for (step, code) in refused {
+        assert!(results[step].to_string().contains(code), "{}", results[step]);
+    }
+    let message = results[outside].to_string();
+    assert!(
+        message.contains("Changes outside task scope: lib/old.py. Undo"),
+        "{message}"
+    );
+    assert_eq!(
+        results[widened]["ok"]["data"]["added"],
+        json!(["lib/old.py"])
+    );
+    assert_eq!(results[again]["ok"]["data"]["added"], json!([]));
+    assert_eq!(results[finished]["ok"]["data"]["status"], "PASS");
+}
+
+/// A contract that somebody wrote keeps its scope, and other new files are never added.
+#[test]
+fn a_written_scope_does_not_grow_by_itself() {
+    for (context, path) in [
+        (json!([]), "src/new.py"),
+        (json!(["request digest abc"]), "web/latest.py"),
+        (json!(["request digest abc"]), "loose.py"),
+        (json!(["request digest abc"]), "policies/test_rules.py"),
+    ] {
+        let mut s = Builder::default();
+        s.step(json!({"do": "write", "path": "src/a.py", "text": "a = 1\n"}));
+        let mut data = work(
+            json!(["src/a.py", "app.py"]),
+            "LOW",
+            json!([verifier("unit", PASSES, json!([0]))]),
+        );
+        data["context"] = context;
+        let held = Held::new(&mut s, data);
+        s.step(json!({"do": "write", "path": path, "text": "x = 1\n"}));
+        let refused = s.step(remote(
+            "work_verify",
+            json!({"task_id": held.task, "session": held.session}),
+        ));
+        s.step(remote("task_list", json!({})));
+        let results = run("written", s);
+        assert!(results[refused].to_string().contains(path));
+        assert!(results[refused].to_string().contains("SCOPE_EXCEEDED"));
+    }
+}
+
 #[test]
 fn completion_explains_what_it_refuses() {
     let mut s = Builder::default();

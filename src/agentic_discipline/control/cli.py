@@ -43,14 +43,18 @@ def parser() -> argparse.ArgumentParser:
         "work", help="Turn a request in your own words into governed, claimed work"
     )
     job.add_argument(
-        "action", choices=["start", "derive", "checkpoint", "verify", "finish", "next"]
+        "action", choices=["start", "derive", "checkpoint", "verify", "widen", "finish", "next"]
     )
     job.add_argument("request", nargs="?", default="", help="What you want done, in your own words")
-    job.add_argument("--task", help="The task to act on, for checkpoint, verify and finish")
+    job.add_argument("--task", help="The task to act on, for checkpoint, verify, widen and finish")
     job.add_argument("--session-file", type=Path)
     job.add_argument("--reason", choices=list(work.CHECKPOINT_REASONS), default="slice_complete")
     job.add_argument("--summary", action="append", default=[])
     job.add_argument("--next-action")
+    job.add_argument(
+        "--path", action="append", default=[], dest="paths", help="A path to add with widen"
+    )
+    job.add_argument("--why", default="", help="Why the task needs the paths added with widen")
     job.add_argument("--agent", default="local-agent")
     job.add_argument("--capability", action="append", default=[], dest="capabilities")
     job.add_argument(
@@ -355,11 +359,13 @@ def run(args: argparse.Namespace) -> dict[str, Any] | None:
         if args.group == "work":
             if args.action == "next":
                 return {"data": work.next_ready(plane)}
-            if args.action in {"checkpoint", "verify", "finish"}:
+            if args.action in {"checkpoint", "verify", "finish", "widen"}:
                 require(bool(args.task), "TASK_REQUIRED", "Name the task with --task")
                 token = session(args.session_file)
                 if args.action == "verify":
                     return {"data": work.verify(plane, args.task, token)}
+                if args.action == "widen":
+                    return {"data": work.widen(plane, args.task, token, args.paths, args.why)}
                 if args.action == "finish":
                     return {"data": work.finish(plane, args.task, token, summary=args.summary)}
                 return {

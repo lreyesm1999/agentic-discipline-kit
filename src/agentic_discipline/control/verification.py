@@ -7,6 +7,7 @@ from typing import Any
 
 from ..evidence import sha256_file
 from ..quality import run_gate
+from .assurance.impact import in_scope
 from .contracts import ControlError, digest, encode, redact, require, uid
 from .discovery import fingerprint, link_fingerprint, validate_inputs
 from .intelligence import intelligence_snapshot
@@ -103,18 +104,17 @@ def changed_paths(plane: Plane, task: dict[str, Any]) -> list[str]:
 def check_changes(plane: Plane, task: dict[str, Any]) -> None:
     workspace = plane.workspace_root(task)
     changed = changed_paths(plane, task)
+    outside = [p for p in changed if not in_scope(p, task["scope"])]
     require(
         len(changed) <= task["budget"]["max_files"],
         "BUDGET_EXCEEDED",
         "Changed-file budget exceeded",
     )
     require(
-        all(
-            any(s == "." or p == s or p.startswith(s.rstrip("/") + "/") for s in task["scope"])
-            for p in changed
-        ),
+        not outside,
         "SCOPE_EXCEEDED",
-        "Changes outside task scope",
+        f"Changes outside task scope: {', '.join(outside)}. Undo them, or add them to the task"
+        " with a reason (work widen)",
     )
     require(
         not any(

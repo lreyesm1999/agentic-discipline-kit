@@ -65,6 +65,14 @@ SCHEMAS: dict[str, dict[str, Any]] = {
         required=["task_id", "session"],
     ),
     "work_next": schema({}),
+    "work_widen": schema(
+        {
+            "task_id": STRING,
+            "session": STRING,
+            "paths": {"type": "array", "items": STRING},
+            "reason": STRING,
+        }
+    ),
     # Both flags default to the safe reading: repair what can be repaired, and look at the
     # working tree. A caller that only wants the report says so.
     "preflight": schema(
@@ -275,6 +283,8 @@ def call(plane: Plane, name: str, args: dict[str, Any], *, local: bool = False) 
         result = work.verify(plane, args["task_id"], args["session"])
     elif name == "work_finish":
         result = work.finish(plane, args["task_id"], args["session"], summary=args.get("summary"))
+    elif name == "work_widen":
+        result = work.widen(plane, args["task_id"], args["session"], args["paths"], args["reason"])
     elif name == "work_next":
         result = work.next_ready(plane)
     elif name == "preflight":
