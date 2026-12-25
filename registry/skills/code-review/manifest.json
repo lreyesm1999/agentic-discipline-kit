@@ -1,0 +1,83 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "code-review",
+  "name": "Code Review",
+  "version": "2.0.0",
+  "description": "Review a scoped change for correctness, security, regressions, maintainability, and verification evidence, or assess review feedback before applying it.",
+  "category": "quality",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [
+    "coding-standards",
+    "quality-assurance"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "review",
+    "pull-request",
+    "quality"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:d66674d4aa12f424f96784bda4f0492d82084c34c1b85ecfcc44616e8b6c3cc6",
+    "agents/openai.yaml": "sha256:afa2b42ec747d5a2c222f0373fad1b6694275a7aaf8579e6f1ad1ec67dade512"
+  },
+  "applicable_tasks": [
+    "reviewing a scoped change",
+    "assessing review feedback"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 2120,
+    "total": 2120
+  },
+  "mandatory_conditions": [
+    "Findings are not manufactured to fill a review.",
+    "It does not replace the independent review of ADK."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/code-review",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "SKILL.md: reference to a file that does not exist removed",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": []
+  },
+  "evaluation_results": []
+}

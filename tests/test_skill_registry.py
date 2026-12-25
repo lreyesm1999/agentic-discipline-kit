@@ -23,6 +23,11 @@ REPOSITORY = next(
 )
 REGISTRY = REPOSITORY / "registry"
 BATCH = {
+    "code-review",
+    "systematic-debugging",
+    "test-driven-development",
+    "to-tickets",
+    "wayfinder",
     "api-design",
     "api-documentation-generator",
     "architecture",
@@ -243,8 +248,8 @@ def test_first_batch_is_the_agreed_one_and_has_no_measurements() -> None:
 
 def test_notice_keeps_the_upstream_licence() -> None:
     notice = (REGISTRY / "NOTICE").read_text(encoding="utf-8")
-    for holder in ("Matt Pocock", "DietrichGebert", "VUDOVN"):
-        assert f"Copyright (c) 2026 {holder}" in notice
+    for holder in ("2026 Matt Pocock", "2026 DietrichGebert", "2026 VUDOVN", "2025 Jesse Vincent"):
+        assert f"Copyright (c) {holder}" in notice
     assert "Permission is hereby granted, free of charge" in notice
     assert "The above copyright notice and this permission notice shall be included" in notice
     assert "https://www.apache.org/licenses/LICENSE-2.0" in notice

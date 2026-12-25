@@ -469,7 +469,7 @@
       "evidence": ["docs/execution/evidence/ADK3-310.md"],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Decide which of the 11 remaining SkillMesh packages are worth adding. Paired tests belong to ADK3-410"
+      "next_action": "Paired tests belong to ADK3-410"
     },
     {
       "id": "ADK3-410",

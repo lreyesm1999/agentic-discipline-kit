@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "skills": {
     "context7-research": "research",
+    "diagnosing-bugs": "systematic-debugging",
     "documentation-visual-architect": "documentation",
     "grill-me": "decision-interview",
     "grill-with-docs": "decision-interview",
@@ -15,6 +16,8 @@
     "ponytail-gain": "engineering-simplicity",
     "ponytail-help": "engineering-simplicity",
     "ponytail-review": "engineering-simplicity",
+    "tdd": "test-driven-development",
+    "two-axis-code-review": "code-review",
     "ui-ux-pro-max": "ui-experience-forge"
   },
   "presets": {}

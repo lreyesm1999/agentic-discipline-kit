@@ -1,0 +1,87 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "wayfinder",
+  "name": "Wayfinder",
+  "version": "2.0.0",
+  "description": "Map work too large or uncertain for one implementation session into decisions, vertical slices, dependencies, checkpoints, and verification routes. Use before ticket creation when the path itself needs to be designed.",
+  "category": "planning",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [
+    "planning",
+    "decision-interview"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "roadmap",
+    "planning",
+    "dependencies"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:5649317a3dac4270eed5721fad4b252bbed5a5ee9c86527044bab7210543b727",
+    "agents/openai.yaml": "sha256:ea13f0a81853b1f588b0cc63d2561a43ce45613ed9fc25bd91ceb0ecf6146f40"
+  },
+  "applicable_tasks": [
+    "mapping work too large for one session"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 1032,
+    "total": 1032
+  },
+  "mandatory_conditions": [
+    "Tickets are created only after the important decisions are explicit."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/wayfinder",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

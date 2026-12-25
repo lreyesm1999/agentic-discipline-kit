@@ -38,6 +38,13 @@ Las 24 que citaban fuentes privadas: `api-design`, `api-documentation-generator`
 - `architecture`, `completion-verification`, `planning`, `quality-assurance`, `security` y `testing`, entre otras, tratan lo mismo que una disciplina de ADK. Son guía opcional: no sustituyen a la disciplina, a sus puertas ni a su evidencia.
 - `i18n-localization` incluye un programa en Python. Nada lo ejecuta por su cuenta.
 
+## Cuarto lote
+
+`code-review`, `systematic-debugging`, `test-driven-development`, `to-tickets` y `wayfinder`. Otras skills del catálogo ya las mencionaban.
+
+- `systematic-debugging` y `test-driven-development` siguen de cerca a las del mismo nombre en Superpowers (MIT). No hay frases copiadas, pero se anota como origen y se conserva su aviso. El commit anotado es el que se revisó, porque SkillMesh no guardó cuál consultó.
+- `code-review` no sustituye a la revisión independiente de ADK. Se quitó una referencia a un archivo que no existe.
+
 ## Qué no está, y por qué
 
 | Skills de SkillMesh | Motivo |
@@ -45,7 +52,7 @@ Las 24 que citaban fuentes privadas: `api-design`, `api-documentation-generator`
 | `api-patterns` | Seis de sus archivos son texto de [`vudovn/ag-kit`](https://github.com/vudovn/ag-kit) (MIT), aunque su manifiesto no lo dice. Solo puede entrar con ese aviso |
 | `workflow-bootstrap` | Solo sirve para instalar SkillMesh |
 | `reference-to-threejs` | Remite a un archivo que ADK no incluye y desciende de un proyecto que falta revisar |
-| `code-review`, `disciplined-delivery`, `evolution-hygiene`, `systematic-debugging`, `test-driven-development`, `to-tickets`, `verification-engineering` y `wayfinder` | Falta leerlas y comprobar su origen. Casi todas repiten una disciplina de ADK |
+| `disciplined-delivery`, `evolution-hygiene` y `verification-engineering` | Repiten el ciclo, la evidencia y los verificadores de ADK, y piden comandos de SkillMesh que ADK no tiene |
 
 El 2026-12-25 se comparó el texto de todas las skills de SkillMesh con doce colecciones públicas, en grupos de seis palabras seguidas. De las tres más grandes que citan las skills de interfaz solo se comparó una parte. Solo `api-patterns` tenía archivos copiados. En `i18n-localization` coincide el 7 % del script de comprobación con el de `vudovn/ag-kit`. No aparecer en esa comparación no prueba que un texto sea original.
 

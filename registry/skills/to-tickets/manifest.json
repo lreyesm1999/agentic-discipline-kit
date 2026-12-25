@@ -1,0 +1,87 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "to-tickets",
+  "name": "To Tickets",
+  "version": "2.0.0",
+  "description": "Turn a specification or approved plan into independently reviewable vertical-slice tickets with explicit dependencies, acceptance evidence, and rollback boundaries. Use when work must be distributed across agents or sessions.",
+  "category": "planning",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [
+    "planning"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "tickets",
+    "planning",
+    "dependencies"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:96c5ace7f2425b844453f0688232e6fd9452c33b96d95fda4ae2390c444bda33",
+    "agents/openai.yaml": "sha256:32b36fe01ce0915e3cbc1ad74f36aa8bf1d6e7cc8e5d9afdd1a25be29d51b46d"
+  },
+  "applicable_tasks": [
+    "splitting an approved plan into tickets"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 978,
+    "total": 978
+  },
+  "mandatory_conditions": [
+    "Tickets are published externally only when the destination is authorized."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/to-tickets",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}

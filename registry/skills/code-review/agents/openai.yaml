@@ -1,0 +1,7 @@
+interface:
+  display_name: "Code Review"
+  short_description: "Review a scoped change for correctness, security..."
+  default_prompt: "Use $code-review to help with this code review task."
+
+policy:
+  allow_implicit_invocation: false

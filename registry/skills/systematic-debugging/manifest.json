@@ -1,0 +1,95 @@
+{
+  "$schema": "../../skill.schema.json",
+  "id": "systematic-debugging",
+  "name": "Systematic Debugging",
+  "version": "2.0.0",
+  "description": "Find the root cause of reproducible bugs, failing builds or tests, performance anomalies, and unexpected behavior before changing code.",
+  "category": "quality",
+  "entrypoint": "SKILL.md",
+  "compatibility": {
+    "agents": [
+      "codex",
+      "claude-code",
+      "cursor"
+    ],
+    "platforms": [
+      "windows",
+      "linux",
+      "macos"
+    ]
+  },
+  "technologies": [],
+  "dependencies": [
+    "architecture",
+    "testing"
+  ],
+  "conflicts": [],
+  "files": [
+    "agents/openai.yaml",
+    "manifest.json",
+    "SKILL.md"
+  ],
+  "sourceRepositories": [
+    "skillmesh-original-synthesis"
+  ],
+  "tags": [
+    "debugging",
+    "root-cause",
+    "troubleshooting"
+  ],
+  "default_enabled": false,
+  "file_hashes": {
+    "SKILL.md": "sha256:dd13915dc6fc99664cd9b5f297e08fcfc09362a4217ab688f8501ccaaa60e70b",
+    "agents/openai.yaml": "sha256:0eebb9823b4f45cf44b193d456fbd8e4ef6947fc19fd99d5be61963a54da1e2c"
+  },
+  "applicable_tasks": [
+    "finding the root cause of a failure"
+  ],
+  "supported_agents": [
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "risk_levels": [
+    "LOW",
+    "STANDARD",
+    "HIGH",
+    "CRITICAL"
+  ],
+  "estimated_context_size": {
+    "unit": "utf8-bytes-lf",
+    "entrypoint": 4542,
+    "total": 4542
+  },
+  "mandatory_conditions": [
+    "No fix is proposed before the root cause is investigated.",
+    "Work stops after three failed hypotheses."
+  ],
+  "provenance": {
+    "origin": "SkillMesh",
+    "commit": "3b5ee01527126d80dcf3c07f93082ecbef24b961",
+    "path": "skills/systematic-debugging",
+    "license": "MIT",
+    "modifications": [
+      "agents/openai.yaml: allow_implicit_invocation changed from true to false",
+      "SKILL.md: disable-model-invocation: true added to the frontmatter",
+      "manifest.json: catalogue fields added and $schema path changed"
+    ],
+    "lineage": [
+      {
+        "repository": "https://github.com/mattpocock/skills",
+        "relation": "rewritten-from",
+        "release": "v1.2.3",
+        "commit": "84fdeffd12f2ee307994d1eb6feb48173b6e0502",
+        "license": "MIT"
+      },
+      {
+        "repository": "https://github.com/obra/superpowers",
+        "relation": "rewritten-from",
+        "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+        "license": "MIT"
+      }
+    ]
+  },
+  "evaluation_results": []
+}
