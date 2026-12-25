@@ -23,6 +23,14 @@ La línea base de ADK3-004 no fue concluyente porque el tiempo de cada petición
 - **Decisión:** se cumple si el límite superior del intervalo es ≤ 1,02. No se cumple si el inferior es > 1,02. En otro caso, no es concluyente y se dice.
 - **Tamaño:** 10 parejas de prueba para conocer la variación; con ella se calcula cuántas hacen falta, antes de empezar las definitivas. Las de prueba no se reutilizan.
 
+**Ajustes fijados el 2026-12-25, tras el piloto y antes de medir:**
+
+- La carga es cálculo puro (SHA-256 en todos los núcleos, unos 7 segundos). El piloto probó también una carga de pruebas con mucho disco: coincidió con otros trabajos en el mismo PC, dio cocientes de 0,59 a 5,86 y se descarta. Por eso el resultado no dirá nada de trabajos que dependan del disco.
+- El piloto de cálculo tuvo 8 parejas, no 10. Su variación fue del 6,7 % por pareja.
+- Se harán 100 parejas con la semilla 2026. El margen esperado es de ±1,3 puntos. No se amplían ni se quitan parejas al ver el resultado.
+- El resultado es la media geométrica de los cocientes. El intervalo sale de 10.000 remuestreos de parejas.
+- Condiciones: 300 sesiones antiguas, una sesión activa de unos 5 MB y 0,8 líneas nuevas por segundo de unos 2,3 KB.
+
 No mide el efecto en la latencia de un modelo remoto. El Observer no interviene en esas peticiones: solo lee archivos.
 
 ### B. Coste del contexto
