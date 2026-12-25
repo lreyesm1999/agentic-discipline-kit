@@ -142,7 +142,7 @@ fn describe_open(report: &mut Report, open: &Value, given: &Questions) {
     let listed = entries(&open["questions"]);
     report.line(format!("Open questions: {}", open["total"]));
     if let Some(why) = open["unexamined"].as_str() {
-        report.line(format!("Contradictions were not looked for: {why}"));
+        report.line(format!("Some contradictions were not looked for. {why}"));
     }
     if !listed.is_empty() {
         report.line(plain(&open["reading"]));
@@ -185,7 +185,8 @@ fn is_announced(question: &Value) -> bool {
     !question["incomplete"].is_null()
 }
 
-/// A question that is too long to read whole, with only what `option` approves in full.
+/// A question that is too long to read whole, with only what `option` approves in full, and
+/// what claims are about if it fits. In `cut`, how much of its records is not.
 fn narrowed(question: &Value, option: &Value) -> Value {
     let mut question = question.clone();
     if encode(&question["concerns"]).len() <= MAX_QUESTION_BYTES {
@@ -197,12 +198,20 @@ fn narrowed(question: &Value, option: &Value) -> Value {
         .iter()
         .flat_map(|one| entries(&one["approves"]))
         .collect();
-    let mut concerns = Vec::new();
+    let size = |record: &Value| encode(&record["content"]).len();
+    let is_claims = question["kind"] == "claims";
+    let (mut concerns, mut cut, mut bytes) = (Vec::new(), 0, 0);
     for (index, record) in entries(&question["concerns"]).iter().enumerate() {
-        let is_approved = approved.contains(&&record["id"]);
-        if is_approved || index < SHOWN {
+        let is_subject = is_claims && index == 0;
+        let is_whole =
+            approved.contains(&&record["id"]) || (is_subject && size(record) <= MAX_QUESTION_BYTES);
+        if !is_whole {
+            cut += 1;
+            bytes += size(record);
+        }
+        if is_whole || index < SHOWN {
             let mut record = record.clone();
-            if !is_approved {
+            if !is_whole {
                 record["content"] = Value::Null;
             }
             concerns.push(record);
@@ -210,6 +219,7 @@ fn narrowed(question: &Value, option: &Value) -> Value {
     }
     question["concerns"] = concerns.into();
     question["options"] = options.into();
+    question["cut"] = json!({"records": cut, "bytes": bytes});
     question
 }
 
@@ -289,14 +299,17 @@ fn describe(report: &mut Report, question: &Value, command: &str) {
             "  and {hidden} more proposed answers. They are not shown, so they cannot be confirmed"
         ));
     }
-    let (full, cut): (Vec<&Value>, Vec<&Value>) = concerns
-        .iter()
-        .partition(|record| !record["content"].is_null());
-    if !cut.is_empty() {
+    let cut = &question["cut"];
+    if cut["records"].as_u64() > Some(0) {
         report.line(format!(
-            "  Only what this option approves is in full. All of it: {alone}"
+            "  Records that are not in full here: {}, with {} bytes. All of it: {alone}",
+            cut["records"], cut["bytes"]
         ));
     }
+    let full = concerns
+        .iter()
+        .filter(|record| !record["content"].is_null());
+    let full: Vec<&Value> = full.collect();
     if !full.is_empty() {
         report.line("  In full, what an answer is about:");
     }

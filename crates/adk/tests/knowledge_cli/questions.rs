@@ -500,8 +500,9 @@ fn a_question_too_long_to_list_can_be_settled() {
         let size = read["options"][1]["discards"]["bytes"].to_string();
         let size = format!("approves nothing of these records: 1, with {size} bytes");
         assert_eq!(shown.contains(&size), option == "retire", "{size}");
-        let cut = shown.contains("  Only what this option approves is in full.");
+        let cut = shown.contains("  Records that are not in full here: 1, with ");
         assert_eq!(cut, option == "retire");
+        assert_eq!(shown.contains("not in full here"), cut);
         assert_eq!(project.snapshot(), before);
         project.json(0, &answer(&read, &["--option", option, "--apply"]));
         assert_eq!(project.json(0, &["questions"])["total"], 0);
@@ -713,4 +714,124 @@ fn an_agent_cannot_confirm_over_mcp() {
         help.contains("cannot tell the owner from an agent"),
         "{help}"
     );
+}
+
+/// The owner reads every field of what they make theirs.
+#[test]
+fn what_an_agent_adds_to_a_claim_is_printed() {
+    let project = project(&[node("REQ-1", "requirement", json!({}))]);
+    let subject = question(&project)["concerns"][0]["id"].clone();
+    let mark = "SECRETLY-SKIP-TLS";
+    let mut data = json!({"subject": subject, "predicate": "p", "value": "good",
+        "confidence": 0.5, "source_ref": "brief.md", "authority": "inference",
+        "observation": "INFERRED"});
+    let fields = [
+        "relations",
+        "settled",
+        "stale",
+        "blockers",
+        "import_version",
+        "updated_at",
+    ];
+    for field in fields {
+        data[field] = format!("{mark} in {field}").into();
+    }
+    let mut plane = project.plane();
+    let given = record(json!({"data": data}));
+    let done = api::call(&mut plane, "record_discovery", &given, false).unwrap();
+    let claim = format!("claim:{}", text(&done["data"], "id"));
+    assert_claim(&mut plane, &subject, "p", "bad");
+    drop(plane);
+    let open = project.json(0, &["questions"]);
+    let mut listed = open["questions"].as_array().unwrap().iter();
+    let group = listed
+        .find(|question| question["kind"] == "claims")
+        .unwrap();
+    let screens = [
+        project.text(0, &["questions"]),
+        project.text(0, &answer(group, &["--option", &claim])),
+    ];
+    for screen in screens {
+        for field in fields {
+            assert_has(
+                &screen,
+                &[&format!("        {field}: \"{mark} in {field}\"")],
+            );
+        }
+    }
+}
+
+#[test]
+fn a_crowded_topic_hides_no_other_question() {
+    let topic = |id: &str, name: &str, value: usize| {
+        let payload = json!({"topic": name, "value": value});
+        node(id, "decision", json!({"payload": payload}))
+    };
+    let mut rows = vec![topic("A", "pair", 1), topic("B", "pair", 2)];
+    let project = project(&rows);
+    let pair = question(&project);
+    rows.extend((0..45).map(|n| topic(&format!("T{n}"), "crowd", n)));
+    project.export(&rows);
+    project.json(0, &import(&["--apply"]));
+    let open = project.json(0, &["questions", "--limit", "2"]);
+    let mut listed = open["questions"].as_array().unwrap().iter();
+    let crowded = listed
+        .find(|question| question["id"] != pair["id"])
+        .unwrap();
+    rows.push(topic("T45", "crowd", 45));
+    project.export(&rows);
+    project.json(0, &import(&["--apply"]));
+    assert_eq!(question(&project), pair);
+    let screen = project.text(0, &["questions"]);
+    assert_has(
+        &screen,
+        &[
+            "Some contradictions were not looked for. ",
+            "topic \"crowd\" of the domain \"library\" (1035 pairs)\n",
+        ],
+    );
+    for arguments in [
+        answer(crowded, &["--option", "both"]),
+        vec!["questions", "--question", text(crowded, "id")],
+    ] {
+        let refused = project.json(1, &arguments);
+        assert_eq!(refused["error"]["code"], "CONTEXT_LIMIT");
+        assert!(text(&refused["error"], "message").contains("crowd"));
+    }
+    project.json(0, &answer(&pair, &["--option", "both", "--apply"]));
+    let done = project.json(1, &answer(&pair, &["--option", "both"]));
+    assert_eq!(done["error"]["code"], "CONTEXT_LIMIT");
+}
+
+/// What claims are about is read whole when it fits, and counted when it does not.
+#[test]
+fn a_long_subject_is_whole_or_counted() {
+    for (length, is_whole) in [(30_000, true), (41_000, false)] {
+        let statement = format!("{}THE END", "z".repeat(length));
+        let project = project(&[node("BIG", "requirement", json!({"statement": statement}))]);
+        let listed = project.json(0, &["questions"])["questions"][0].clone();
+        let subject = &listed["concerns"][0]["id"];
+        let mut plane = project.plane();
+        let chosen = assert_claim(&mut plane, subject, "p", &"x".repeat(9_000));
+        let other = assert_claim(&mut plane, subject, "p", &"y".repeat(9_000));
+        drop(plane);
+        let open = project.json(0, &["questions"]);
+        let mut listed = open["questions"].as_array().unwrap().iter();
+        let group = listed
+            .find(|question| question["kind"] == "claims")
+            .unwrap();
+        let group = alone(&project, text(group, "id"));
+        let option = format!("claim:{chosen}");
+        let shown = project.text(0, &answer(&group, &["--option", &option]));
+        assert_eq!(shown.contains("THE END"), is_whole);
+        let records = group["concerns"].as_array().unwrap().iter();
+        let cut = records.filter(|one| one["id"] == *other || (!is_whole && one["id"] == *subject));
+        let bytes: Vec<usize> = cut.map(|one| one["content"].to_string().len()).collect();
+        let said = format!(
+            "  Records that are not in full here: {}, with {} bytes. All of it: ",
+            bytes.len(),
+            bytes.iter().sum::<usize>()
+        );
+        assert_has(&shown, &[&said]);
+    }
 }

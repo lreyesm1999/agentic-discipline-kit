@@ -10,7 +10,7 @@
 //! An imported record that the owner settles keeps being one the import writes. It says
 //! what was settled (`settled`), and that holds while its text is the same: see `merge`.
 
-use crate::compiled_context::{Known, Pool, READING};
+use crate::compiled_context::{Known, Pool, READING, UNAPPROVED};
 use crate::knowledge::{changeset, impact, promote, submit};
 use crate::plane::{Env, Plane};
 use crate::record::{flag, malformed, record, text, texts, version, with};
@@ -48,15 +48,18 @@ const CONFIRMED: &str = "CONFIRMED";
 const ACCEPTANCE: &str = "acceptance";
 /// Only somebody's inference stands behind a requirement.
 const INFERRED: &str = "inferred";
-/// What a record keeps for ADK and is not what it says.
-const BOOKKEEPING: [&str; 7] = [
-    "version",
-    "import_version",
-    "updated_at",
-    "relations",
-    "blockers",
+/// The labels ADK gives to what is not settled.
+const LABELS: [&str; 10] = [
+    "contradicted",
+    "unsupported",
     "stale",
-    "settled",
+    "needs_revalidation",
+    "superseded",
+    "blocked",
+    "ambiguous",
+    "assumption",
+    UNAPPROVED,
+    INFERRED,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -291,18 +294,42 @@ impl Question {
 }
 
 /// The start of a text, at most `limit` bytes of it.
-fn clip(text: &str, limit: usize) -> String {
+pub(crate) fn clip(text: &str, limit: usize) -> String {
     if text.len() <= limit {
         return text.to_owned();
     }
     format!("{}…", &text[..text.floor_char_boundary(limit)])
 }
 
-/// What a record says: all that an answer about it stands on.
+/// What a record says: all of it, whoever wrote each part. Only the version is always ADK's.
 fn says(known: &Known) -> Record {
     let mut content = known.content.clone();
-    content.retain(|key, _| !BOOKKEEPING.contains(&key.as_str()));
+    content.retain(|key, _| key != "version");
+    let relations = known.relations.clone();
+    content.extend(relations.map(|relations| ("relations".to_owned(), relations)));
     content
+}
+
+/// Whether a field of a piece of knowledge is only what ADK notes of its state, which an
+/// answer to another question or an import may change. The name is not enough: the owner can
+/// write any field of an entity, and a claim has those its author sent.
+fn is_state(pool: &Pool, key: &str, value: &Value) -> bool {
+    let labels = |value: &Value| {
+        let mut labels = value.as_array().into_iter().flatten();
+        value.is_array() && labels.all(|label| LABELS.iter().any(|known| label == known))
+    };
+    match key {
+        "stale" => value.is_boolean(),
+        "import_version" => value.is_i64(),
+        "blockers" => labels(value),
+        "settled" => value.as_object().is_some_and(|settled| {
+            let decision = value["decision"].as_str();
+            settled.len() == 2
+                && labels(&value["reasons"])
+                && decision.is_some_and(|id| pool.decided.contains(id))
+        }),
+        _ => false,
+    }
 }
 
 /// A record with the start of its texts and, if it is `whole`, with all it says.
@@ -326,11 +353,14 @@ pub(crate) fn is_settled(record: &Record, reason: &str) -> bool {
     settled.is_some_and(|reasons| reasons.iter().any(|settled| settled == reason))
 }
 
-/// Identifies a question together with what its records say, and not with their versions:
-/// an import that only adds a relation leaves the answer as good as it was.
+/// Identifies a question together with what its records say, and not with what ADK notes of
+/// them.
 fn fingerprint(pool: &Pool, kind: Kind, concerns: &[String], reasons: &BTreeSet<String>) -> String {
     let all = |id: &String| -> Value {
-        vec![Value::from(id.as_str()), says(&pool.known[id]).into()].into()
+        let known = &pool.known[id];
+        let mut content = says(known);
+        content.retain(|key, value| known.knowledge.is_none() || !is_state(pool, key, value));
+        vec![Value::from(id.as_str()), content.into()].into()
     };
     let parts: Vec<Value> = vec![
         kind.as_str().into(),
@@ -340,16 +370,28 @@ fn fingerprint(pool: &Pool, kind: Kind, concerns: &[String], reasons: &BTreeSet<
     digest(&parts.into())
 }
 
-/// The questions the owner answered in a way that leaves their cause in place.
-pub(crate) fn closed(store: &Store) -> Result<BTreeSet<String>> {
-    let mut found = BTreeSet::new();
+/// What the owner confirmed.
+#[derive(Default)]
+pub(crate) struct Closed {
+    /// The questions that ended without a change in their records, by their fingerprints.
+    pub(crate) closed: BTreeSet<String>,
+    /// What each answer left written.
+    pub(crate) decided: BTreeSet<String>,
+}
+
+pub(crate) fn closed(store: &Store) -> Result<Closed> {
+    let mut found = Closed::default();
     for answer in store.list(ANSWER)? {
-        let choice = text(&answer, "option")?;
-        if text(&answer, "state")? == CONFIRMED
-            && (choice == Choice::Both.id() || choice == Choice::Describe.id())
-        {
-            found.insert(text(&answer, "fingerprint")?.to_owned());
+        if text(&answer, "state")? != CONFIRMED {
+            continue;
         }
+        let choice = text(&answer, "option")?;
+        if choice == Choice::Both.id() || choice == Choice::Describe.id() {
+            found
+                .closed
+                .insert(text(&answer, "fingerprint")?.to_owned());
+        }
+        found.decided.insert(text(&answer, "outcome")?.to_owned());
     }
     Ok(found)
 }
@@ -363,8 +405,22 @@ pub(crate) fn is_agreed(pool: &Pool, pair: &[String; 2]) -> bool {
 
 struct Open {
     questions: Vec<Question>,
-    /// Why the contradictions were not looked for.
+    /// The contradictions that were not looked for, and why.
     unexamined: Option<String>,
+}
+
+impl Open {
+    /// This question, or why it is not there.
+    fn find(&self, id: &str, code: &'static str, message: &str) -> Result<&Question> {
+        let found = self.questions.iter().find(|question| question.id == id);
+        Ok(found.ok_or_else(|| match &self.unexamined {
+            Some(why) => ControlError::new(
+                "CONTEXT_LIMIT",
+                format!("The question is not open, or it is about what was not examined. {why}"),
+            ),
+            None => ControlError::new(code, message),
+        })?)
+    }
 }
 
 fn is_requirement(known: &Known) -> bool {
@@ -388,12 +444,9 @@ fn reasons(known: &Known) -> BTreeSet<String> {
 /// exist because of a claim come last: any agent can make as many as it likes.
 fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Result<Open> {
     let asked = |id: &str| scope.is_none_or(|scope| scope.contains(id));
-    let (conflicts, unexamined) = match pool.conflicts(&asked) {
-        Ok(conflicts) => (conflicts, None),
-        Err(refusal) => (Vec::new(), Some(refusal.message)),
-    };
+    let conflicts = pool.conflicts(&asked)?;
     // A context has both sides of a conflict, so what is unsettled in either matters.
-    let sides = conflicts.iter().flat_map(|conflict| &conflict.node_ids);
+    let sides = conflicts.found.iter().flatten();
     let sides: BTreeSet<&str> = sides.map(String::as_str).collect();
     let within = |id: &str| asked(id) || sides.contains(id);
     let mut accepted: BTreeSet<String> = BTreeSet::new();
@@ -450,8 +503,7 @@ fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Resul
             questions.push(Question::new(pool, kind, &about, concerns, none, choices));
         }
     }
-    for conflict in &conflicts {
-        let pair = &conflict.node_ids;
+    for pair in &conflicts.found {
         let keep = pair.iter().cloned().map(Choice::Keep);
         let choices = keep.chain([Choice::Both]).collect();
         let about = [pair[0].as_str(), pair[1].as_str()];
@@ -479,7 +531,7 @@ fn derive(store: &Store, pool: &Pool, scope: Option<&BTreeSet<String>>) -> Resul
     });
     Ok(Open {
         questions,
-        unexamined,
+        unexamined: conflicts.unexamined,
     })
 }
 
@@ -547,14 +599,8 @@ pub fn open(plane: &Plane, query: &Query<'_>, by_owner: bool) -> Result<Record> 
             (after.take(limit as usize).collect(), MAX_LISTED_BYTES)
         }
         Some(id) => {
-            let named = found.questions.iter().find(|question| question.id == id);
-            let named = named.ok_or_else(|| match &found.unexamined {
-                Some(why) => ControlError::new("CONTEXT_LIMIT", why.as_str()),
-                None => ControlError::new(
-                    "NOT_FOUND",
-                    "No open question has this id; it may be settled",
-                ),
-            })?;
+            let message = "No open question has this id; it may be settled";
+            let named = found.find(id, "NOT_FOUND", message)?;
             let most = if by_owner {
                 usize::MAX
             } else {
@@ -607,22 +653,18 @@ pub struct Proposal<'a> {
     pub task_id: Option<&'a str>,
 }
 
-/// The question about these records as it is now, if it is still open.
-fn current(store: &Store, concerns: &[String], id: &str) -> Result<Option<Question>> {
-    let pool = Pool::of(store)?;
-    let scope = concerns.iter().cloned().collect();
-    let found = derive(store, &pool, Some(&scope))?;
-    let question = found.questions.into_iter().find(|q| q.id == id);
-    match found.unexamined {
-        Some(why) if question.is_none() => Err(ControlError::new("CONTEXT_LIMIT", why).into()),
-        _ => Ok(question),
-    }
+/// The question as it is now, if it still is the one that was answered.
+fn unchanged<'a>(found: &'a Open, id: &str, fingerprint: &str) -> Result<&'a Question> {
+    let message = "The question was settled or what it is about has changed; read it again";
+    let question = found.find(id, "STALE_ANSWER", message)?;
+    require(question.fingerprint == fingerprint, "STALE_ANSWER", message)?;
+    Ok(question)
 }
 
-fn unchanged(question: Option<Question>, fingerprint: &str) -> Result<Question> {
-    let same = question.filter(|question| question.fingerprint == fingerprint);
-    let message = "The question was settled or what it is about has changed; read it again";
-    Ok(same.ok_or_else(|| ControlError::new("STALE_ANSWER", message))?)
+/// The questions about these records as the store has them now.
+fn current(store: &Store, concerns: &[String]) -> Result<Open> {
+    let scope = concerns.iter().cloned().collect();
+    derive(store, &Pool::of(store)?, Some(&scope))
 }
 
 /// Stores an answer for the owner to look at. It changes nothing else, whoever gives it.
@@ -637,12 +679,11 @@ pub fn propose(plane: &mut Plane, given: &Proposal<'_>, by_owner: bool) -> Resul
     }
     let actor = if by_owner { OWNER } else { "agent" };
     let (_, found) = gather(plane, given.task_id)?;
-    let mut asked = found.questions.into_iter();
-    let asked = asked.find(|q| q.id == given.question_id);
-    let concerns = unchanged(asked, given.fingerprint)?.concerns;
+    let asked = unchanged(&found, given.question_id, given.fingerprint)?;
+    let concerns = &asked.concerns;
     plane.store.transaction(|store| {
-        let question = current(store, &concerns, given.question_id)?;
-        let question = unchanged(question, given.fingerprint)?;
+        let found = current(store, concerns)?;
+        let question = unchanged(&found, given.question_id, given.fingerprint)?;
         let choice = question.choices.iter().find(|c| c.id() == given.option);
         let choice = choice.ok_or_else(|| {
             ControlError::new("INVALID_ANSWER", "The question does not have this option")
@@ -655,7 +696,7 @@ pub fn propose(plane: &mut Plane, given: &Proposal<'_>, by_owner: bool) -> Resul
         let answer = record([
             ("question_id", given.question_id.into()),
             ("fingerprint", given.fingerprint.into()),
-            ("concerns", concerns.into()),
+            ("concerns", concerns.clone().into()),
             ("option", given.option.into()),
             ("text", given.text.into()),
             ("reason", given.reason.into()),
@@ -710,8 +751,9 @@ pub fn confirm(plane: &mut Plane, id: &str, reason: &str) -> Result<Record> {
             "This answer was confirmed before",
         )?;
         let concerns = texts(&answer, "concerns")?;
-        let question = current(store, &concerns, text(&answer, "question_id")?)?;
-        let question = unchanged(question, text(&answer, "fingerprint")?)?;
+        let found = current(store, &concerns)?;
+        let id = text(&answer, "question_id")?;
+        let question = unchanged(&found, id, text(&answer, "fingerprint")?)?;
         let answers = store.list(ANSWER)?;
         let waiting = waiting(&answers)?;
         let mut shown = waiting[question.fingerprint.as_str()]
@@ -728,7 +770,7 @@ pub fn confirm(plane: &mut Plane, id: &str, reason: &str) -> Result<Record> {
         let option = text(&answer, "option")?;
         let choice = question.choices.iter().find(|c| c.id() == option);
         let choice = choice.ok_or_else(|| malformed("answer option"))?;
-        let done = carry_out(env, store, &question, choice, &answer, reason)?;
+        let done = carry_out(env, store, question, choice, &answer, reason)?;
         let answer = store.put(
             ANSWER,
             &with(

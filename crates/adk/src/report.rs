@@ -244,7 +244,8 @@ fn hint(code: &str) -> Option<&'static str> {
         "INVALID_ANSWER" => "`adk questions` has the options, and says which take a --text.",
         "STALE_ANSWER" => {
             "Read it again with `adk questions --question QUESTION` and use the fingerprint it has \
-             now. If it is not there, it is settled."
+             now. If no question has that id, it is settled or no \
+             longer applies."
         }
         "ANSWER_NOT_SHOWN" => "To say the same yourself, choose it with --option.",
         "BUSY" => "Wait until it ends and try again.",

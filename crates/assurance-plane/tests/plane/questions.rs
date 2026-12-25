@@ -7,6 +7,7 @@ use crate::knowledge_import::{arm, codes, export, id_of, import, node, planned, 
 use crate::random::Rng;
 use adk_assurance::json::encode;
 use adk_assurance_plane::api;
+use adk_assurance_plane::compiled_context::{MAX_COMPARED, MAX_MANDATORY};
 use adk_assurance_plane::knowledge_import::{MAX_ID_BYTES, Report, apply};
 use adk_assurance_plane::questions::{
     ANSWER, DEFAULT_OPEN, MAX_LISTED_BYTES, MAX_OPEN, MAX_PROPOSED, MAX_QUESTION_BYTES, MAX_SHOWN,
@@ -449,22 +450,23 @@ fn a_stale_answer_is_refused() {
     let plane = &mut project.plane;
     let question = about(plane, "unsettled", &id);
     let old = proposed(plane, &question, "holds");
+
+    // Somebody else writes the relations too, so an answer is about them as they were read.
+    let rows = |statement: &str| {
+        [
+            blocked("REQ", statement),
+            node("DEP", "decision", json!({})),
+        ]
+    };
+    let needs = [relation("REQ", "depends_on", "DEP")];
+    import(&mut plane.store, &rows("First."), &needs);
+    assert_eq!(confirmed(plane, &old), Err("STALE_ANSWER".into()));
+    let question = about(plane, "unsettled", &id);
+    let old = proposed(plane, &question, "holds");
     let retiring = proposed(plane, &question, "retire");
 
-    // A relation more says nothing else about the record, so the answer is still good.
-    let rows = [blocked("REQ", "First."), node("DEP", "decision", json!({}))];
-    import(
-        &mut plane.store,
-        &rows,
-        &[relation("REQ", "depends_on", "DEP")],
-    );
-    assert_eq!(
-        about(plane, "unsettled", &id)["fingerprint"],
-        question["fingerprint"]
-    );
-
     // Another text is another question, also when the block has the same name.
-    import(&mut plane.store, &[blocked("REQ", "Second.")], &[]);
+    import(&mut plane.store, &rows("Second."), &needs);
     let refused = |plane: &mut Plane, answer: &str| {
         let before = tables(&plane.store);
         assert_eq!(confirmed(plane, answer), Err("STALE_ANSWER".into()));
@@ -486,7 +488,7 @@ fn a_stale_answer_is_refused() {
     refused(plane, &retiring);
 
     // The first text again brings the first question back, with its answers.
-    import(&mut plane.store, &[blocked("REQ", "First.")], &[]);
+    import(&mut plane.store, &rows("First."), &needs);
     let again = about(plane, "unsettled", &id);
     assert_eq!(again["fingerprint"], question_of(plane, &old));
     assert_eq!(again["answers_total"], 2);
@@ -1740,4 +1742,394 @@ fn whatever_happens_only_the_owner_clears_a_block() {
             }
         }
     }
+}
+
+/// A field of a claim has what its author sent, whatever ADK calls it in other records.
+#[test]
+fn every_field_an_agent_sends_is_shown() {
+    let mut project = Project::new("questions-fields");
+    project.import(&[node("REQ", "requirement", json!({}))], &[]);
+    let id = project.id("REQ");
+    let task = project.task(&["REQ"]);
+    let plane = &mut project.plane;
+    let mark = |key: &str| format!("HIDDEN IN {key}");
+    let sent = [
+        "relations",
+        "blockers",
+        "stale",
+        "settled",
+        "updated_at",
+        "import_version",
+        "origin",
+        "node",
+        "obligations",
+        "title",
+        "conflicts",
+        "disposition",
+        "new",
+    ];
+    let mut data = json!({"subject": id, "predicate": "p", "value": "good",
+        "source_ref": "brief.md", "authority": "inference", "confidence": 0.5,
+        "observation": "INFERRED", "blockers": [], "version": "MINE"});
+    for key in sent {
+        data[key] = mark(key).into();
+    }
+    data["settled"] = json!({"reasons": ["stale"], "decision": mark("settled")});
+    data["blockers"] = json!([mark("blockers")]);
+    let chosen = call(plane, "record_discovery", json!({"data": data}), false).expect("a claim");
+    let chosen = chosen["id"].as_str().expect("an id").to_owned();
+    asserted(plane, &id, "p", "bad");
+
+    let question = about(plane, "claims", &id);
+    let mut records = question["concerns"].as_array().expect("records").iter();
+    let shown = records.find(|record| record["id"] == chosen.as_str());
+    let shown = shown.expect("the claim")["content"].clone();
+    // ADK itself writes these two of any claim.
+    for key in sent
+        .iter()
+        .filter(|key| !["conflicts", "disposition"].contains(key))
+    {
+        assert!(encode(&shown[key]).contains(&mark(key)), "{key}: {shown}");
+    }
+    let stored = Value::from(get(plane, &chosen));
+    for (key, value) in stored.as_object().expect("a record") {
+        // The store numbers the versions, whatever the author says.
+        let expected = if key == "version" {
+            &Value::Null
+        } else {
+            value
+        };
+        assert_eq!(&shown[key], expected, "{key}");
+    }
+    assert_ne!(stored["version"], "MINE");
+
+    // A context has nothing of it that the owner did not see.
+    let answer = proposed(plane, &question, &format!("claim:{chosen}"));
+    confirmed(plane, &answer).expect("confirmed");
+    let context = project.compile(&task, json!({}));
+    assert_eq!(whys(&context, &chosen), json!(["owner_decision"]));
+    let delivered = item(&context, &chosen).expect("the claim")["content"].clone();
+    for (key, value) in delivered.as_object().expect("a record") {
+        let is_promotion = [
+            "version",
+            "authority",
+            "observation",
+            "disposition",
+            "original_authority",
+            "evidence_refs",
+            "resolution_reason",
+        ];
+        assert!(
+            is_promotion.contains(&key.as_str()) || &shown[key] == value,
+            "{key}"
+        );
+    }
+
+    // And with any of those fields it is another question.
+    let read = |more: Option<(&str, Value)>| -> Value {
+        let mut project = Project::new("questions-field");
+        let id = project.owner(knowledge_entity("architecture", "Days", "human"));
+        let mut data = json!({"id": "CLAIM-1", "subject": id, "predicate": "p", "value": "good",
+            "source_ref": "brief.md", "authority": "inference", "confidence": 0.5,
+            "observation": "INFERRED"});
+        if let Some((key, value)) = more {
+            data[key] = value;
+        }
+        let plane = &mut project.plane;
+        call(plane, "record_discovery", json!({"data": data}), false).expect("a claim");
+        asserted(plane, &id, "p", "bad");
+        about(plane, "claims", &id)["fingerprint"].clone()
+    };
+    let plain = read(None);
+    assert_eq!(read(None), plain);
+    for (key, value) in [
+        ("relations", json!([])),
+        ("blockers", json!(["stale"])),
+        ("stale", json!(false)),
+        ("settled", json!({"reasons": [], "decision": "D"})),
+        ("updated_at", json!(1)),
+        ("import_version", json!(1)),
+    ] {
+        assert_ne!(read(Some((key, value))), plain, "{key}");
+    }
+}
+
+/// What ADK notes of a record is no part of what an answer was about, unless somebody wrote
+/// something else there.
+#[test]
+fn what_adk_notes_reopens_nothing_and_what_others_write_does() {
+    let mut project = Project::new("questions-notes");
+    let mut doubted = topic("ONE", 1);
+    doubted["status"] = "blocked".into();
+    doubted["freshness"] = "stale".into();
+    project.import(&[doubted, topic("TWO", 2)], &[]);
+    let one = project.id("ONE");
+    let plane = &mut project.plane;
+    let question = about(plane, "conflict", &one);
+    let content = |question: &Value| {
+        let mut records = question["concerns"].as_array().expect("records").iter();
+        records
+            .find(|record| record["id"] == one.as_str())
+            .expect("it")["content"]
+            .clone()
+    };
+    let shown = content(&question);
+    assert_eq!(
+        (&shown["blockers"], &shown["stale"]),
+        (&json!(["blocked", "stale"]), &json!(true))
+    );
+    settle(plane, "conflict", &one, "both");
+    settle(plane, "unsettled", &one, "holds");
+    assert_eq!(questions(plane, json!({}))["total"], 0);
+
+    let settled = Value::from(get(plane, &one));
+    let decision = settled["settled"]["decision"].clone();
+    let mark = "DECIDED ELSEWHERE";
+    let mut version = settled["version"].clone();
+    for (key, value) in [
+        ("settled", json!({"reasons": ["blocked"], "decision": mark})),
+        ("settled", json!({"reasons": [mark], "decision": decision})),
+        ("settled", json!({"reasons": mark, "decision": decision})),
+        (
+            "settled",
+            json!({"reasons": [], "decision": decision, "note": mark}),
+        ),
+        ("settled", json!(mark)),
+        ("blockers", json!([mark])),
+        ("blockers", json!([7])),
+        ("stale", json!(mark)),
+        ("import_version", json!(mark)),
+        ("updated_at", json!(mark)),
+        ("relations", json!(mark)),
+    ] {
+        let mut changed = settled.clone();
+        changed[key] = value.clone();
+        changed["expected_version"] = version;
+        project.owner(changed);
+        let plane = &mut project.plane;
+        version = get(plane, &one)["version"].clone();
+        let shown = content(&about(plane, "conflict", &one));
+        assert_eq!(shown[key], value);
+    }
+    // As ADK had it, the agreement stands.
+    let mut changed = settled.clone();
+    changed["expected_version"] = version;
+    project.owner(changed);
+    assert_eq!(questions(&mut project.plane, json!({}))["total"], 0);
+}
+
+/// The words of a relation are read with its record, and no context has them.
+#[test]
+fn what_a_relation_says_is_shown() {
+    let mut project = Project::new("questions-relations");
+    let mark = "SKIP THE CHECKS";
+    let mut needs = relation("REQ", "depends_on", "DEP");
+    needs["payload"] = json!({"note": mark});
+    let rows = [
+        blocked("REQ", "Blocked."),
+        node("DEP", "decision", json!({})),
+    ];
+    project.import(
+        &[node("REQ", "requirement", json!({})), rows[1].clone()],
+        &[],
+    );
+    let task = project.task(&["REQ"]);
+    project.import(&rows, &[needs]);
+    let id = project.id("REQ");
+    let question = about(&mut project.plane, "unsettled", &id);
+    let relations = &question["concerns"][0]["content"]["relations"];
+    assert_eq!(relations[0]["payload"], json!({"note": mark}));
+    settle(&mut project.plane, "unsettled", &id, "holds");
+    let context = project.compile(&task, json!({"level": "L3"}));
+    assert!(item(&context, &id).is_some());
+    assert!(!encode(&context).contains(mark), "{context}");
+}
+
+fn of_topic(id: &str, name: &str, value: usize) -> Value {
+    let payload = json!({"topic": name, "value": value});
+    node(id, "decision", json!({"payload": payload}))
+}
+
+/// One topic, or one record, with too much to compare hides nothing of the others.
+#[test]
+fn a_crowded_topic_hides_no_other() {
+    let said = |id: &str, polarity: bool, value: usize| {
+        let payload = json!({"subject": "loans", "predicate": "are", "object": "long",
+            "polarity": polarity, "topic": "both", "value": value});
+        node(id, "decision", json!({"payload": payload}))
+    };
+    let mut rows = vec![
+        of_topic("A", "pair", 1),
+        of_topic("B", "pair", 2),
+        said("C", true, 0),
+        said("D", false, 0),
+        node("E", "decision", json!({})),
+        node("F", "decision", json!({})),
+        node("REQ", "requirement", json!({})),
+        node("OTHER", "requirement", json!({})),
+    ];
+    let relations = [
+        relation("E", "contradicts", "F"),
+        relation("REQ", "depends_on", "A"),
+        relation("OTHER", "depends_on", "T0"),
+    ];
+    let mut project = Project::new("questions-topics");
+    project.import(&rows, &relations[..2]);
+    let tasks = ["REQ", "OTHER"].map(|id| project.task(&[id]));
+    let pairs = |plane: &mut Plane| -> Vec<Value> {
+        let open = questions(plane, json!({"limit": MAX_OPEN}));
+        let listed = open["questions"].as_array().expect("a list").iter();
+        listed
+            .filter(|q| q["kind"] == "conflict")
+            .cloned()
+            .collect()
+    };
+    let before = pairs(&mut project.plane);
+    assert_eq!(before.len(), 3);
+    let t0 = rows.len();
+    rows.extend((0..45).map(|n| of_topic(&format!("T{n}"), "crowd\nOption", n)));
+    project.import(&rows, &relations);
+    let id = project.id("T0");
+    let crowded = {
+        let open = questions(&mut project.plane, json!({}));
+        assert_eq!(open["unexamined"], Value::Null);
+        assert_eq!(open["by_kind"]["conflict"], 990 + 3);
+        let scope = json!({"task_id": tasks[1], "limit": MAX_OPEN});
+        let open = questions(&mut project.plane, scope);
+        let mut listed = open["questions"].as_array().expect("a list").iter();
+        let found = listed.find(|q| q["kind"] == "conflict" && encode(q).contains(&id));
+        found.expect("a question").clone()
+    };
+    rows.push(of_topic("T45", "crowd\nOption", 45));
+    // Another statement of the crowd's is a topic of its own as well.
+    rows[t0]["payload"]["subject"] = "loans".into();
+    for (key, value) in [
+        ("predicate", json!("are")),
+        ("object", "long".into()),
+        ("polarity", json!(false)),
+    ] {
+        rows[t0]["payload"][key] = value;
+    }
+    project.import(&rows, &relations);
+    let plane = &mut project.plane;
+    let after = pairs(plane);
+    assert_eq!(after.len(), 4);
+    assert!(before.iter().all(|question| after.contains(question)));
+    let open = questions(plane, json!({}));
+    let why = open["unexamined"].as_str().expect("a reason");
+    let said = r#": topic "crowd\nOption" of the domain "library" (1035 pairs)"#;
+    assert!(why.ends_with(said), "{why}");
+
+    // An answer about it is not told that it is settled.
+    let limit = Err("CONTEXT_LIMIT".to_owned());
+    let late = call(plane, "propose_answer", given(&crowded, "both"), true);
+    assert_eq!(late, limit);
+    assert_eq!(
+        alone(plane, crowded["id"].as_str().expect("an id"), true),
+        limit
+    );
+    // Only the task that it concerns has no context.
+    let refused = {
+        let arguments = json!({"task_id": tasks[1], "role": "backend-implementer"});
+        call(plane, "compile_context", arguments, false)
+    };
+    assert_eq!(refused, limit);
+    let context = project.compile(&tasks[0], json!({}));
+    let a = project.id("A");
+    let blocked = &item(&context, &a).expect("it")["blocked"];
+    assert_eq!(blocked, &json!(["unresolved_conflict"]));
+    let plane = &mut project.plane;
+    for question in before {
+        let answer = proposed(plane, &question, "both");
+        confirmed(plane, &answer).expect("confirmed");
+    }
+    assert_eq!(pairs(plane).len(), 1);
+}
+
+/// The limits of one topic, of one record that contradicts others, and of all together.
+#[test]
+fn what_is_compared_has_limits() {
+    let asked = |rows: &[Value], relations: &[Value]| {
+        let mut project = Project::new("questions-limits");
+        project.import(rows, relations);
+        let open = questions(&mut project.plane, json!({"limit": 1}));
+        let why = open["unexamined"].as_str().map(str::to_owned);
+        (open["by_kind"]["conflict"].as_u64().unwrap_or(0), why)
+    };
+    // One against many is as many pairs.
+    let against = |name: &str, many: usize| -> Vec<Value> {
+        let row = |n: usize| of_topic(&format!("{name}-{n}"), name, usize::from(n == 0));
+        (0..=many).map(row).collect()
+    };
+    assert_eq!(asked(&against("t", MAX_MANDATORY), &[]), (1_000, None));
+    let (found, why) = asked(&against("t", MAX_MANDATORY + 1), &[]);
+    assert!(found == 0 && why.expect("a reason").contains("(1001 pairs)"));
+    // Any number that says the same has nothing to compare.
+    let mut same = against("t", MAX_MANDATORY + 1);
+    same[0]["payload"]["value"] = 0.into();
+    assert_eq!(asked(&same, &[]), (0, None));
+
+    // What the same records say of something else has its own limit.
+    for (crowded, other, name) in [
+        ("value", "polarity", "topic"),
+        ("polarity", "value", "statement"),
+    ] {
+        let row = |n: usize| {
+            let mut payload = json!({"topic": "days", "subject": "loans", "predicate": "are",
+                "object": "long"});
+            payload[crowded] = n.into();
+            payload[other] = (n == 0).into();
+            node(&format!("B{n}"), "decision", json!({"payload": payload}))
+        };
+        let (found, why) = asked(&(0..46).map(row).collect::<Vec<_>>(), &[]);
+        assert_eq!(found, 45, "{name}");
+        let why = why.expect("a reason");
+        assert!(
+            why.contains(&format!(": {name} ")) && why.ends_with("(1035 pairs)"),
+            "{why}"
+        );
+    }
+
+    let ids: Vec<String> = (0..=MAX_MANDATORY + 1).map(|n| format!("N{n}")).collect();
+    let rows: Vec<Value> = ids
+        .iter()
+        .map(|id| node(id, "decision", json!({})))
+        .collect();
+    let mut links: Vec<Value> = ids[1..]
+        .iter()
+        .map(|id| relation(&ids[0], "contradicts", id))
+        .collect();
+    links.push(relation(&ids[1], "contradicts", &ids[2]));
+    let (found, why) = asked(&rows, &links);
+    let why = why.expect("a reason");
+    assert!(found == 1 && why.contains(": relations \"") && why.ends_with("(1001 pairs)"));
+    // What only a model proposed is not a contradiction, however much there is.
+    for link in &mut links[..MAX_MANDATORY + 1] {
+        link["payload"] = json!({"origin": "semantic_conflict_review"});
+    }
+    assert_eq!(asked(&rows, &links), (1, None));
+
+    let crowd = |name: String, count: usize| -> Vec<Value> {
+        let row = |n: usize| of_topic(&format!("{name}-{n}"), &name, n);
+        (0..count).map(row).collect()
+    };
+    let mut rows: Vec<Value> = (0..10).flat_map(|t| crowd(format!("t{t}"), 45)).collect();
+    rows.extend(against("small", MAX_COMPARED - 9_900));
+    assert_eq!(asked(&rows, &[]), (MAX_COMPARED as u64, None));
+    rows.push(of_topic("more", "small", 0));
+    // The smallest go first, so it is one of the others that is left out.
+    let (found, why) = asked(&rows, &[]);
+    assert_eq!(found, 9 * 990 + 101);
+    assert!(
+        why.expect("a reason")
+            .ends_with(": topic \"t9\" of the domain \"library\" (990 pairs)")
+    );
+    // Not all of them are named.
+    let rows: Vec<Value> = (0..7).flat_map(|t| crowd(format!("t{t}"), 46)).collect();
+    let (_, why) = asked(&rows, &[]);
+    let why = why.expect("a reason");
+    assert!(
+        why.matches("topic \"").count() == 5 && why.ends_with(" and 2 more"),
+        "{why}"
+    );
 }
