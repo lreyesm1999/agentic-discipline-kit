@@ -491,10 +491,12 @@
       "verifiers": [
         "paired benchmark runs and verifier outputs"
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/execution/evidence/ADK3-410.md"
+      ],
       "status": "PLANNED",
       "blockers": [],
-      "next_action": "The owner approves the budget of the pilot in docs/execution/evidence/ADK3-410-design.md; the parts without models need no budget"
+      "next_action": "The owner sets the budget and the model of the pilot in benchmarks/agent_trial; repeat the Observer measurement on an idle machine"
     },
     {
       "id": "ADK3-510",

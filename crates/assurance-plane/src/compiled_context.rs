@@ -179,6 +179,19 @@ fn confidence(record: &Record) -> Result<Ratio> {
     Ratio::new(said.unwrap_or(1.0)).ok_or_else(|| malformed("confidence"))
 }
 
+/// Shows how many files a proof covered instead of the hash of each one. In a large project
+/// the hashes alone pass every budget, and the stored proof keeps them.
+fn count_files(content: &mut Record) {
+    let binding = content
+        .get_mut("evidence")
+        .and_then(|evidence| evidence.get_mut("binding"));
+    if let Some(files) = binding.and_then(|binding| binding.get_mut("files"))
+        && let Some(count) = files.as_object().map(Map::len)
+    {
+        *files = count.into();
+    }
+}
+
 /// A record of the plane, under the kind and the authority the caller of this gives it.
 /// Nothing is taken from what it says.
 fn recorded(
@@ -575,7 +588,8 @@ impl Pool {
                 .as_str()
                 .unwrap_or_default()
                 .to_owned();
-            let content = failure.as_object().cloned().unwrap_or_default();
+            let mut content = failure.as_object().cloned().unwrap_or_default();
+            count_files(&mut content);
             let standing = ["verified", "OBSERVED"];
             let known = recorded(&name, "test_result", "Failed check", standing, content)?;
             self.attach(id, "current_failure", known);

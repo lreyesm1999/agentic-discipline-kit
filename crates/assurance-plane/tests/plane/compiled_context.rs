@@ -1060,6 +1060,15 @@ fn the_state_of_the_work_is_mandatory() {
         found("test_result")[0]["content"]["output"]["result"],
         "FAIL"
     );
+    // The hash of every file is of no use to an agent; the stored proof keeps them.
+    let shown = found("test_result")[0]["content"]["evidence"].clone();
+    let id = shown["id"].as_str().expect("an id");
+    let stored = project.plane.store.get(id, Some("evidence"));
+    let stored = Value::from(stored.expect("the proof"));
+    let files = stored["binding"]["files"].as_object().expect("hashes");
+    assert!(!files.is_empty());
+    assert_eq!(shown["binding"]["files"], files.len());
+    assert_eq!(shown["artifact_hash"], stored["artifact_hash"]);
     // A changed proof is refused and not shown.
     let evidence = found("test_result")[0]["id"]
         .as_str()
