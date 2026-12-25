@@ -2,7 +2,7 @@
 
 The initial deployment is one trusted OS user on a local filesystem. SQLite leases
 coordinate cooperating clients; an administrator who can edit source, SQLite or the
-Python process is outside that boundary. Audit hashes detect accidental or uncoordinated
+process is outside that boundary. Audit hashes detect accidental or uncoordinated
 tampering, not an administrator rebuilding the database and hash chain. Network-mounted
 SQLite, hosted multi-tenancy, remote authentication and deployment are not implemented.
 

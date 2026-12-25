@@ -69,14 +69,14 @@ write access. Require Code Owner approval for protected-contract and workflow ch
 ## Releases
 
 Semantic versioning; the current release is `v2.1.0`. Pushing a `v*.*.*` tag runs
-`release.yml`, which builds the Python distribution and an SBOM, builds and smoke-tests
-the `agentic-discipline` and `agentic` executables for Linux and Windows, and publishes:
+`release.yml`, which checks that every published version is the one of the tag, writes an
+SBOM, builds and smoke-tests the executables for Linux and Windows, and publishes:
 
 | Target | How it authenticates |
 |---|---|
-| PyPI | Trusted publishing: register this repository, `release.yml` and the `pypi` environment as a publisher |
 | npm | OIDC trusted publishing from the `npm` environment; no token is stored |
 | GitHub release | The workflow's own token, uploading every built asset |
 
-Both publish jobs are safe to re-run: PyPI skips files it already has, and npm returns
-early when the registry already holds that version.
+Both publish jobs are safe to re-run: npm returns early when the registry already holds
+that version, and the assets of an existing release are replaced. PyPI holds the versions up
+to 2.1.0, the last ones written in Python; nothing is published there any more.

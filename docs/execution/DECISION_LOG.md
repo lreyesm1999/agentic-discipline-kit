@@ -15,6 +15,13 @@ Las secciones 12 a 14 del prompt maestro, que citan las tareas de la Fase 3, no 
 
 **Skills con fuentes privadas (2026-12-25).** El titular confirma que las 24 skills de SkillMesh que citaban proyectos privados son suyas y que se pueden publicar. Se incluyen sin nombrar esas fuentes.
 
+**Solo Rust en la 3.0 (2026-12-25).** El titular decide que la 3.0 se publique sin Python. Cambia el ADR 001: Rust deja de ser un piloto en paralelo y pasa a ser la autoridad.
+
+- **Producto.** `agentic` y `agentic-discipline` son dos ejecutables de `crates/cli`. PyPI se queda en la 2.1.0.
+- **Paridad.** Cada pieza se compara con Python, y los dos programas de extremo a extremo (`crates/cli/tests/same_as_python.rs`).
+- **Orden.** Primero se une la versión en Rust con Python todavía en el árbol. Después, y con permiso expreso del titular, se retira Python. Las pruebas de comparación toman entonces el Python del último commit que lo tuvo, así que no se pierden.
+- **Coste.** macOS se queda sin forma de instalar que no sea compilar hasta que haya un ejecutable probado.
+
 | ADR | Problema y alternativas | Decisión y evidencia | Consecuencia, coste, riesgo y reconsideración |
 | --- | --- | --- | --- |
 | 001 Rust | Portabilidad. Empaquetar Python o migrar. | Rust en paralelo según la misión, con oráculo v2. | Coste de portar semántica. Revaluar el orden al medir paridad y rendimiento. |

@@ -3,6 +3,8 @@
 //! - `cargo run --manifest-path crates/xtask/Cargo.toml -- check` verifies that the files a
 //!   release needs are there, that its versions agree and that `MANIFEST.json` is current.
 //! - `... -- manifest` writes `MANIFEST.json` again.
+//! - `... -- release v1.2.3` verifies that everything a release of that tag contains has its
+//!   version.
 //!
 //! The manifest is of the files as Git has them staged, so neither the line ends of a checkout
 //! nor files that Git ignores can change it.
@@ -46,7 +48,8 @@ fn main() -> ExitCode {
     let outcome = match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["check"] => check(),
         ["manifest"] => write_manifest(),
-        _ => Err("usage: xtask check | manifest".into()),
+        ["release", tag] => release(tag),
+        _ => Err("usage: xtask check | manifest | release TAG".into()),
     };
     match outcome {
         Ok(true) => ExitCode::SUCCESS,
@@ -156,24 +159,47 @@ fn differences(recorded: &Value, current: &Value) -> Vec<String> {
     found
 }
 
-/// The versions that a release states in different places. The npm launcher downloads the
-/// release of its own version, and the program prints the one of its crate.
+/// The version that a JSON document has at `pointer`.
+fn version_in(path: &'static str, pointer: &str) -> Result<(&'static str, String)> {
+    let document: Value = serde_json::from_str(&fs::read_to_string(path)?)?;
+    let version = document.pointer(pointer).and_then(Value::as_str);
+    let version = version.ok_or_else(|| format!("{path} has no version at {pointer}"))?;
+    Ok((path, version.to_owned()))
+}
+
+/// The versions of what is published, which always agree. The npm launcher downloads the
+/// release of its own version.
 fn versions() -> Result<Vec<(&'static str, String)>> {
-    let npm: Value = serde_json::from_str(&fs::read_to_string("packaging/npm/package.json")?)?;
-    let cargo = fs::read_to_string("crates/cli/Cargo.toml")?;
-    let cargo = cargo
-        .lines()
-        .find_map(|line| line.strip_prefix("version = \""))
-        .and_then(|rest| rest.strip_suffix('"'))
-        .ok_or("crates/cli/Cargo.toml has no version")?;
     Ok(vec![
         ("VERSION", version()?),
-        (
-            "npm",
-            npm["version"].as_str().unwrap_or_default().to_owned(),
-        ),
-        ("cli", cargo.to_owned()),
+        version_in("packaging/npm/package.json", "/version")?,
+        version_in(
+            "packaging/claude-plugin/.claude-plugin/plugin.json",
+            "/version",
+        )?,
+        version_in(".claude-plugin/marketplace.json", "/plugins/0/version")?,
     ])
+}
+
+/// The program prints the version of its crate, which may be ahead until it is released.
+fn release(tag: &str) -> Result<bool> {
+    let mut versions = versions()?;
+    for path in ["crates/cli/Cargo.toml", "crates/project/Cargo.toml"] {
+        let cargo = fs::read_to_string(path)?;
+        let version = cargo
+            .lines()
+            .find_map(|line| line.strip_prefix("version = \""))
+            .and_then(|rest| rest.strip_suffix('"'))
+            .ok_or_else(|| format!("{path} has no version"))?;
+        versions.push((path, version.to_owned()));
+    }
+    let expected = tag.strip_prefix('v').ok_or("a tag starts with v")?;
+    versions.retain(|(_, version)| version != expected);
+    for (path, version) in &versions {
+        println!("{path} is {version}, and the tag is {tag}");
+    }
+    println!("{}", if versions.is_empty() { "PASS" } else { "FAIL" });
+    Ok(versions.is_empty())
 }
 
 fn check() -> Result<bool> {

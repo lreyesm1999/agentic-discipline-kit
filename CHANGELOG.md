@@ -6,18 +6,27 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 
 ## [Unreleased]
 
+### Changed
+- **`agentic` and `agentic-discipline` are single executables written in Rust.** They need no
+  Python, read and write the same projects, and take the same commands. The Linux builds run
+  on any distribution, and there is one for ARM64. The container image and the composite
+  action use them too; the action installs the release that it is pinned to.
+- **There is no Python package after 2.1.0.** `pipx uninstall agentic-discipline-kit` removes
+  the old one; [docs/install.md](docs/install.md) has the ways to install the new commands.
+  On macOS they have to be built from source for now.
+- A verifier or a quality gate that runs `python` needs one installed. The old commands lent
+  verifiers the interpreter they ran on.
+
 ### Added
 - **`agentic work widen`** (and the operation `work_widen`) adds files or directories to the
   scope of claimed work. It needs a reason, which stays on record. Protected paths and paths
   another agent is working on are refused.
 - **One-line installer.** `scripts/install.sh` (Linux, macOS) and `scripts/install.ps1`
   (Windows PowerShell 5.1 and 7) install `agentic-discipline` and `agentic` for the user.
-  On Linux x64 and Windows x64 they download the standalone build of the latest (or a
-  pinned) release and refuse to install anything that does not match the release's
+  They download the build of the latest (or a pinned) release for Linux x64 and ARM64 or
+  Windows x64, and refuse to install anything that does not match the release's
   `SHA256SUMS`. They run the new executables before installing them, so a build that does
-  not start (glibc older than 2.28, musl, or a release up to 2.1.0 on glibc older than
-  2.38) never replaces a working install; `install.sh` then falls back to PyPI with `uv` or
-  `pipx`, as it does on macOS and Linux ARM. Both uninstall too.
+  not start never replaces a working install. Both uninstall too.
 - **`SHA256SUMS` on every release**, covering each asset, written by the release workflow.
 
 ### Fixed
