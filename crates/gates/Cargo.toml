@@ -1,0 +1,16 @@
+[package]
+name = "adk-gates"
+version = "3.0.0-alpha.3"
+edition = "2024"
+license = "MIT"
+description = "The deterministic gates of Agentic Discipline: integrity, risk, quality, acceptance, requirement graph, evidence, hygiene and verifiers"
+publish = false
+
+[dependencies]
+adk-assurance = { path = "../assurance" }
+regex-syntax = "0.8"
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs", "process"] }
