@@ -1,7 +1,7 @@
 {
   "name": "agentic-discipline-kit",
   "version": "2.1.0",
-  "generated_at_utc": "2026-12-25T03:30:40.368922+00:00",
+  "generated_at_utc": "2026-12-25T05:10:32.659062+00:00",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -1370,8 +1370,8 @@
     },
     {
       "path": "docs/execution/evidence/ADK3-310.md",
-      "sha256": "3f0f61c0d46fe4b1f0fd70cc0958718ebf681f53e37ce9da939d085f3e85ce38",
-      "bytes": 9017
+      "sha256": "991ac36a03f8e4eacb7ca342b733e60ea660ce841ddde025be8181546b5b6884",
+      "bytes": 9180
     },
     {
       "path": "docs/execution/evidence/RUNS.json",
