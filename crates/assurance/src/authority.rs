@@ -143,6 +143,10 @@ pub struct ClaimDecision {
     pub updates: Vec<(String, Disposition)>,
 }
 
+/// How the id of a proof obligation starts. It follows from the task, so anybody can compute it
+/// beforehand.
+pub const OBLIGATION_PREFIX: &str = "PO-";
+
 const CLAIM_FIELDS: [&str; 7] = [
     "subject",
     "predicate",
@@ -223,6 +227,12 @@ pub fn decide_claim(
         CLAIM_FIELDS.iter().all(|f| data.contains_key(*f)),
         "INVALID_CLAIM",
         "Claim lacks provenance or statement",
+    )?;
+    let id = data.get("id").and_then(Value::as_str);
+    require(
+        !id.is_some_and(|id| id.starts_with(OBLIGATION_PREFIX)),
+        "RESERVED_ID",
+        "Only a proof obligation has an id that starts with PO-",
     )?;
     require(subject_lifecycle.is_some(), "NOT_FOUND", "Record not found")?;
     let authority = claim_entity_contract(data)?;

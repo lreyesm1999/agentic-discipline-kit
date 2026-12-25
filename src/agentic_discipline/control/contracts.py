@@ -17,6 +17,10 @@ from ..common import AgenticError
 REQUEST_NOTE = "request digest "
 ACCEPTANCE_NOTE = "acceptance from "
 
+# An obligation has an id that follows from its task, so anybody can compute it beforehand. An
+# id that starts like this is only for obligations.
+OBLIGATION_PREFIX = "PO-"
+
 
 class ControlError(AgenticError):
     def __init__(self, code: str, message: str) -> None:

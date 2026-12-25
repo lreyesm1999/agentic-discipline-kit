@@ -28,6 +28,10 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
   changed the line endings of the merged files, so a correct merge was refused with
   `INTEGRATION_MISMATCH`. Those files now keep the reviewed bytes; any other difference is
   still refused.
+- **A claim can no longer block the proof of a task.** The id of a proof obligation follows
+  from its task, so an agent could record a claim with it first. Compiling the assurance plan
+  then failed with `VERSION_CONFLICT` for good. Claims whose id starts with `PO-` are now
+  refused with `RESERVED_ID`.
 - **A verifier can no longer take the messages of an agent.** Commands run by the MCP server
   inherited its stdin, so one that reads it (`cat`, a tool that prompts) swallowed the client's
   next requests, which were never answered, or hung until its time ran out. Gates now run with

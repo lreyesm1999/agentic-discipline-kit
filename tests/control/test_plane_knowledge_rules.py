@@ -9,6 +9,7 @@ outcome, plus the boundary values the rule must still accept.
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -16,6 +17,8 @@ import pytest
 from conftest import checkpoint, contract
 from test_kernel import entity
 
+from agentic_discipline.control.api import call
+from agentic_discipline.control.assurance.model import obligation_id
 from agentic_discipline.control.contracts import ControlError
 from agentic_discipline.control.verification import verify
 
@@ -239,6 +242,23 @@ def test_evidence_is_cited_as_a_list_of_ids(project: Any, observation: str, cite
     message = "evidence_refs must be a list of evidence ids"
     _rejects("INVALID_CLAIM", message, project.knowledge.claim, data)
     assert project.store.list("claim") == []
+
+
+def test_a_claim_cannot_take_the_id_of_a_proof_obligation(project: Any) -> None:
+    # The id follows from the task, so an agent can compute it before the plan exists. A claim
+    # that had it made every compilation of the plan fail, and nothing removes a claim.
+    (node,) = _nodes(project, "Orders")
+    task = _ready_task(project)
+    taken = _claim_data(node["id"], id=obligation_id(task, "acceptance:0"))
+    message = "Only a proof obligation has an id that starts with PO-"
+    _rejects("RESERVED_ID", message, project.knowledge.claim, taken)
+    assert project.store.list("claim") == []
+
+    plan = call(project, "assurance_compile", {"task_id": task}, local=True)["data"]
+    assert taken["id"] in json.dumps(plan)
+
+    own = _claim_data(node["id"], id="CLAIM-PO-1")
+    assert project.knowledge.claim(own)["id"] == "CLAIM-PO-1"
 
 
 def test_verified_claims_must_cite_current_evidence_for_their_requirement(project: Any) -> None:

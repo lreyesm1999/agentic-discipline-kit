@@ -257,6 +257,9 @@ fn claim_sequence_vectors() {
             data.insert("authority".into(), claim["authority"].clone());
             data.insert("confidence".into(), json!(1));
             data.insert("observation".into(), claim["observation"].clone());
+            if let Some(id) = claim.get("id") {
+                data.insert("id".into(), id.clone());
+            }
             if let Some(omit) = claim.get("omit") {
                 for key in strings(omit) {
                     data.remove(&key);

@@ -8,6 +8,7 @@ from .contracts import (
     AUTHORITIES,
     GRAPHS,
     LIFECYCLES,
+    OBLIGATION_PREFIX,
     RELATIONS,
     digest,
     entity_contract,
@@ -210,6 +211,11 @@ class Knowledge:
             <= data.keys(),
             "INVALID_CLAIM",
             "Claim lacks provenance or statement",
+        )
+        require(
+            not str(data.get("id")).startswith(OBLIGATION_PREFIX),
+            "RESERVED_ID",
+            f"Only a proof obligation has an id that starts with {OBLIGATION_PREFIX}",
         )
         self.store.get(data["subject"], "entity")
         entity_contract(
