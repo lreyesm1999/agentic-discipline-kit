@@ -18,7 +18,11 @@ pub fn os_text(error: &io::Error, path: Option<&Path>) -> String {
     let text = text
         .strip_suffix(&format!(" (os error {code})"))
         .unwrap_or(&text);
-    let kind = if cfg!(windows) { "WinError" } else { "Errno" };
+    let (kind, text) = if cfg!(windows) {
+        ("WinError", text.trim_end_matches(['.', ' ', '\r', '\n']))
+    } else {
+        ("Errno", text)
+    };
     let place = path.map_or_else(String::new, |path| format!(": {}", str_repr(&show(path))));
     format!("[{kind} {code}] {text}{place}")
 }
@@ -26,6 +30,23 @@ pub fn os_text(error: &io::Error, path: Option<&Path>) -> String {
 /// Turns the failure of a call on `path` into the exception that Python raises.
 pub fn os(path: &Path) -> impl FnOnce(io::Error) -> Error {
     move |error| Error::Os(os_text(&error, Some(path)))
+}
+
+/// The same for `open`, which on Windows reports the errors of the C library.
+pub fn opened(path: &Path) -> impl FnOnce(io::Error) -> Error {
+    move |error| {
+        let known = match error.kind() {
+            ErrorKind::NotFound => "[Errno 2] No such file or directory",
+            // 5 is access denied, 32 a file in use.
+            _ if matches!(error.raw_os_error(), Some(5 | 32)) => "[Errno 13] Permission denied",
+            _ => return os(path)(error),
+        };
+        if cfg!(windows) {
+            Error::Os(format!("{known}: {}", str_repr(&show(path))))
+        } else {
+            os(path)(error)
+        }
+    }
 }
 
 /// `str(path)`. A name that is not Unicode is shown with replacement characters.
@@ -108,7 +129,7 @@ pub fn resolve(path: &Path) -> Result<PathBuf> {
 
 /// `path.read_bytes()`.
 pub fn read_bytes(path: &Path) -> Result<Vec<u8>> {
-    fs::read(path).map_err(os(path))
+    fs::read(path).map_err(opened(path))
 }
 
 /// `path.exists()`, which in Python fails on a path that it may not look at.
@@ -142,7 +163,7 @@ pub fn write_text(path: &Path, content: &str) -> Result<()> {
 /// behind it is replaced, as in Python. Only a file that is not an ordinary one, or whose
 /// folder takes no new files, is written in place.
 pub fn write_bytes(path: &Path, content: &[u8]) -> Result<()> {
-    let in_place = || fs::write(path, content).map_err(os(path));
+    let in_place = || fs::write(path, content).map_err(opened(path));
     let known = fs::metadata(path).ok();
     let target = match &known {
         Some(_) => {
@@ -151,7 +172,7 @@ pub fn write_bytes(path: &Path, content: &[u8]) -> Result<()> {
             OpenOptions::new()
                 .write(true)
                 .open(path)
-                .map_err(os(path))?;
+                .map_err(opened(path))?;
             fs::canonicalize(path).map_err(os(path))?
         }
         None => path.to_path_buf(),
@@ -183,12 +204,16 @@ pub fn write_bytes(path: &Path, content: &[u8]) -> Result<()> {
             None => Ok(()),
         });
     drop(file);
-    written
-        .and_then(|()| fs::rename(&temporary, &target))
-        .map_err(|error| {
-            let _ = fs::remove_file(&temporary);
-            os(path)(error)
-        })
+    let placed = written.and_then(|()| fs::rename(&temporary, &target));
+    placed.or_else(|error| {
+        let _ = fs::remove_file(&temporary);
+        // On Windows a file that another program has open may take new content, but no
+        // replacement.
+        if error.kind() == ErrorKind::PermissionDenied && known.is_some() {
+            return in_place();
+        }
+        Err(os(path)(error))
+    })
 }
 
 pub(crate) fn hex(bytes: &[u8]) -> String {

@@ -268,8 +268,10 @@ fn state(path: &Path) -> String {
 /// name of the project itself stays: it may be written in more than one way.
 fn neutral(text: &str, root: &Path) -> String {
     let place = root.parent().unwrap().to_string_lossy();
-    // Inside JSON, a `\\` is doubled.
-    text.replace(&place.replace('\\', "\\\\"), "<place>")
+    // Each layer of quotes, `repr` and JSON, doubles every `\\`.
+    let once = place.replace('\\', "\\\\");
+    text.replace(&once.replace('\\', "\\\\"), "<place>")
+        .replace(&once, "<place>")
         .replace(&*place, "<place>")
 }
 

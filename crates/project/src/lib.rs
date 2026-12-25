@@ -33,6 +33,7 @@
 //!
 //! Files:
 //! - Every file is written beside its place and then renamed, so none is ever half written.
+//!   Only one that cannot be replaced is written in place, as Python writes all of them.
 //! - A program counts as runnable by its mode bits, and not by asking the system.
 //! - A file name that is not Unicode is shown with replacement characters.
 

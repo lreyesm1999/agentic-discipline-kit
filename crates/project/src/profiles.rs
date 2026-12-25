@@ -1,7 +1,7 @@
 //! `profiles.py`: which kinds of project are in a folder, and the quality gates each needs.
 
 use crate::error::{Error, Result, agentic};
-use crate::files::{self, decode_file, os, posix, resolve, show, which};
+use crate::files::{self, decode_file, opened, posix, resolve, show, which};
 use crate::json::{Json, loads};
 use crate::text::{str_repr, strip};
 use crate::validation::{load_quality_config, validate_quality_config};
@@ -122,7 +122,7 @@ pub fn load_profile(path: &Path) -> Result<Profile> {
         Err(error) if error.kind() == ErrorKind::NotFound => {
             return agentic(format!("profile not found: {place}"));
         }
-        other => decode_file(&other.map_err(os(&path))?)?,
+        other => decode_file(&other.map_err(opened(&path))?)?,
     };
     profile(&text, &place, |config| {
         let config = resolve(&path.with_file_name("").join(config))?;
