@@ -1,5 +1,5 @@
 //! `work.py` for a task that is already claimed: measured checkpoints, verification and
-//! completion that explains its refusals. Turning a request into a task is not ported.
+//! completion that explains its refusals. `start` turns a request into a task.
 
 use crate::assurance::compiler::Phase;
 use crate::assurance::resolver::obligations_for;
@@ -9,8 +9,8 @@ use crate::record::{field, flag, list, record, text, texts, with};
 use crate::verification::changed_paths;
 use crate::{Record, Result, Store, StoreError};
 use adk_assurance::error::require;
-use adk_assurance::json::{py_number_cmp, py_str};
-use adk_assurance::paths::{in_scope, is_protected, relative_path};
+use adk_assurance::json::{py_number_cmp, py_str, py_strip};
+use adk_assurance::paths::{in_scope, relative_path};
 use serde_json::Value;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -172,7 +172,7 @@ fn state(plane: &Plane, task_id: &str) -> Result<Value> {
 }
 
 /// `contracts.REQUEST_NOTE`: how the context of a task says that it comes from a request.
-const REQUEST_NOTE: &str = "request digest ";
+pub(crate) const REQUEST_NOTE: &str = "request digest ";
 const TEST_FOLDERS: [&str; 4] = ["test", "tests", "__tests__", "spec"];
 
 /// `work._is_test`: a file that only checks others, by where it is or how it is called.
@@ -188,11 +188,17 @@ fn is_test(path: &str) -> bool {
         || name.contains(".spec.")
 }
 
-/// The protected paths as `work._protected` compares them.
-fn protected_paths(store: &Store) -> Result<Vec<String>> {
-    let paths = texts(&policy(store)?, "protected_paths")?;
-    let bare = |path: &String| path.trim_end_matches('/').to_owned();
-    Ok(paths.iter().map(bare).collect())
+/// `work._protected`: which of these paths are protected contracts, or inside one.
+pub(crate) fn protected_among(store: &Store, paths: &[String]) -> Result<Vec<String>> {
+    let protected = texts(&policy(store)?, "protected_paths")?;
+    let inside = |path: &str, item: &str| {
+        let below = path.strip_prefix(item.trim_end_matches('/'));
+        path == item || below.is_some_and(|rest| rest.starts_with('/'))
+    };
+    let mut found = paths.to_vec();
+    found.retain(|path| protected.iter().any(|item| inside(path, item)));
+    found.sort();
+    Ok(found)
 }
 
 /// Being worked on: claimed, or claimed and with a check that failed.
@@ -209,8 +215,7 @@ pub fn widen(
     paths: &[String],
     reason: &str,
 ) -> Result<Record> {
-    // What Python's `strip` removes: white space and the four separators below it.
-    let reason = reason.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{1c}'..='\u{1f}'));
+    let reason = py_strip(reason);
     require(
         !reason.is_empty(),
         "REASON_REQUIRED",
@@ -232,16 +237,15 @@ pub fn widen(
             "INVALID_TRANSITION",
             "Only the scope of a task that is being worked on can be widened",
         )?;
-        let protected = protected_paths(store)?;
-        let refused: Vec<&str> = wanted
-            .iter()
-            .map(String::as_str)
-            .filter(|path| is_protected(path, &protected))
-            .collect();
+        let wanted: Vec<String> = wanted.into_iter().collect();
+        let refused = protected_among(store, &wanted)?;
         require(
             refused.is_empty(),
             "PROTECTED_CHANGE",
-            &format!("Protected contracts cannot be added: {}", refused.join(", ")),
+            &format!(
+                "Protected contracts cannot be added: {}",
+                refused.join(", ")
+            ),
         )?;
         let mut scope = texts(&task, "scope")?;
         let added: Vec<String> = wanted
@@ -256,10 +260,7 @@ pub fn widen(
         let mut budget = field(&task, "budget")?.clone();
         let files = budget["max_files"].as_u64().unwrap_or_default();
         budget["max_files"] = (files + added.len() as u64).into();
-        let entry = record([
-            ("paths", added.clone().into()),
-            ("reason", reason.into()),
-        ]);
+        let entry = record([("paths", added.clone().into()), ("reason", reason.into())]);
         let mut changes = match task.get("scope_changes") {
             Some(_) => list(&task, "scope_changes")?.to_vec(),
             None => Vec::new(),
@@ -318,26 +319,31 @@ fn admit_new_files(plane: &mut Plane, task_id: &str, session: &str) -> Result<()
         return Ok(());
     }
     let existed = |path: &str| {
-        ["initial_files", "initial_links"]
-            .iter()
-            .any(|key| task.get(*key).is_some_and(|known| known.get(path).is_some()))
+        ["initial_files", "initial_links"].iter().any(|key| {
+            task.get(*key)
+                .is_some_and(|known| known.get(path).is_some())
+        })
     };
     let scope = texts(&task, "scope")?;
-    let folder = |path: &str| path.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned();
+    let folder = |path: &str| {
+        path.rsplit_once('/')
+            .map_or("", |(folder, _)| folder)
+            .to_owned()
+    };
     let mut homes: BTreeSet<String> = scope
         .iter()
         .filter(|path| existed(path))
         .map(|path| folder(path))
         .collect();
     homes.remove("");
-    let protected = protected_paths(&plane.store)?;
     let mut created = changed_paths(&plane.env, &plane.store, &task)?;
     created.retain(|path| {
         !existed(path)
             && !in_scope(path, &scope)
             && (is_test(path) || homes.contains(&folder(path)))
-            && !is_protected(path, &protected)
     });
+    let protected = protected_among(&plane.store, &created)?;
+    created.retain(|path| !protected.contains(path));
     if !created.is_empty() {
         let reason = "new files beside the scope, or tests of it";
         widen(plane, task_id, session, &created, reason)?;

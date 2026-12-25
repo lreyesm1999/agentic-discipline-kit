@@ -66,7 +66,7 @@ fn write_value(out: &mut String, value: &Value) {
     }
 }
 
-fn number_text(number: &Number) -> String {
+pub(crate) fn number_text(number: &Number) -> String {
     if let Some(integer) = number.as_i64() {
         integer.to_string()
     } else if let Some(integer) = number.as_u64() {
@@ -77,7 +77,7 @@ fn number_text(number: &Number) -> String {
 }
 
 /// `json.dumps` with `ensure_ascii=True`: everything outside `' '..='~'` is escaped.
-fn write_string(out: &mut String, text: &str) {
+pub(crate) fn write_string(out: &mut String, text: &str) {
     out.push('"');
     for character in text.chars() {
         match character {
@@ -218,6 +218,11 @@ pub fn py_isspace(character: char) -> bool {
 /// `not text.strip()`.
 pub fn py_blank(text: &str) -> bool {
     text.chars().all(py_isspace)
+}
+
+/// `text.strip()`.
+pub fn py_strip(text: &str) -> &str {
+    text.trim_matches(py_isspace)
 }
 
 /// Total order used by `max(..., key=...)` on numeric keys; NaN never wins.

@@ -4,7 +4,8 @@
 use crate::assurance::service;
 use crate::contract::task_contract;
 use crate::gate::run_gate;
-use crate::measure::{fingerprint, git, is_link, line_counts, link_fingerprint, resolve};
+use crate::host::Host;
+use crate::measure::{fingerprint, git, is_link, line_counts, link_fingerprint, resolve_loosely};
 use crate::record::{field, flag, integer, list, malformed, record, text, texts, version, with};
 use crate::verification::{self, Gate, artifact, invalidate, proof_current};
 use crate::{intelligence, knowledge};
@@ -21,6 +22,7 @@ use serde_json::Value;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Where the project and its control state are.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,7 +35,7 @@ pub struct Env {
 impl Env {
     /// `state_dir`: the control state is never reached through a link.
     pub fn new(root: &Path) -> Result<Env> {
-        let root = resolve(root)?;
+        let root = resolve_loosely(root)?;
         let directory = root.join(".agentic").join("control");
         for path in [&root.join(".agentic"), &directory] {
             require(
@@ -78,6 +80,8 @@ pub struct Plane {
     pub store: Store,
     /// How verifiers are run; `gate::run_gate` unless a test replaces it.
     pub gate: Box<Gate>,
+    /// The parts of the kit that other crates have; without them `api::HOSTED` is refused.
+    pub host: Option<Arc<dyn Host>>,
     tokens: Tokens,
 }
 
@@ -491,6 +495,7 @@ impl Plane {
             env,
             store,
             gate: Box::new(run_gate),
+            host: None,
             tokens: tokens.unwrap_or_else(|| Box::new(token_urlsafe)),
         })
     }

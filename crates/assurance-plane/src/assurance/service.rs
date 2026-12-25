@@ -127,10 +127,16 @@ pub fn compile_plan(env: &Env, store: &mut Store, task_id: &str, phase: Phase) -
             ("retained", retained.clone().into()),
             ("refused_contractions", refused.into()),
         ]);
+        // The order of the keys is the one that v2 prints.
+        let mut plan = record([
+            ("task_id", task_id.into()),
+            ("phase", phase.as_str().into()),
+            ("obligations", ids(&stored).into()),
+        ]);
+        plan.extend(summary.clone());
         let plan = with(
-            &summary,
+            &plan,
             [
-                ("obligations", ids(&stored).into()),
                 ("observed_paths", compiled.observed_paths.clone().into()),
                 ("signals", compiled.signals.clone().into()),
                 (

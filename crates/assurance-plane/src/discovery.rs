@@ -275,7 +275,7 @@ fn retired(entity: &Record, reason: &str) -> Record {
 
 /// `_index`: brings the code graph to what `report` observed. Entities keep their identity
 /// through edits and unambiguous renames, and what disappears stays as history.
-fn index(store: &mut Store, report: &Record) -> Result<Record> {
+pub(crate) fn index(store: &mut Store, report: &Record) -> Result<Record> {
     // Both keep the order in which v2's dictionaries would hold them.
     let (mut old, mut declared) = (Record::new(), Record::new());
     for entity in store.list("entity")? {
