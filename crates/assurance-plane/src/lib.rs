@@ -8,20 +8,49 @@
 //!
 //! v2 passes the open plane around; here the paths ([`Env`]) and the store are separate
 //! arguments, because a transaction holds the store exclusively.
+//!
+//! What belongs to other crates (the quality configuration, the risk of a change, the
+//! preflight, the installation) is asked through [`host::Host`]. [`commands`] is the logic
+//! of every subcommand of `cli.py` without its argument parser.
+//!
+//! Deliberate differences from v2:
+//!
+//! - Without a host, the operations that need one answer `HOST_REQUIRED`.
+//! - The message of an `OPERATION_FAILED` refusal (a missing file, JSON that does not parse)
+//!   is this runtime's, not the text of Python's exception.
+//! - A 1.x graph that stops v2 with a traceback (a document that is not an object, a list as
+//!   the type of a node or the relation of an edge) is refused as `INVALID_LEGACY_GRAPH`.
+//! - A session file is private before the token is written into it; v2 writes it and then
+//!   restricts it.
+//! - The console answers each connection on its own thread with a time limit, sends no
+//!   `Server` or `Date` header, and explains an error in plain text instead of HTML.
+//! - `NaN` and `Infinity` are not accepted in JSON input, and an integer beyond 64 bits is
+//!   read as a float.
 
+pub mod adopt;
 pub mod api;
 pub mod assurance;
+pub mod commands;
 pub mod compiled_context;
+pub mod console;
 pub mod contract;
 pub mod discovery;
+pub mod doctor;
 pub mod gate;
+pub mod host;
 pub mod intelligence;
 pub mod knowledge;
 pub mod knowledge_import;
+pub mod legacy;
 pub mod measure;
 pub mod plane;
 pub mod questions;
 pub mod record;
+pub mod requirement_graph;
+pub mod schema;
+pub mod server;
+pub mod session_file;
+pub mod start;
 pub mod symbols;
 pub mod verification;
 pub mod work;

@@ -5,7 +5,7 @@ use crate::differential::{claim, code, contract, knowledge_entity, progress, run
 use crate::engine::{FAILS, HOLDS, Held, PASSES, verifier, work};
 use crate::random::Rng;
 use adk_assurance::mcp::Tool;
-use adk_assurance_plane::api::{ADDED, CATALOGUE, NOT_PORTED};
+use adk_assurance_plane::api::{ADDED, CATALOGUE, HOSTED};
 use adk_knowledge::contract::ContextContract;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
@@ -60,7 +60,7 @@ fn the_catalogue_is_the_one_of_v2() {
         })
         .collect();
     assert_eq!(answer["tools"], Value::from(ours));
-    for name in NOT_PORTED {
+    for name in HOSTED {
         assert!(CATALOGUE.iter().any(|tool| tool.name == name), "{name}");
     }
 }
@@ -217,7 +217,11 @@ fn the_scope_grows_on_the_record() {
         ("INVALID_PATH", json!([]), "why"),
         ("INVALID_PATH", json!(["."]), "why"),
         ("INVALID_PATH", json!(["../x.py"]), "why"),
-        ("PROTECTED_CHANGE", json!(["lib", "policies/risk.md"]), "why"),
+        (
+            "PROTECTED_CHANGE",
+            json!(["lib", "policies/risk.md"]),
+            "why",
+        ),
     ] {
         refused.push((s.step(widen(paths, reason)), code));
     }
@@ -249,7 +253,11 @@ fn the_scope_grows_on_the_record() {
     ));
     let results = run("widening", s);
     for (step, code) in refused {
-        assert!(results[step].to_string().contains(code), "{}", results[step]);
+        assert!(
+            results[step].to_string().contains(code),
+            "{}",
+            results[step]
+        );
     }
     let message = results[outside].to_string();
     assert!(
@@ -425,7 +433,7 @@ fn the_server_answers_line_by_line_and_ends_with_its_input() {
         .map(|tool| tool["name"].as_str().expect("a name"))
         .collect();
     let offered = |tool: &&adk_assurance::mcp::Tool| {
-        !tool.local_only && !NOT_PORTED.contains(&tool.name.as_str())
+        !tool.local_only && !HOSTED.contains(&tool.name.as_str())
     };
     let expected: Vec<&str> = CATALOGUE
         .iter()

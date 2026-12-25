@@ -12,10 +12,12 @@ use crate::assurance::{migration, service};
 use crate::knowledge::{self, Query};
 use crate::plane::{Plane, audit_plan, parallel_safety};
 use crate::record::record;
-use crate::{Record, Result, StoreError, compiled_context, discovery, questions, work, workspaces};
+use crate::{Record, Result, StoreError};
+use crate::{
+    compiled_context, discovery, doctor, host, questions, schema, start, work, workspaces,
+};
 use adk_assurance::ControlError;
 use adk_assurance::error::require;
-use adk_assurance::json::py_repr;
 use adk_assurance::mcp::{Tool, ToolBackend, ToolError};
 use adk_knowledge::view::Level;
 use serde_json::Value;
@@ -24,9 +26,9 @@ use std::sync::LazyLock;
 /// `control.API_VERSION`.
 pub const API_VERSION: &str = "2";
 
-/// Operations v2 has and this runtime refuses: they manage the Python installation or need
-/// its quality configuration. They are not offered as MCP tools.
-pub const NOT_PORTED: [&str; 4] = ["doctor", "work_start", "work_derive", "preflight"];
+/// Operations that need a [`crate::host::Host`]. Without one they are refused, and not
+/// offered as MCP tools.
+pub const HOSTED: [&str; 4] = ["doctor", "work_start", "work_derive", "preflight"];
 
 /// Operations of ADK 3 that v2 does not have, described in `additions.json`.
 pub const ADDED: [&str; 4] = [
@@ -49,93 +51,6 @@ pub static CATALOGUE: LazyLock<Vec<Tool>> = LazyLock::new(|| {
     };
     entries.iter().map(tool).collect()
 });
-
-/// The keywords the catalogue uses, with the messages of Python's `jsonschema`. An unknown
-/// keyword is a mistake in the catalogue, not something to let through.
-fn violations(schema: &Value, value: &Value, found: &mut Vec<String>) {
-    let shown = || py_repr(value);
-    for (keyword, rule) in schema.as_object().expect("a schema") {
-        match (keyword.as_str(), value) {
-            ("type", _) => {
-                let kind = rule.as_str().expect("one type");
-                let holds = match kind {
-                    "object" => value.is_object(),
-                    "array" => value.is_array(),
-                    "string" => value.is_string(),
-                    "boolean" => value.is_boolean(),
-                    "integer" => value.as_f64().is_some_and(|n| n.fract() == 0.0),
-                    other => panic!("unknown type {other}"),
-                };
-                if !holds {
-                    found.push(format!("{} is not of type '{kind}'", shown()));
-                }
-            }
-            ("properties", Value::Object(map)) => {
-                for (name, schema) in rule.as_object().expect("properties") {
-                    if let Some(value) = map.get(name) {
-                        violations(schema, value, found);
-                    }
-                }
-            }
-            ("required", Value::Object(map)) => {
-                for name in rule.as_array().expect("names") {
-                    if !map.contains_key(name.as_str().expect("a name")) {
-                        found.push(format!("{} is a required property", py_repr(name)));
-                    }
-                }
-            }
-            ("additionalProperties", Value::Object(map)) => {
-                let known = &schema["properties"];
-                let mut extra: Vec<&String> =
-                    map.keys().filter(|key| known.get(key).is_none()).collect();
-                extra.sort();
-                if !extra.is_empty() {
-                    let names: Vec<String> =
-                        extra.iter().map(|k| py_repr(&k.as_str().into())).collect();
-                    let verb = if extra.len() == 1 { "was" } else { "were" };
-                    found.push(format!(
-                        "Additional properties are not allowed ({} {verb} unexpected)",
-                        names.join(", ")
-                    ));
-                }
-            }
-            ("items", Value::Array(items)) => {
-                items.iter().for_each(|item| violations(rule, item, found));
-            }
-            // Every minimum length in the catalogue is one.
-            ("minItems", Value::Array(items)) if items.is_empty() => {
-                found.push("[] should be non-empty".into());
-            }
-            ("minLength", Value::String(text)) if text.is_empty() => {
-                found.push("'' should be non-empty".into());
-            }
-            ("minimum", Value::Number(number)) => {
-                if number.as_f64() < rule.as_f64() {
-                    found.push(format!(
-                        "{} is less than the minimum of {rule}",
-                        py_repr(value)
-                    ));
-                }
-            }
-            ("enum", _) => {
-                if !rule.as_array().expect("values").contains(value) {
-                    found.push(format!("{} is not one of {}", shown(), py_repr(rule)));
-                }
-            }
-            (
-                "properties"
-                | "required"
-                | "additionalProperties"
-                | "items"
-                | "minItems"
-                | "minLength"
-                | "minimum",
-                _,
-            ) => {}
-            (other, _) => panic!("unknown keyword {other}"),
-        }
-    }
-}
 
 /// Arguments the schema has already accepted.
 struct Arguments<'a>(&'a Record);
@@ -191,14 +106,9 @@ pub fn call(plane: &mut Plane, name: &str, arguments: &Record, local: bool) -> R
         "PERMISSION_DENIED",
         "Operation requires the local project owner",
     )?;
-    let mut found = Vec::new();
-    violations(&tool.input_schema, &arguments.clone().into(), &mut found);
+    let found = schema::violations(&tool.input_schema, &arguments.clone().into());
+    let found: Vec<String> = found.into_iter().map(|one| one.message).collect();
     require(found.is_empty(), "INVALID_INPUT", &found.join("; "))?;
-    require(
-        !NOT_PORTED.contains(&name),
-        "NOT_PORTED",
-        "Run this operation with the Python command line",
-    )?;
     Ok(record([
         ("api_version", API_VERSION.into()),
         ("operation", name.into()),
@@ -215,6 +125,21 @@ fn dispatch(plane: &mut Plane, name: &str, args: &Arguments, local: bool) -> Res
     let answer: Record = match name {
         "status" | "knowledge_health" => plane.status()?,
         "discover_project" | "reconcile" => discovery::reconcile(&plane.env, &mut plane.store)?,
+        "doctor" => doctor::doctor(plane)?,
+        "work_start" => {
+            let options = start::Options {
+                agent: args.maybe("agent").unwrap_or("local-agent"),
+                capabilities: &args.texts("capabilities"),
+                claim: args.flag("claim", true),
+                flight: None,
+            };
+            start::start(plane, args.text("request"), options)?
+        }
+        "work_derive" => start::derive(plane, args.text("request"))?,
+        "preflight" => {
+            let (repair, deep) = (args.flag("repair", true), args.flag("deep", true));
+            host::of(plane)?.preflight(&plane.env.root, repair, deep)?
+        }
         "work_checkpoint" => work::checkpoint(
             plane,
             task,
@@ -378,7 +303,7 @@ fn dispatch(plane: &mut Plane, name: &str, args: &Arguments, local: bool) -> Res
 /// The plane as an MCP server sees it: a worker, never the owner.
 impl ToolBackend for Plane {
     fn tools(&self) -> Vec<Tool> {
-        let offered = |tool: &&Tool| !NOT_PORTED.contains(&tool.name.as_str());
+        let offered = |tool: &&Tool| !HOSTED.contains(&tool.name.as_str()) || self.host.is_some();
         CATALOGUE.iter().filter(offered).cloned().collect()
     }
 
