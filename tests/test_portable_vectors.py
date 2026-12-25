@@ -218,6 +218,8 @@ def test_claim_sequence_vector(plane: Plane, suite: dict[str, Any], case: dict[s
             "confidence": 1,
             "observation": claim["observation"],
         }
+        if "id" in claim:
+            data["id"] = claim["id"]
         for key in claim.get("omit", []):
             del data[key]
         kind, value = _outcome(partial(plane.knowledge.claim, data))
