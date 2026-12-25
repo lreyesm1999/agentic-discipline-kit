@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from ..contracts import digest, require, safe_data
+from ..contracts import OBLIGATION_PREFIX, digest, require, safe_data
 
 # A claim is resolved only by current evidence or an audited waiver. Everything else,
 # including UNKNOWN, is proof debt.
@@ -96,7 +96,7 @@ FROZEN = {
 
 # An obligation identifier is recognisable on sight, so one command can take either an
 # obligation or the task it belongs to without having to guess at the store.
-PREFIX = "PO-"
+PREFIX = OBLIGATION_PREFIX
 
 
 def obligation_id(task_id: str, origin_key: str) -> str:

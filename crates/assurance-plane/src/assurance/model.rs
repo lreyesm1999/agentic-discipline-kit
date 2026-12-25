@@ -2,6 +2,7 @@
 
 use crate::record::{field, flag, integer, malformed, text, texts, with};
 use adk_assurance::ControlError;
+use adk_assurance::authority::OBLIGATION_PREFIX;
 use adk_assurance::error::require;
 use adk_assurance::json::{digest, py_blank, py_repr, sha256_hex};
 use adk_assurance::secrets::safe_data;
@@ -82,16 +83,14 @@ pub fn resolved(status: &str) -> bool {
     matches!(status, "VERIFIED" | "WAIVED")
 }
 
-const PREFIX: &str = "PO-";
-
 /// The same claim of the same task always has the same identifier.
 pub fn obligation_id(task_id: &str, origin_key: &str) -> String {
     let hash = sha256_hex(format!("{task_id}\0{origin_key}").as_bytes());
-    format!("{PREFIX}{}", &hash[..16])
+    format!("{OBLIGATION_PREFIX}{}", &hash[..16])
 }
 
 pub fn is_obligation(id: &str) -> bool {
-    id.starts_with(PREFIX)
+    id.starts_with(OBLIGATION_PREFIX)
 }
 
 fn severity(criticality: &str) -> usize {

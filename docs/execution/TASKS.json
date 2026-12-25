@@ -469,7 +469,7 @@
       "evidence": ["docs/execution/evidence/ADK3-310.md"],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Refuse claims that take the id of a proof obligation, in v2 and in the port, a CI job for the new crates, and the remaining SkillMesh packages in batches the owner confirms. Paired tests belong to ADK3-410"
+      "next_action": "A CI job for the new crates, and the remaining SkillMesh packages in batches the owner confirms. Paired tests belong to ADK3-410"
     },
     {
       "id": "ADK3-410",

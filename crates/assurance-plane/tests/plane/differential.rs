@@ -410,6 +410,10 @@ fn claims_follow_authority_and_the_owner_decides() {
     }
     s.step(json!({"do": "record_claim", "data": claim(json!("missing"), json!(1), "human")}));
     s.step(json!({"do": "record_claim", "data": {"subject": subject}}));
+    // The id of a proof obligation follows from its task, so an agent could take it first.
+    let mut taken = claim(json!("missing"), json!(1), "human");
+    taken["id"] = "PO-0123456789abcdef".into();
+    let taken = s.step(json!({"do": "record_claim", "data": taken}));
     let mut unproven = claim(subject.clone(), json!(30), "verified");
     unproven["observation"] = "VERIFIED".into();
     s.step(json!({"do": "record_claim", "data": unproven}));
@@ -428,6 +432,7 @@ fn claims_follow_authority_and_the_owner_decides() {
     s.step(json!({"do": "record_claim", "data": claim(subject.clone(), json!(1), "human")}));
     s.step(json!({"do": "create_task", "contract": contract(json!(["app.py"]), json!([subject]), json!([]))}));
     let results = run("claims", s);
+    assert_eq!(code(&results[taken]), "RESERVED_ID");
     assert_eq!(results[claims[2]]["ok"]["disposition"], "CANONICAL");
     assert_eq!(results[claims[3]]["ok"]["disposition"], "CONFLICTING");
     assert_eq!(results[conflicted]["ok"]["status"], "BLOCKED");
