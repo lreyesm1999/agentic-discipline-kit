@@ -6,6 +6,13 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 
 ## [Unreleased]
 
+### Not shown
+- **There is no evidence yet that the kit makes the work of an agent better.** In a small
+  trial, 32 runs over short tasks with a hidden check, the runs with the kit's context or its
+  skills passed as many checks as the runs without them (6 of 8 each), and a neutral text
+  passed 7 of 8. The tasks were too short and too few to tell. What the kit does is keep
+  scope, proof and history on record, and refuse completion without proof.
+
 ### Changed
 - **`agentic` and `agentic-discipline` are single executables written in Rust.** They need no
   Python, read and write the same projects, and take the same commands. The Linux builds run
@@ -16,6 +23,21 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
   On macOS they have to be built from source for now.
 - **The Python sources are gone from the repository.** The tests still compare the programs
   with the last version of them, which comes from the history.
+- **The gates that `init` writes for a Python project no longer refuse correct work.** The tests
+  run with `python -m pytest`, which finds a project that is not installed. `pip-audit` looks at
+  what the project declares and not at every package of the machine. `bandit` blocks findings of
+  medium and high severity only: it refused every `assert`, and so every project with tests. A
+  configuration that already exists is not changed.
+- **Work of LOW or STANDARD risk no longer waits for a proof that the project cannot give.** A
+  change to a file such as `money.py` needs a regression check, and a new project has none, so
+  correct work could not be finished without the owner. Now `agentic work finish` completes it,
+  records the claim as `pending_proof` and says which it is. The risk is measured again on the
+  files that changed, so work that grew into something delicate does not pass as LOW, and the
+  refusal says so. HIGH and CRITICAL work, contracts written by hand, and checks that exist
+  but have not passed are refused as before.
+- `agentic work start` gives the same scope, and so the same risk, every time that it gets the
+  same request on the same project. It kept the first eight files that the index found for each
+  word, in the order of their random identifiers; now the files that say the word most come first.
 - A verifier or a quality gate that runs `python` needs one installed. The old commands lent
   verifiers the interpreter they ran on.
 
@@ -35,8 +57,23 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - **Every change to a protected path is found.** `protected`, `risk`, `integrity` and `hygiene`
   missed a file whose name Git quotes, such as `specs/ñ.md`, a protected file that was moved
   somewhere else, and everything when Git was set to show paths without a prefix.
+- **A policy that writes a protected folder as `specs/` protects it.** Only `specs` did.
+- **`hygiene` fails when Git does not know the `--base-ref`.** It passed without looking at
+  any change.
+- **A `--base-ref` that starts with a dash is refused.** Git took it for an option, and some
+  options write files.
 
 ### Fixed
+- **`adapters sync` and `init` no longer delete skills and rules of your own** whose name
+  starts with `agentic-`, nor other files kept beside a generated skill.
+- **`init --adapter` with a name that does not exist writes nothing.** It installed most of the
+  kit before it refused.
+- **`agentic agent join` adds no agent when its session file cannot be written.**
+- **Adding a directory to the scope of a task leaves place to change its files.** It counted as
+  one file, so a larger change could be neither verified nor finished.
+- **`agentic work start --no-claim` no longer says that the task is claimed.**
+- **A missing `--input` file, or one that is not JSON, is named in the error.**
+- **An identifier or a hash with a line break at its end is refused.** The schemas accepted it.
 - **Work derived from a request can be finished.** Naming a document in the request made it the
   only file the task could change, and one new test file was enough for `work finish` to refuse
   complete work. The code that a named document describes is now in scope too, and new tests

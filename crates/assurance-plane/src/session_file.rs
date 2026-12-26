@@ -11,17 +11,29 @@ use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::Path;
 
+/// An error that says which file it is about.
+pub(crate) fn named(path: &Path) -> impl Fn(std::io::Error) -> std::io::Error + '_ {
+    move |error| std::io::Error::new(error.kind(), format!("{}: {error}", path.display()))
+}
+
+/// The JSON of a file, with an error that says which file it is about.
+pub(crate) fn json_of(path: &Path) -> Result<Value> {
+    let bytes = std::fs::read(path).map_err(named(path))?;
+    let parsed = serde_json::from_slice(&bytes).map_err(std::io::Error::from);
+    Ok(parsed.map_err(named(path))?)
+}
+
 /// `read_input`: an object of at most 1 MiB, or an empty one without a file.
 pub fn read_input(path: Option<&Path>) -> Result<Record> {
     let Some(path) = path else {
         return Ok(Record::new());
     };
     require(
-        std::fs::metadata(path)?.len() <= 1_048_576,
+        std::fs::metadata(path).map_err(named(path))?.len() <= 1_048_576,
         "INPUT_TOO_LARGE",
         "JSON input exceeds 1 MiB",
     )?;
-    let data: Value = serde_json::from_slice(&std::fs::read(path)?)?;
+    let data = json_of(path)?;
     let data = match data {
         Value::Object(data) => Some(data),
         _ => None,
@@ -99,11 +111,19 @@ pub fn join(
         "SECRET_PATH",
         "Keep agent sessions outside the repository",
     )?;
-    let joined = plane.join(name, capabilities)?;
+    // The file comes first: an agent whose token could not be kept would be of no use.
     let mut file = private(&mut OpenOptions::new())
         .create_new(true)
         .open(path)?;
-    file.write_all(encode(&Value::Object(joined.clone())).as_bytes())?;
+    let joined = plane.join(name, capabilities).and_then(|joined| {
+        file.write_all(encode(&Value::Object(joined.clone())).as_bytes())?;
+        Ok(joined)
+    });
+    if joined.is_err() {
+        drop(file);
+        std::fs::remove_file(path)?;
+    }
+    let joined = joined?;
     Ok(record([
         ("id", joined["id"].clone()),
         ("name", joined["name"].clone()),

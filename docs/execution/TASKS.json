@@ -444,7 +444,7 @@
       "evidence": ["docs/execution/evidence/ADK3-210.md"],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Use the shadow comparison on real work for a while; the owner decides when Rust becomes the authority"
+      "next_action": "Publish 3.0 with the Rust commands only, as the owner decided on 2026-12-25, and check the container image and the composite action"
     },
     {
       "id": "ADK3-310",
@@ -496,7 +496,7 @@
       ],
       "status": "PLANNED",
       "blockers": [],
-      "next_action": "The owner sets the budget and the model of the pilot in benchmarks/agent_trial; decide whether the 2 % goal of the Observer is kept, after two inconclusive measurements"
+      "next_action": "Run the trial with longer tasks: the first one, 32 runs over short tasks, showed no improvement and was too small to tell; decide whether the 2 % goal of the Observer is kept, after two inconclusive measurements"
     },
     {
       "id": "ADK3-510",

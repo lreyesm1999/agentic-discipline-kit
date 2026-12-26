@@ -7,6 +7,7 @@ use crate::assurance::registry::Registry;
 use crate::assurance::resolver::{obligation_binding, obligations_for};
 use crate::assurance::service::{compile_plan, enabled};
 use crate::gate::GateResult;
+use crate::host::Host;
 use crate::measure::{fingerprint, is_link, link_fingerprint, split_lines, validate_inputs};
 use crate::plane::{Env, latest, owned, readiness, workspace_root};
 use crate::record::{field, flag, integer, list, record, text, texts, version, with};
@@ -722,24 +723,48 @@ fn verifying(task: &Record) -> Result<()> {
     Ok(())
 }
 
+/// What a refusal adds when it is the risk of the files that changed that lets no claim wait.
+fn why_none_waits(measured: Option<&str>) -> String {
+    match measured {
+        Some(risk @ ("HIGH" | "CRITICAL")) => format!(
+            ". The files that changed are of {risk} risk, and no claim of such work may stay \
+             pending: prove each one, or ask the owner"
+        ),
+        _ => String::new(),
+    }
+}
+
 /// `verification.complete`. The obligations are derived from the real change right here, so
 /// no task completes without them.
-pub fn complete(env: &Env, store: &mut Store, task_id: &str, session: &str) -> Result<Record> {
+pub fn complete(
+    env: &Env,
+    store: &mut Store,
+    host: Option<&dyn Host>,
+    task_id: &str,
+    session: &str,
+) -> Result<Record> {
     let (task, _) = owned(store, task_id, session)?;
     verifying(&task)?;
     completion_proof(env, store, &task)?;
+    let mut pending = Vec::new();
     if enabled(store) {
-        compile_plan(env, store, task_id, Phase::Reconciled)?;
-        let outstanding = mandatory_debt(env, store, &store.get(task_id, None)?)?;
-        let named: Vec<String> = outstanding
+        let plan = compile_plan(env, store, task_id, Phase::Reconciled)?;
+        let changed = texts(&plan, "observed_paths")?;
+        let measured = host.map(|host| host.assess_risk(&changed)).transpose()?;
+        let measured = measured.as_ref().map(|risk| risk.level.as_str());
+        let owed = mandatory_debt(env, store, &store.get(task_id, None)?, measured)?;
+        pending = owed.pending;
+        let named: Vec<String> = owed
+            .blocking
             .iter()
             .map(|(id, status)| format!("{id} {status}"))
             .collect();
+        let why = why_none_waits(measured);
         require(
             named.is_empty(),
             "PROOF_DEBT",
             &format!(
-                "Mandatory proof obligations are unresolved: {}",
+                "Mandatory proof obligations are unresolved: {}{why}",
                 named.join("; ")
             ),
         )?;
@@ -774,19 +799,21 @@ pub fn complete(env: &Env, store: &mut Store, task_id: &str, session: &str) -> R
             "local",
         )?;
         let now = store.now();
-        store.put(
-            "task",
-            &with(
-                &task,
-                [
-                    ("state", "COMPLETED".into()),
-                    ("completed_at", now.into()),
-                    ("proof", proof.into()),
-                ],
-            ),
-            Some(version(&task)?),
-            text(&lease, "agent_id")?,
-        )
+        let mut completed = with(
+            &task,
+            [
+                ("state", "COMPLETED".into()),
+                ("completed_at", now.into()),
+                ("proof", proof.into()),
+            ],
+        );
+        let actor = text(&lease, "agent_id")?;
+        if !pending.is_empty() {
+            completed.insert("pending_proof".into(), pending.clone().into());
+            let event = record([("task", task_id.into()), ("pending_proof", pending.into())]);
+            store.event(actor, "task.completed_with_pending_proof", &event)?;
+        }
+        store.put("task", &completed, Some(version(&task)?), actor)
     })
 }
 
@@ -818,5 +845,20 @@ mod tests {
         assert_eq!(found(&linked, "one"), Artifact::Linked);
         assert_eq!(found(&real, "three"), Artifact::Missing);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod refusals {
+    use super::why_none_waits;
+
+    #[test]
+    fn a_refusal_names_the_risk_that_causes_it() {
+        for risk in ["HIGH", "CRITICAL"] {
+            assert!(why_none_waits(Some(risk)).contains(&format!("of {risk} risk")));
+        }
+        for risk in [None, Some("LOW"), Some("STANDARD")] {
+            assert_eq!(why_none_waits(risk), "");
+        }
     }
 }

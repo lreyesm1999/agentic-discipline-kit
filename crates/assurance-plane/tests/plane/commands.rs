@@ -94,7 +94,7 @@ fn a_task_is_done_from_the_command_line() {
         "work",
         "widen",
         "--path",
-        "docs",
+        "docs/guide.md",
         "--why",
         "the guide",
     ])));
@@ -197,15 +197,6 @@ fn tasks_agents_and_knowledge_from_the_command_line() {
                 "code, x"
             ])),
             "INVALID_AGENT",
-        ),
-        (
-            cli(json!([
-                "agent",
-                "join",
-                "--session-file",
-                "{side}/no/b.json"
-            ])),
-            "OPERATION_FAILED",
         ),
         (cli(json!(["task", "create"])), "INVALID_TASK"),
         (

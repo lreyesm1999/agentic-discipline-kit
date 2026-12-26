@@ -1059,7 +1059,8 @@ impl Plane {
     }
 
     pub fn complete(&mut self, task_id: &str, session: &str) -> Result<Record> {
-        verification::complete(&self.env, &mut self.store, task_id, session)
+        let host = self.host.as_deref();
+        verification::complete(&self.env, &mut self.store, host, task_id, session)
     }
 
     pub fn record_claim(&mut self, data: &Record) -> Result<Record> {
