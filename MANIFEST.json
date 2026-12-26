@@ -104,8 +104,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "8d7636b1dbf371064921f90fb9cfe1654f842bea94064c986037a5fa1d2576a0",
-      "bytes": 34811
+      "sha256": "a3356c5966a7b8cbb15a8cd884599cdd711cdf38da1f089e0be8e66d215fa745",
+      "bytes": 35686
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -739,8 +739,8 @@
     },
     {
       "path": "crates/assurance-plane/src/assurance/decision.rs",
-      "sha256": "133f2055beb95f3a4d2acb1038f7ad31cad792f604f036d57eb95133cdc36da3",
-      "bytes": 7132
+      "sha256": "1a3c449a44310e8258dea76b6e1710865b6ccf5fec89cf7a8079de0cc7756604",
+      "bytes": 9444
     },
     {
       "path": "crates/assurance-plane/src/assurance/impact.rs",
@@ -854,8 +854,8 @@
     },
     {
       "path": "crates/assurance-plane/src/knowledge.rs",
-      "sha256": "650929954609331a40ce8c625a7828c47f05947824d80010027123f8adee9c88",
-      "bytes": 20736
+      "sha256": "94d155ca8dd883ac2c38a9d35c2907012d46a9a893f89f1df1a6225febae1825",
+      "bytes": 20962
     },
     {
       "path": "crates/assurance-plane/src/knowledge_import.rs",
@@ -889,8 +889,8 @@
     },
     {
       "path": "crates/assurance-plane/src/plane.rs",
-      "sha256": "f640598a0129a918bbbebf15e0198c823356e4ec3c93c5fa0b5ca25a584dee82",
-      "bytes": 43984
+      "sha256": "f382af35117787dab79e741c8d1f1364534b29dd377c66f5061e8cca20e10e3a",
+      "bytes": 44031
     },
     {
       "path": "crates/assurance-plane/src/questions.rs",
@@ -924,8 +924,8 @@
     },
     {
       "path": "crates/assurance-plane/src/start.rs",
-      "sha256": "c9f1be2d9cc57e5b92fae63b04f6df259836b7c38eed1eb865f0f1d453f064eb",
-      "bytes": 28777
+      "sha256": "b112bf0fcba2f4499f4ec9b8b6692372d2313a86f5d98ee783b8cf75bb077c57",
+      "bytes": 29325
     },
     {
       "path": "crates/assurance-plane/src/symbols.rs",
@@ -934,13 +934,13 @@
     },
     {
       "path": "crates/assurance-plane/src/verification.rs",
-      "sha256": "fe4d7d74e92d461a0a833c5c1467df62f3e25c396d906e0dc480695009aca86d",
-      "bytes": 30070
+      "sha256": "5ab9f50fd525c516880037aa8b567e8abe358078e8362f681f5190bd03b6aa1f",
+      "bytes": 30719
     },
     {
       "path": "crates/assurance-plane/src/work.rs",
-      "sha256": "3f5eb5910637869e975394334c27b65a98e052ac7bc4b9cf16d879fa3cfbf7b8",
-      "bytes": 17047
+      "sha256": "a1d40e7f4b5052d1ce153a66e49916a8e07c933a0c9798ae3c63cb9edcc5e86b",
+      "bytes": 17447
     },
     {
       "path": "crates/assurance-plane/src/workspaces.rs",
@@ -959,8 +959,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/common.rs",
-      "sha256": "d36a0221cab5ba98c3b975fb20d223100dcc47c5d6f6092a479a777105d3ece5",
-      "bytes": 31156
+      "sha256": "8ba8ea304b5bfb930ade53af389434c6dae7a6bbc647b0106cde243143226cf6",
+      "bytes": 31537
     },
     {
       "path": "crates/assurance-plane/tests/plane/compiled_context.rs",
@@ -1229,8 +1229,8 @@
     },
     {
       "path": "crates/cli/tests/only_here.rs",
-      "sha256": "9a4d118e0401284b966e0649af4de52f742b483a7076ddb7f57b0e42a6e15c28",
-      "bytes": 8955
+      "sha256": "f6b51833c98942040578cc63ebfa62ddf482f801925f10c095f4d3de7acace22",
+      "bytes": 13051
     },
     {
       "path": "crates/cli/tests/parser.rs",
@@ -1704,8 +1704,8 @@
     },
     {
       "path": "crates/project/tests/corrected/sitecustomize.py",
-      "sha256": "71da37852712b3361c5f5ddae08d8ff989a168df2afcf7987c02ae0b623e4c6a",
-      "bytes": 1450
+      "sha256": "357e178e305030729575f96c39afb085b092f6380b26340459afd7c67ed71a0b",
+      "bytes": 2425
     },
     {
       "path": "crates/project/tests/suite/common.rs",
@@ -1969,8 +1969,8 @@
     },
     {
       "path": "docs/architecture.md",
-      "sha256": "8117f07ad01f9859e66735f5b472490a4d5ab5cee695b3d4ee8d5a29b19083a8",
-      "bytes": 2096
+      "sha256": "859f6f7835742a645a6f954b3f4ba148f6a5b77243a3e4562e2d1074a5cff33c",
+      "bytes": 2285
     },
     {
       "path": "docs/assets/agentic-discipline-hero.svg",
@@ -2654,8 +2654,8 @@
     },
     {
       "path": "docs/workflow.md",
-      "sha256": "d0a96d5d85a81995883b33f2c5a4c66bbce2be550d5e5b4863833c53a66f57c3",
-      "bytes": 5156
+      "sha256": "ab654428834dc7fa52f26163daab7c15d56b02782e2558bbaa0e0036e666bdcd",
+      "bytes": 5560
     },
     {
       "path": "examples/control/README.md",

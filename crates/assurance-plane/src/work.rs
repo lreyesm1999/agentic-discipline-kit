@@ -413,11 +413,19 @@ pub fn finish(
     }
     let (code, reason) = match plane.complete(task_id, session) {
         Ok(completion) => {
+            let pending = completion.get("pending_proof").and_then(Value::as_array);
+            let pending = pending.cloned().unwrap_or_default();
+            let reason = if pending.is_empty() {
+                "every requirement of completion is met"
+            } else {
+                "the task is complete, and nothing in this project can prove the claims in \
+                 `outstanding`: tell the user which they are"
+            };
             return Ok(record([
                 ("status", "PASS".into()),
                 ("state", state(plane, task_id)?),
-                ("reason", "every requirement of completion is met".into()),
-                ("outstanding", Vec::<Value>::new().into()),
+                ("reason", reason.into()),
+                ("outstanding", pending.into()),
                 ("checkpoint", marker["checkpoint"].clone()),
                 ("verification", verification),
                 ("completion", completion.into()),

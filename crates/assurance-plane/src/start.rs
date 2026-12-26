@@ -17,7 +17,7 @@ use adk_assurance::error::require;
 use adk_assurance::json::{object, py_isspace, py_str, py_strip, sha256_hex, truthy};
 use adk_assurance::paths::suffix;
 use serde_json::Value;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 /// `contracts.ACCEPTANCE_NOTE`.
 const ACCEPTANCE_NOTE: &str = "acceptance from ";
@@ -167,18 +167,25 @@ fn from_knowledge(
         let query = Query {
             text: term,
             graph: Some("code".into()),
-            limit: 500,
             ..Query::default()
         };
         // Filtered before it is cut, so that what is left out takes no place.
-        let hits = knowledge::query(&plane.store, &query)?;
-        let paths = hits
-            .iter()
-            .filter_map(|entity| entity.get("path").and_then(Value::as_str))
-            .filter(|path| own.contains(&(*path).to_owned()));
-        for path in paths.take(8) {
-            if !found.iter().any(|one| one == path) {
-                found.push(path.to_owned());
+        let mut hits: BTreeMap<String, usize> = BTreeMap::new();
+        for entity in knowledge::every(&plane.store, &query)? {
+            // A file has its path; what is defined in it says where it is.
+            let path = entity.get("path").or_else(|| entity.get("source_ref"));
+            let path = path.and_then(Value::as_str);
+            if let Some(path) = path.map(str::to_owned).filter(|path| own.contains(path)) {
+                *hits.entry(path).or_default() += 1;
+            }
+        }
+        // The files that say it most come first, and then by name: the same request on the
+        // same project always gives the same scope, and so the same risk.
+        let mut paths: Vec<(String, usize)> = hits.into_iter().collect();
+        paths.sort_by_key(|(_, times)| std::cmp::Reverse(*times));
+        for (path, _) in paths.into_iter().take(8) {
+            if !found.contains(&path) {
+                found.push(path);
             }
         }
     }

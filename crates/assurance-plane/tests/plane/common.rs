@@ -68,9 +68,16 @@ pub fn oracle_root() -> String {
 pub fn oracle(requests: &[Value]) -> Vec<Value> {
     let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
     let script = format!("{}/scripts/assurance_oracle.py", oracle_root());
+    // What 3.0 corrects on purpose is corrected in v2 too, in the one file of this folder.
+    let corrected = concat!(env!("CARGO_MANIFEST_DIR"), "/../project/tests/corrected");
+    let corrected = adk_assurance_plane::measure::resolve(Path::new(corrected));
+    let path = [
+        corrected.expect("a folder"),
+        Path::new(&oracle_root()).join("src"),
+    ];
     let mut child = Command::new(&python)
         .arg(&script)
-        .env("PYTHONPATH", format!("{}/src", oracle_root()))
+        .env("PYTHONPATH", std::env::join_paths(path).expect("a path"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

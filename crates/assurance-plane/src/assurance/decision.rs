@@ -1,9 +1,11 @@
 //! `decision.py`: whether the work may advance. Evidence decides, not confidence.
 
 use super::model::retries_exhausted;
+use super::registry::Registry;
 use super::resolver::{Debt, obligations_for};
 use crate::plane::policy;
-use crate::record::{field, flag, record, text, texts};
+use crate::record::{field, flag, list, malformed, record, text, texts};
+use crate::work::REQUEST_NOTE;
 use adk_assurance::evidence::Resolution;
 use adk_assurance::paths::in_scope;
 use adk_assurance_store::{Record, Result, Store};
@@ -195,18 +197,72 @@ pub fn decide(store: &Store, task: &Record, debt: &Debt) -> Result<Decision> {
     })
 }
 
-/// `mandatory_debt`: is any mandatory claim still unresolved? Id and status of each.
+/// What a finished change still owes.
+#[derive(Debug, Default)]
+pub struct Owed {
+    /// Id and status of each claim that refuses completion.
+    pub blocking: Vec<(String, &'static str)>,
+    /// The claims that stay on record as not proven, for a person to look at.
+    pub pending: Vec<Record>,
+}
+
+/// Whether completion may leave this claim as pending. The owner decided so for work of LOW
+/// and STANDARD risk that comes from a request, when nothing that the project checks could
+/// prove the claim. `measured` is the risk of the files that really changed: a task keeps the
+/// risk of the scope it started with, and its scope can be widened later. A check that exists and has not settled it still refuses, and so do a
+/// claim of a contract and one that asks for a person.
+fn may_wait(
+    task: &Record,
+    measured: Option<&str>,
+    registry: &Registry,
+    (obligation, resolution): Item<'_>,
+) -> Result<bool> {
+    let derived = |note: &String| note.starts_with(REQUEST_NOTE);
+    let acceptable = texts(obligation, "acceptable_proof_capabilities")?;
+    let modest = |risk: &str| matches!(risk, "LOW" | "STANDARD");
+    if !modest(text(task, "risk")?)
+        || !measured.is_some_and(modest)
+        || !texts(task, "context")?.iter().any(derived)
+        || resolution.status != "UNKNOWN"
+        || text(obligation, "derivation")? == "CONTRACT"
+        || acceptable.iter().any(|name| name == "human_judgment")
+    {
+        return Ok(false);
+    }
+    for verifier in list(task, "verification")? {
+        let kind = verifier["kind"].as_str().ok_or_else(|| malformed("kind"))?;
+        let supplied = registry.get(kind)?.capabilities;
+        if supplied.iter().any(|name| acceptable.contains(name)) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `mandatory_debt`: the mandatory claims that are still unresolved, and which of them may wait.
 pub fn mandatory_debt(
     env: &crate::plane::Env,
     store: &Store,
     task: &Record,
-) -> Result<Vec<(String, &'static str)>> {
+    measured: Option<&str>,
+) -> Result<Owed> {
+    let mut owed = Owed::default();
     if obligations_for(store, text(task, "id")?)?.is_empty() {
-        return Ok(Vec::new());
+        return Ok(owed);
     }
-    Ok(Debt::of(env, store, task)?
-        .outstanding()
-        .into_iter()
-        .map(|(_, resolution)| (resolution.obligation_id.clone(), resolution.status))
-        .collect())
+    let registry = Registry::of(store)?;
+    for item in Debt::of(env, store, task)?.outstanding() {
+        let (obligation, resolution) = item;
+        let id = resolution.obligation_id.clone();
+        if may_wait(task, measured, &registry, item)? {
+            owed.pending.push(record([
+                ("obligation_id", id.into()),
+                ("claim", field(obligation, "claim")?.clone()),
+                ("reason", resolution.reason.clone().into()),
+            ]));
+        } else {
+            owed.blocking.push((id, resolution.status));
+        }
+    }
+    Ok(owed)
 }

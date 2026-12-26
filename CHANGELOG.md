@@ -28,6 +28,15 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
   what the project declares and not at every package of the machine. `bandit` blocks findings of
   medium and high severity only: it refused every `assert`, and so every project with tests. A
   configuration that already exists is not changed.
+- **Work of LOW or STANDARD risk no longer waits for a proof that the project cannot give.** A
+  change to a file such as `money.py` needs a regression check, and a new project has none, so
+  correct work could not be finished without the owner. Now `agentic work finish` completes it,
+  records the claim as `pending_proof` and says which it is. The risk is measured again on the
+  files that changed, so work that grew into something delicate does not pass as LOW. HIGH and CRITICAL work, contracts
+  written by hand, and checks that exist but have not passed are refused as before.
+- `agentic work start` gives the same scope, and so the same risk, every time that it gets the
+  same request on the same project. It kept the first eight files that the index found for each
+  word, in the order of their random identifiers; now the files that say the word most come first.
 - A verifier or a quality gate that runs `python` needs one installed. The old commands lent
   verifiers the interpreter they ran on.
 

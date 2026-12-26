@@ -186,6 +186,100 @@ fn the_gates_of_a_python_project_look_at_the_project() {
     assert!(python_gate(&files, "python/tests").ends_with(" -m pytest -q"));
 }
 
+/// Work that starts in `shop/rates.py` and changes these files, from its request to its end:
+/// the exit code and the answer.
+fn finished(gate: &str, changed: &[&str]) -> (Option<i32>, serde_json::Value) {
+    let project = Project::installed();
+    let gates = format!(
+        r#"{{"project": "shop", "gates": [{{"name": "{gate}", "command": ["git", "--version"]}}]}}"#
+    );
+    project.write("agentic.config.json", &gates);
+    for path in ["shop/rates.py"].iter().chain(changed) {
+        project.write(path, "RATE = 1\n");
+    }
+    project.commit();
+    let session = ".agentic/control/session";
+    let request = "Change the rate in shop/rates.py";
+    let start = ["work", "start", request, "--json", "--session-out", session];
+    let (_, said) = project.ask("agentic", &start);
+    let answer: serde_json::Value = serde_json::from_str(&said).expect("JSON");
+    let task = &answer["data"]["task"];
+    assert_eq!(task["risk"], "LOW", "{said}");
+    let id = task["id"].as_str().expect("a task");
+    let held = ["--task", id, "--session-file", session];
+    let mut widen = [
+        &["work", "widen"],
+        &held[..],
+        &["--why", "they share the rate"],
+    ]
+    .concat();
+    for path in changed {
+        project.write(path, "RATE = 2\n");
+        widen.extend(["--path", path]);
+    }
+    let (code, said) = project.ask("agentic", &widen);
+    assert_eq!(code, Some(0), "{said}");
+    let (code, said) = project.ask("agentic", &[&["work", "finish"], &held[..]].concat());
+    let answer: serde_json::Value = serde_json::from_str(&said).expect("JSON");
+    (code, answer["data"].clone())
+}
+
+#[test]
+fn a_claim_that_nothing_can_prove_stays_pending() {
+    let (code, answer) = finished("unit_tests", &["shop/money.py"]);
+    assert_eq!(code, Some(0), "{answer}");
+    assert_eq!(answer["state"], "COMPLETED");
+    let pending = &answer["completion"]["pending_proof"];
+    assert_eq!(pending, &answer["outstanding"]);
+    let claim = pending[0]["claim"].as_str().expect("a claim");
+    assert!(claim.contains("Financial results"), "{answer}");
+}
+
+#[test]
+fn a_check_that_proves_the_claim_leaves_nothing_pending() {
+    let (code, answer) = finished("regression", &["shop/money.py"]);
+    assert_eq!(code, Some(0), "{answer}");
+    assert!(answer["completion"]["pending_proof"].is_null(), "{answer}");
+}
+
+/// The task still says LOW, because it began in a harmless file.
+#[test]
+fn work_that_grew_into_high_risk_is_refused() {
+    let (code, answer) = finished("unit_tests", &["shop/money.py", "shop/auth.py"]);
+    assert_eq!(code, Some(2), "{answer}");
+    assert_eq!(answer["code"], "PROOF_DEBT", "{answer}");
+}
+
+/// The identifiers of the index are random, so an order that comes from them shows here.
+#[test]
+fn the_same_request_gives_the_same_scope() {
+    let scopes: Vec<serde_json::Value> = (0..3)
+        .map(|_| {
+            let project = Project::installed();
+            let gate = r#"{"name": "unit_tests", "command": ["git", "--version"]}"#;
+            let gates = format!(r#"{{"project": "shop", "gates": [{gate}]}}"#);
+            project.write("agentic.config.json", &gates);
+            for name in [
+                "alpha", "beta", "gamma", "delta", "zeta", "eta", "iota", "kappa", "mu",
+            ] {
+                project.write(
+                    &format!("shop/{name}.py"),
+                    "def discount():\n    return 1\n",
+                );
+            }
+            let much = "class A:\n    def discount(self):\n        return 1\n\n\nclass B:\n    def discount(self):\n        return 2\n";
+            project.write("shop/zz.py", much);
+            project.commit();
+            let request = "Correct the discount of the shop";
+            let (_, said) = project.ask("agentic", &["work", "start", request, "--json"]);
+            let answer: serde_json::Value = serde_json::from_str(&said).expect("JSON");
+            answer["data"]["task"]["scope"].clone()
+        })
+        .collect();
+    assert_eq!(scopes[0][0], "shop/zz.py", "{scopes:?}");
+    assert!(scopes.iter().all(|scope| *scope == scopes[0]), "{scopes:?}");
+}
+
 #[test]
 fn a_directory_in_the_scope_leaves_place_for_its_files() {
     let project = Project::installed();

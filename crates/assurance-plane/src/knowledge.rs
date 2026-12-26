@@ -258,6 +258,14 @@ pub fn query(store: &Store, query: &Query) -> Result<Vec<Record>> {
         "INVALID_QUERY",
         "Invalid graph or limit",
     )?;
+    let mut found = every(store, query)?;
+    found.truncate(query.limit as usize);
+    Ok(found)
+}
+
+/// Everything that a query matches, by identifier. The identifiers are random, so whoever
+/// keeps only some of them orders them first.
+pub(crate) fn every(store: &Store, query: &Query) -> Result<Vec<Record>> {
     if let Some(at) = query.at_version {
         require(
             0 <= at && at <= store.knowledge_version()?,
@@ -292,9 +300,6 @@ pub fn query(store: &Store, query: &Query) -> Result<Vec<Record>> {
             && (query.historical || current);
         if kept {
             found.push(entity);
-            if found.len() as i64 == query.limit {
-                break;
-            }
         }
     }
     Ok(found)

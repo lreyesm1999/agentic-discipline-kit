@@ -7,6 +7,7 @@ use crate::assurance::registry::Registry;
 use crate::assurance::resolver::{obligation_binding, obligations_for};
 use crate::assurance::service::{compile_plan, enabled};
 use crate::gate::GateResult;
+use crate::host::Host;
 use crate::measure::{fingerprint, is_link, link_fingerprint, split_lines, validate_inputs};
 use crate::plane::{Env, latest, owned, readiness, workspace_root};
 use crate::record::{field, flag, integer, list, record, text, texts, version, with};
@@ -724,14 +725,26 @@ fn verifying(task: &Record) -> Result<()> {
 
 /// `verification.complete`. The obligations are derived from the real change right here, so
 /// no task completes without them.
-pub fn complete(env: &Env, store: &mut Store, task_id: &str, session: &str) -> Result<Record> {
+pub fn complete(
+    env: &Env,
+    store: &mut Store,
+    host: Option<&dyn Host>,
+    task_id: &str,
+    session: &str,
+) -> Result<Record> {
     let (task, _) = owned(store, task_id, session)?;
     verifying(&task)?;
     completion_proof(env, store, &task)?;
+    let mut pending = Vec::new();
     if enabled(store) {
-        compile_plan(env, store, task_id, Phase::Reconciled)?;
-        let outstanding = mandatory_debt(env, store, &store.get(task_id, None)?)?;
-        let named: Vec<String> = outstanding
+        let plan = compile_plan(env, store, task_id, Phase::Reconciled)?;
+        let changed = texts(&plan, "observed_paths")?;
+        let measured = host.map(|host| host.assess_risk(&changed)).transpose()?;
+        let measured = measured.as_ref().map(|risk| risk.level.as_str());
+        let owed = mandatory_debt(env, store, &store.get(task_id, None)?, measured)?;
+        pending = owed.pending;
+        let named: Vec<String> = owed
+            .blocking
             .iter()
             .map(|(id, status)| format!("{id} {status}"))
             .collect();
@@ -774,19 +787,21 @@ pub fn complete(env: &Env, store: &mut Store, task_id: &str, session: &str) -> R
             "local",
         )?;
         let now = store.now();
-        store.put(
-            "task",
-            &with(
-                &task,
-                [
-                    ("state", "COMPLETED".into()),
-                    ("completed_at", now.into()),
-                    ("proof", proof.into()),
-                ],
-            ),
-            Some(version(&task)?),
-            text(&lease, "agent_id")?,
-        )
+        let mut completed = with(
+            &task,
+            [
+                ("state", "COMPLETED".into()),
+                ("completed_at", now.into()),
+                ("proof", proof.into()),
+            ],
+        );
+        let actor = text(&lease, "agent_id")?;
+        if !pending.is_empty() {
+            completed.insert("pending_proof".into(), pending.clone().into());
+            let event = record([("task", task_id.into()), ("pending_proof", pending.into())]);
+            store.event(actor, "task.completed_with_pending_proof", &event)?;
+        }
+        store.put("task", &completed, Some(version(&task)?), actor)
     })
 }
 

@@ -103,7 +103,11 @@ contract declared adds obligations; nothing removes one without an owner waiver 
 records a reason and an authority.
 
 `agentic task complete` refuses a task that still holds mandatory proof debt, so a phase is
-finished when its claims are resolved, not when the agent says so. Read one claim with
+finished when its claims are resolved, not when the agent says so. The exception is work of LOW
+or STANDARD risk that `agentic work start` derived from a request: a claim that no check of the
+project could prove, such as "financial results are unchanged" without a regression check, is
+recorded as `pending_proof` and named in the answer of `agentic work finish`. Declare a gate that
+proves it (its name says what it proves, as in `regression`) and it is required again. Read one claim with
 `agentic assurance explain PO-ID`: what it asserts, where it came from, which paths it
 depends on, which evidence currently speaks for it, and what to do next.
 
