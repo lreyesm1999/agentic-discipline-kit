@@ -24,6 +24,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// How long a claim lasts for work that says nothing.
+pub(crate) const LEASE_SECONDS: i64 = 300;
+
 /// Where the project and its control state are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Env {
@@ -776,6 +779,40 @@ impl Plane {
             );
             store.put("lease", &extended, Some(version(&lease)?), "local")
         })
+    }
+
+    /// The leases that ran out are closed, and their tasks can be claimed again.
+    pub(crate) fn expire(&mut self) -> Result<()> {
+        self.store.transaction(expire)
+    }
+
+    /// Work in progress keeps its claim. One that is about to run out is extended, and one
+    /// that ran out goes back to the agent that had it, unless somebody else took the task
+    /// since. What cannot be kept is left as it is, for the operation to refuse.
+    pub(crate) fn keep(&mut self, task_id: &str, session: &str) -> Result<()> {
+        let Ok(agent) = authenticate(&self.store, session) else {
+            return Ok(());
+        };
+        self.expire()?;
+        let last = latest(of_task(&self.store, "lease", task_id)?, |lease| {
+            lease["acquired_at"].clone()
+        });
+        let Some(last) = last.filter(|lease| lease["agent_id"] == agent["id"]) else {
+            return Ok(());
+        };
+        let left = moment(&last, "expires_at")? - self.store.now();
+        let limit = integer(&policy(&self.store)?, "max_lease_seconds")?;
+        let seconds = LEASE_SECONDS.min(limit);
+        match text(&last, "state")? {
+            "ACTIVE" if left < seconds as f64 / 2.0 => {
+                self.heartbeat(task_id, session, seconds)?;
+            }
+            "EXPIRED" if self.store.get(task_id, None)?["state"] == "READY" => {
+                self.claim(task_id, session, seconds)?;
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
     pub fn release(

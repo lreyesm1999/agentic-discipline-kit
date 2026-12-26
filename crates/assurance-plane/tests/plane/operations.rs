@@ -493,9 +493,10 @@ pub fn script(seed: u64) -> Vec<Value> {
             ),
         ));
     }
+    // Longer than the script: a lease that runs out is kept here and lost in v2 (`leases.rs`).
     s.step(call(
         "claim_task",
-        json!({"task_id": held[0].task, "session": held[0].session}),
+        json!({"task_id": held[0].task, "session": held[0].session, "seconds": 3_600}),
     ));
     let reasons = adk_assurance_plane::work::CHECKPOINT_REASONS;
     for _ in 0..35 {
@@ -504,7 +505,10 @@ pub fn script(seed: u64) -> Vec<Value> {
         let (task, session) = (&one.task, &other.session);
         let owned = json!({"task_id": task, "session": session});
         let step = match rng.below(25) {
-            0 | 1 => remote("claim_task", owned),
+            0 | 1 => remote(
+                "claim_task",
+                json!({"task_id": task, "session": session, "seconds": 3_600}),
+            ),
             2 | 3 => remote("work_verify", owned),
             4 | 5 => remote("work_finish", owned),
             6..=8 => {
@@ -538,7 +542,7 @@ pub fn script(seed: u64) -> Vec<Value> {
             18 => call("assurance_compile", json!({"task_id": task})),
             19 => remote(
                 "heartbeat",
-                json!({"task_id": task, "session": session, "seconds": 400}),
+                json!({"task_id": task, "session": session, "seconds": 3_600}),
             ),
             20 => remote(
                 "checkpoint_task",

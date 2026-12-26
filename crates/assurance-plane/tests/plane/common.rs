@@ -153,6 +153,10 @@ impl World {
         )
     }
 
+    pub fn pass(&self, seconds: f64) {
+        *self.now.lock().expect("clock") += seconds;
+    }
+
     /// What `open` needs to go on from here, so much later.
     pub fn advanced(&self, seconds: f64) -> Value {
         json!({"now": self.now() + seconds, "ids": self.ids.load(Ordering::SeqCst)})
@@ -697,13 +701,32 @@ pub struct Case {
     pub script: Vec<Value>,
 }
 
-/// v2 also said that work nobody had claimed was claimed.
+/// v2 also said that work was claimed when nobody had claimed it, or somebody else had.
 fn corrected(mut theirs: Value) -> Value {
+    let answer = &theirs["ok"];
+    if let Some(printed) = answer.get("output").and_then(Value::as_str) {
+        // The command line prints the same answer, and its driver reads it again.
+        let read = corrected(json!({"ok": answer["json"]}))["ok"].take();
+        if read != answer["json"] {
+            let [said, right] = [&answer["json"], &read].map(|one| encode(&one["data"]["reason"]));
+            let printed = printed.replace(&said, &right);
+            theirs["ok"]["output"] = printed.into();
+            theirs["ok"]["json"] = read;
+        }
+        return theirs;
+    }
+    if !answer.get("data").is_some_and(Value::is_object) {
+        return theirs;
+    }
     let data = &mut theirs["ok"]["data"];
     if data["task"]["state"] == "READY"
         && data["reason"] == "the task is claimed and the work may proceed"
     {
         data["reason"] = "the task is ready, and nobody has claimed it".into();
+    } else if data["lease"].is_null()
+        && data["reason"] == "the task is claimed and the work may proceed"
+    {
+        data["reason"] = "the task is claimed already: go on with the session of that claim".into();
     }
     theirs
 }
@@ -738,10 +761,7 @@ pub fn compare(cases: &[Case]) -> Vec<Vec<Value>> {
         for (index, step) in case.script.iter().enumerate() {
             let step = resolve(step, &results);
             let ours = answer(run(&mut plane, &world, &Step(&step)));
-            let theirs = &match expected["results"][index].clone() {
-                theirs if theirs["ok"]["data"].is_object() => corrected(theirs),
-                theirs => theirs,
-            };
+            let theirs = &corrected(expected["results"][index].clone());
             // The value broke v2, or its driver would not bind it: here it only has to fail.
             if step["odd"] == true && matches!(theirs["error"].as_str(), Some("CRASH" | "SQLITE")) {
                 assert!(ours["error"].is_string(), "{}: {step}: {ours}", case.name);

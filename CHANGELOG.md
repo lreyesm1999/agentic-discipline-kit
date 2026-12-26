@@ -81,6 +81,10 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
   options write files.
 
 ### Fixed
+- **Work that takes more than five minutes can be finished.** The claim of a task lasted five
+  minutes, nothing renewed it, and `agentic work start` then said that the task was claimed
+  without claiming it. `work widen`, `checkpoint`, `verify` and `finish` now keep the claim, and
+  take it back if it ran out and nobody else has the task. `work start` claims it again.
 - **`adapters sync` and `init` no longer delete skills and rules of your own** whose name
   starts with `agentic-`, nor other files kept beside a generated skill.
 - **`init --adapter` with a name that does not exist writes nothing.** It installed most of the
