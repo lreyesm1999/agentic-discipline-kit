@@ -9,7 +9,7 @@ publish = false
 [dependencies]
 regex = "1"
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
-sha2 = "0.10"
+sha2 = "0.11"
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
