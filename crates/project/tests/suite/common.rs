@@ -15,9 +15,11 @@ impl Oracle {
         let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
         let root = std::env::var("ADK_ORACLE_ROOT")
             .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../.oracle").into());
+        let corrected = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/corrected").to_owned();
+        let path = std::env::join_paths([corrected, format!("{root}/src")]).expect("a path");
         let mut child = Command::new(&python)
             .arg(format!("{root}/scripts/project_oracle.py"))
-            .env("PYTHONPATH", format!("{root}/src"))
+            .env("PYTHONPATH", path)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

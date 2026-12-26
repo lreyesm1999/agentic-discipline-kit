@@ -104,8 +104,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "35f0d02a6073dcf019013908f97ba75afd52901a0c395d3fe7ae33311303563f",
-      "bytes": 34373
+      "sha256": "8d7636b1dbf371064921f90fb9cfe1654f842bea94064c986037a5fa1d2576a0",
+      "bytes": 34811
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -439,8 +439,8 @@
     },
     {
       "path": "config/examples/python.json",
-      "sha256": "7786d6045ba76d51fc70852e28323277fbaeb9b626acd8784e44f0e89abb8d50",
-      "bytes": 1130
+      "sha256": "710cbefd77b84812e8aa7f2934f20b260a8ac27cb1fe929df7a264a50a04b440",
+      "bytes": 1146
     },
     {
       "path": "config/examples/typescript.json",
@@ -1229,8 +1229,8 @@
     },
     {
       "path": "crates/cli/tests/only_here.rs",
-      "sha256": "6db16563401e90c3de25417900778e3432303f2cf80a625f84a2b6b23cd56338",
-      "bytes": 7568
+      "sha256": "9a4d118e0401284b966e0649af4de52f742b483a7076ddb7f57b0e42a6e15c28",
+      "bytes": 8955
     },
     {
       "path": "crates/cli/tests/parser.rs",
@@ -1239,8 +1239,8 @@
     },
     {
       "path": "crates/cli/tests/same_as_python.rs",
-      "sha256": "8065c3fa434abd006950ecac793b5791fafda1282c62dc81d5dd78d9436b774d",
-      "bytes": 21952
+      "sha256": "8015123525cef262b157f4699915ff8b303356242466f4e722973d5ddaf44944",
+      "bytes": 22266
     },
     {
       "path": "crates/gates/Cargo.lock",
@@ -1659,8 +1659,8 @@
     },
     {
       "path": "crates/project/src/profiles.rs",
-      "sha256": "988adcdd397bf768cf5485cf8e8eb1cbc6ea3afe3eff0f90ea6883e7d61773bf",
-      "bytes": 15031
+      "sha256": "9364974b0902cfec00b6d1f7e486bba8073d6c1ec2db96c4bcc70f2a024e1001",
+      "bytes": 16316
     },
     {
       "path": "crates/project/src/readiness.rs",
@@ -1703,14 +1703,19 @@
       "bytes": 6310
     },
     {
+      "path": "crates/project/tests/corrected/sitecustomize.py",
+      "sha256": "71da37852712b3361c5f5ddae08d8ff989a168df2afcf7987c02ae0b623e4c6a",
+      "bytes": 1450
+    },
+    {
       "path": "crates/project/tests/suite/common.rs",
-      "sha256": "02ec2efbb05a08a42c3578fe33b9030a5cdbde4b50935661c1bc0ca6e9e000cf",
-      "bytes": 3825
+      "sha256": "ca524f4d8ae7129b4cd48d0d69c81ce92d2880fd48af8a2bd463c9737610b5ec",
+      "bytes": 3994
     },
     {
       "path": "crates/project/tests/suite/functions.rs",
-      "sha256": "db5af07d94ee9363a36e1970098cfe34aba5ba8f8949c51ee1cfac837a0b1451",
-      "bytes": 17245
+      "sha256": "518db318d5f9196cc956658161c1c48fe3840cf3166eb8da18f6a3950a8d574a",
+      "bytes": 17392
     },
     {
       "path": "crates/project/tests/suite/main.rs",

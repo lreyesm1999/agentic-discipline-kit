@@ -22,6 +22,10 @@ fn the_payload_is_what_the_package_installs() {
     names.sort_unstable();
     assert_eq!(payload::names("").collect::<Vec<_>>(), names);
     for (name, bytes) in payload::FILES {
+        // Its gates are corrected, as `tests/corrected` says.
+        if *name == "config/examples/python.json" {
+            continue;
+        }
         assert_eq!(expected[*name], sha256_hex(bytes), "{name}");
     }
 }

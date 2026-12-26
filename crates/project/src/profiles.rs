@@ -329,6 +329,34 @@ fn package_scripts(folder: &Path) -> Result<Option<Vec<String>>> {
     Ok(Some(names.map(|(name, _)| name.clone()).collect()))
 }
 
+/// The command of a gate for what this machine and this project have, when it is another one.
+/// What a project declares is what `pip-audit` has to look at; only a project that declares
+/// nothing gets the packages that happen to be installed.
+fn fitted(gate: &Json, folder: &Path) -> Option<&'static str> {
+    let words = command_words(gate.get("command"));
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let has = |name: &str| folder.join(name).is_file();
+    match words.as_slice() {
+        ["python", "-m", "pytest", "-q"] if !which("python") && which("python3") => {
+            Some("python3 -m pytest -q")
+        }
+        ["pip-audit", "."] if !has("pyproject.toml") => Some(if has("requirements.txt") {
+            "pip-audit -r requirements.txt"
+        } else {
+            "pip-audit"
+        }),
+        _ => None,
+    }
+}
+
+/// The folder where a gate runs.
+fn folder_of(gate: &Json, root: &Path) -> PathBuf {
+    match gate.get("working_directory").and_then(Json::as_str) {
+        Some(below) => root.join(below),
+        None => root.to_path_buf(),
+    }
+}
+
 /// `_unavailable_reason`: why a generated gate cannot run here.
 fn unavailable_reason(gate: &Json, root: &Path) -> Result<Option<String>> {
     let words = command_words(gate.get("command"));
@@ -339,11 +367,11 @@ fn unavailable_reason(gate: &Json, root: &Path) -> Result<Option<String>> {
     if !which(executable) {
         return Ok(Some(format!("executable not found on PATH: {executable}")));
     }
-    let folder = match gate.get("working_directory").and_then(Json::as_str) {
-        Some(below) => root.join(below),
-        None => root.to_path_buf(),
-    };
+    let folder = folder_of(gate, root);
     match words.as_slice() {
+        ["python" | "python3", "-m", "pytest", ..] if !which("pytest") => {
+            Ok(Some("executable not found on PATH: pytest".into()))
+        }
         ["npm", rest @ ..] => {
             let Some(scripts) = package_scripts(&folder)? else {
                 return Ok(Some("package.json not found".into()));
@@ -389,6 +417,9 @@ pub fn annotate_gate_availability(repository_root: &Path, config: &mut Json) -> 
         .unwrap_or_default()
         .to_vec();
     for gate in &mut gates {
+        if let Some(command) = fitted(gate, &folder_of(gate, &root)) {
+            gate.set("command", Json::Str(command.to_owned()));
+        }
         if let Some(reason) = unavailable_reason(gate, &root)? {
             gate.set("required", Json::Bool(false));
             gate.set("note", Json::Str(format!("disabled by init: {reason}")));

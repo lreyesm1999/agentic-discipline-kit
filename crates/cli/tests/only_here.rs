@@ -150,6 +150,42 @@ fn work_that_nobody_claimed_is_not_said_to_be_claimed() {
     assert!(said.contains("the task is claimed"), "{said}");
 }
 
+/// The command of a gate that `init` writes in a Python project with these files.
+fn python_gate(files: &[&str], gate: &str) -> String {
+    let project = Project::new();
+    for file in files {
+        project.write(file, "");
+    }
+    let (code, said) = project.ask("kit", &["init", "--profile", "python"]);
+    assert_eq!(code, Some(0), "{said}");
+    let config = std::fs::read(project.root().join("agentic.config.json")).expect("a file");
+    let config: serde_json::Value = serde_json::from_slice(&config).expect("JSON");
+    let gates = config["gates"].as_array().expect("gates");
+    let named = gates.iter().find(|one| one["name"] == gate);
+    let command = &named.expect("the gate")["command"];
+    command.as_str().expect("a command").to_owned()
+}
+
+#[test]
+fn the_gates_of_a_python_project_look_at_the_project() {
+    let audit = |files: &[&str]| python_gate(files, "python/security-dependencies");
+    assert_eq!(
+        audit(&["pyproject.toml", "requirements.txt"]),
+        "pip-audit ."
+    );
+    assert_eq!(
+        audit(&["requirements.txt"]),
+        "pip-audit -r requirements.txt"
+    );
+    assert_eq!(audit(&["setup.py"]), "pip-audit");
+    let files = ["pyproject.toml"];
+    assert_eq!(
+        python_gate(&files, "python/security-sast"),
+        "bandit -r . -q -ll"
+    );
+    assert!(python_gate(&files, "python/tests").ends_with(" -m pytest -q"));
+}
+
 #[test]
 fn a_directory_in_the_scope_leaves_place_for_its_files() {
     let project = Project::installed();

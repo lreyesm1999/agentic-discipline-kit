@@ -23,6 +23,11 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
   On macOS they have to be built from source for now.
 - **The Python sources are gone from the repository.** The tests still compare the programs
   with the last version of them, which comes from the history.
+- **The gates that `init` writes for a Python project no longer refuse correct work.** The tests
+  run with `python -m pytest`, which finds a project that is not installed. `pip-audit` looks at
+  what the project declares and not at every package of the machine. `bandit` blocks findings of
+  medium and high severity only: it refused every `assert`, and so every project with tests. A
+  configuration that already exists is not changed.
 - A verifier or a quality gate that runs `python` needs one installed. The old commands lent
   verifiers the interpreter they ran on.
 
