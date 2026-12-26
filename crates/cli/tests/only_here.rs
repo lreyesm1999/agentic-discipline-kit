@@ -248,6 +248,7 @@ fn work_that_grew_into_high_risk_is_refused() {
     let (code, answer) = finished("unit_tests", &["shop/money.py", "shop/auth.py"]);
     assert_eq!(code, Some(2), "{answer}");
     assert_eq!(answer["code"], "PROOF_DEBT", "{answer}");
+    assert!(answer.to_string().contains("of HIGH risk"), "{answer}");
 }
 
 /// The identifiers of the index are random, so an order that comes from them shows here.
