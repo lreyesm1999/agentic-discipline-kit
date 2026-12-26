@@ -444,7 +444,7 @@
       "evidence": ["docs/execution/evidence/ADK3-210.md"],
       "status": "EXPERIMENTAL",
       "blockers": [],
-      "next_action": "Publish 3.0 with the Rust commands only, as the owner decided on 2026-12-25, and check the container image and the composite action"
+      "next_action": "Publish 3.0 with the Rust commands only, as the owner decided on 2026-12-25, and then check the composite action on GitHub against the published release"
     },
     {
       "id": "ADK3-310",

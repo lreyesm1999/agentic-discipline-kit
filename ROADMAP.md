@@ -8,7 +8,9 @@ plane's own limits are in [docs/v2/LIMITATIONS.md](docs/v2/LIMITATIONS.md).
 - native acceptance code generators for TypeScript, Python, and .NET;
 - dependency-graph-based affected test selection;
 - SARIF output for integrity and policy findings;
-- macOS as a supported platform, which needs CI to run the suite there first.
+- macOS as a supported platform, which needs CI to run the suite there first;
+- a trial with longer tasks that shows whether the kit makes the work of an agent better;
+- an Observer package for Linux in each release, and the cause of its rare delays at the start.
 
 ## Later
 

@@ -280,7 +280,7 @@ The orchestration model and quality runner are command-based and stack-agnostic.
 
 ## Project Status
 
-**v2.1.0 — Production / Stable.** Includes the full deterministic quality core, multi-agent instruction compiler, zero-touch bootstrap, local control plane, and the Adaptive Assurance Engine.
+**v3.0.0.** The commands are single executables written in Rust, with the deterministic quality core, multi-agent instruction compiler, zero-touch bootstrap, local control plane and Adaptive Assurance Engine of 2.1. The Observer (`adk`), a local dashboard of agent sessions, is experimental. There is [no evidence yet](CHANGELOG.md) that the kit makes the work of an agent better.
 
 ## License
 

@@ -1,6 +1,6 @@
 [package]
 name = "adk-knowledge"
-version = "3.0.0-alpha.3"
+version = "3.0.0"
 edition = "2024"
 license = "MIT"
 description = "Pure knowledge core of Agentic Discipline (ADK3-310): knowledge model, context firewall, scoring, executable constraints and deterministic contradictions"
