@@ -104,8 +104,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "a3356c5966a7b8cbb15a8cd884599cdd711cdf38da1f089e0be8e66d215fa745",
-      "bytes": 35686
+      "sha256": "dbef79550dbdbcd33bab25e25b9817a1230025763461864f8c3558dd17bca532",
+      "bytes": 35713
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -934,8 +934,8 @@
     },
     {
       "path": "crates/assurance-plane/src/verification.rs",
-      "sha256": "5ab9f50fd525c516880037aa8b567e8abe358078e8362f681f5190bd03b6aa1f",
-      "bytes": 30719
+      "sha256": "48e03b34e88009e9cc9e2bf0312da82af3fbf56838ee76b8cc7e74a8dd863575",
+      "bytes": 31035
     },
     {
       "path": "crates/assurance-plane/src/work.rs",
@@ -1229,8 +1229,8 @@
     },
     {
       "path": "crates/cli/tests/only_here.rs",
-      "sha256": "f6b51833c98942040578cc63ebfa62ddf482f801925f10c095f4d3de7acace22",
-      "bytes": 13051
+      "sha256": "ec1bbf7d90118deb830200935561061eeab9ff2233bc5afd14f7b94c8f389f84",
+      "bytes": 13121
     },
     {
       "path": "crates/cli/tests/parser.rs",

@@ -748,11 +748,18 @@ pub fn complete(
             .iter()
             .map(|(id, status)| format!("{id} {status}"))
             .collect();
+        let why = match measured {
+            Some(risk @ ("HIGH" | "CRITICAL")) => format!(
+                ". The files that changed are of {risk} risk, and no claim of such work may stay \
+                 pending: prove each one, or ask the owner"
+            ),
+            _ => String::new(),
+        };
         require(
             named.is_empty(),
             "PROOF_DEBT",
             &format!(
-                "Mandatory proof obligations are unresolved: {}",
+                "Mandatory proof obligations are unresolved: {}{why}",
                 named.join("; ")
             ),
         )?;
