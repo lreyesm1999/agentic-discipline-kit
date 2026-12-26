@@ -24,7 +24,7 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const MANIFEST: &str = "MANIFEST.json";
 /// The last commit with the implementation in Python.
-const PYTHON: &str = "dc1056b2b298c8e75501b9fc0e03d8b72ec3f936";
+const PYTHON: &str = "5f23a266a44f84898b1537a944190cca40dfd843";
 const ORACLE: &str = ".oracle";
 const DISCIPLINE_SKILLS: usize = 20;
 const REQUIRED: [&str; 20] = [
