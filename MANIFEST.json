@@ -484,7 +484,7 @@
     },
     {
       "path": "crates/adk/Cargo.lock",
-      "sha256": "eeecf4262e3204fcd90ad78bf57440ad4d933ad231d57161271a5dbe7f7755fc",
+      "sha256": "cc956703a0d37354918f12f89ddb518ffa6e1a9c56024c93424dc46134feb6ae",
       "bytes": 37197
     },
     {
@@ -1044,7 +1044,7 @@
     },
     {
       "path": "crates/assurance-store/Cargo.lock",
-      "sha256": "10d3230fe4e7d5661c733fb6ef6fb73438e7e891be82c8de9482e7fab76a55a6",
+      "sha256": "7610954f0e8e62caafe35cc2fa67522a94757b58a7251d1d4ca349a1b2fd0bc8",
       "bytes": 10424
     },
     {
@@ -1084,7 +1084,7 @@
     },
     {
       "path": "crates/assurance/Cargo.lock",
-      "sha256": "5fffdcb7bdf4b2fb3233941d1a0d03f7d54b6c216c5fb6f02dc8e71eecab5c73",
+      "sha256": "6d163972ef12382ba833df2d86cad1c304c709ef2f91e24031bdfb95ac421692",
       "bytes": 9616
     },
     {
