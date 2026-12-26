@@ -151,11 +151,44 @@ fn work_that_nobody_claimed_is_not_said_to_be_claimed() {
 }
 
 #[test]
+fn a_directory_in_the_scope_leaves_place_for_its_files() {
+    let project = Project::installed();
+    project.write(
+        "agentic.config.json",
+        r#"{"project": "shop", "gates": [{"name": "unit_tests", "command": ["git", "--version"]}]}"#,
+    );
+    for name in ["a", "b", "c", "d", "e", "f"] {
+        project.write(&format!("stock/{name}.py"), "x = 1\n");
+    }
+    project.commit();
+    let start = ["work", "start", "Add a discount to shop/cart.py", "--json"];
+    let (_, said) = project.ask("agentic", &[&start[..], &["--session-out", "s"]].concat());
+    let answer: serde_json::Value = serde_json::from_str(&said).expect("JSON");
+    let task = answer["data"]["task"]["id"].as_str().expect("a task");
+    let held = ["--task", task, "--session-file", "s"];
+    let more = ["--path", "stock", "--why", "the stock changes too"];
+    let (code, said) = project.ask("agentic", &[&["work", "widen"], &held[..], &more].concat());
+    assert_eq!(code, Some(0), "{said}");
+    // Four for the file of the request, and twice the six of the directory.
+    let said: String = said.split_whitespace().collect();
+    assert!(said.contains(r#""max_files":16"#), "{said}");
+}
+
+#[test]
 fn a_missing_input_is_named() {
     let project = Project::installed();
     let (code, said) = project.ask("agentic", &["migrate", "--input", "missing.json"]);
     assert_eq!(code, Some(2));
     assert!(said.contains("missing.json"), "{said}");
+}
+
+#[test]
+fn an_input_that_is_not_json_is_named() {
+    let project = Project::installed();
+    project.write("broken.json", "{");
+    let (code, said) = project.ask("agentic", &["migrate", "--input", "broken.json"]);
+    assert_eq!(code, Some(2));
+    assert!(said.contains("broken.json"), "{said}");
 }
 
 #[test]

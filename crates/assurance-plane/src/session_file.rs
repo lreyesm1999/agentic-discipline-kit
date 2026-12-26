@@ -16,6 +16,13 @@ pub(crate) fn named(path: &Path) -> impl Fn(std::io::Error) -> std::io::Error + 
     move |error| std::io::Error::new(error.kind(), format!("{}: {error}", path.display()))
 }
 
+/// The JSON of a file, with an error that says which file it is about.
+pub(crate) fn json_of(path: &Path) -> Result<Value> {
+    let bytes = std::fs::read(path).map_err(named(path))?;
+    let parsed = serde_json::from_slice(&bytes).map_err(std::io::Error::from);
+    Ok(parsed.map_err(named(path))?)
+}
+
 /// `read_input`: an object of at most 1 MiB, or an empty one without a file.
 pub fn read_input(path: Option<&Path>) -> Result<Record> {
     let Some(path) = path else {
@@ -26,7 +33,7 @@ pub fn read_input(path: Option<&Path>) -> Result<Record> {
         "INPUT_TOO_LARGE",
         "JSON input exceeds 1 MiB",
     )?;
-    let data: Value = serde_json::from_slice(&std::fs::read(path).map_err(named(path))?)?;
+    let data = json_of(path)?;
     let data = match data {
         Value::Object(data) => Some(data),
         _ => None,

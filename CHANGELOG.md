@@ -54,8 +54,11 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - **`init --adapter` with a name that does not exist writes nothing.** It installed most of the
   kit before it refused.
 - **`agentic agent join` adds no agent when its session file cannot be written.**
+- **Adding a directory to the scope of a task leaves place to change its files.** It counted as
+  one file, so a larger change could be neither verified nor finished.
 - **`agentic work start --no-claim` no longer says that the task is claimed.**
-- **A missing `--input` file is named in the error.**
+- **A missing `--input` file, or one that is not JSON, is named in the error.**
+- **An identifier or a hash with a line break at its end is refused.** The schemas accepted it.
 - **Work derived from a request can be finished.** Naming a document in the request made it the
   only file the task could change, and one new test file was enough for `work finish` to refuse
   complete work. The code that a named document describes is now in scope too, and new tests

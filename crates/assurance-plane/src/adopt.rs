@@ -4,6 +4,7 @@
 use crate::discovery::{index, scan};
 use crate::plane::{Env, Plane};
 use crate::record::{field, list, record};
+use crate::session_file::named;
 use crate::{Record, Result, Store};
 use adk_assurance::error::require;
 use adk_assurance::paths::DEFAULT_PROTECTED_PATHS;
@@ -41,12 +42,12 @@ pub fn adopt_with(
         "Control directory already exists; inspect it before adoption",
     )?;
     let parent = env.root.join(".agentic");
-    std::fs::create_dir_all(&parent)?;
+    std::fs::create_dir_all(&parent).map_err(named(&parent))?;
     let mut random = [0u8; 8];
     getrandom::fill(&mut random).map_err(|error| std::io::Error::other(error.to_string()))?;
     let name: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
     let staging = parent.join(format!("adopt-{name}"));
-    private_folder(&staging)?;
+    private_folder(&staging).map_err(named(&staging))?;
     let built = build(&env, &staging, &report, clock, ids)
         .and_then(|()| Ok(std::fs::rename(&staging, &env.directory)?));
     if let Err(error) = built {

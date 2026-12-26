@@ -104,8 +104,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "1054e580d320bda3d22e426305baac3da40ce8dccaed7f8346483e22a3602505",
-      "bytes": 34084
+      "sha256": "35f0d02a6073dcf019013908f97ba75afd52901a0c395d3fe7ae33311303563f",
+      "bytes": 34373
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -724,8 +724,8 @@
     },
     {
       "path": "crates/assurance-plane/src/adopt.rs",
-      "sha256": "df67014b277b38bb7c6e6041d256947704f570a70883a67da566d70658e31c76",
-      "bytes": 4409
+      "sha256": "235d517c66ea2fd4b090bf5e4a7ad82d2d6c426cb5495631f95050151a0c062c",
+      "bytes": 4490
     },
     {
       "path": "crates/assurance-plane/src/api.rs",
@@ -874,8 +874,8 @@
     },
     {
       "path": "crates/assurance-plane/src/legacy.rs",
-      "sha256": "15951c721a698fa0d6f89a04868054e809aeb5a31d332c13b0325539f8213a04",
-      "bytes": 7154
+      "sha256": "9b4cc4750aa1c164d4c7bab05ac6c5076b71ca39d8d46561bac39abc8497a9b9",
+      "bytes": 7086
     },
     {
       "path": "crates/assurance-plane/src/lib.rs",
@@ -919,13 +919,13 @@
     },
     {
       "path": "crates/assurance-plane/src/session_file.rs",
-      "sha256": "74b7c63468e2da430526722c988e939139c3baf482b200a7888ea384d9d62883",
-      "bytes": 4092
+      "sha256": "545266d8fe09a70fcdeada987c8632d6152a0cebd96323099b729522db685afc",
+      "bytes": 4336
     },
     {
       "path": "crates/assurance-plane/src/start.rs",
-      "sha256": "c649e740730ffd2d155812c12c61ec47ed0923248e3a0f84bbb9c3ae7b4b78df",
-      "bytes": 28670
+      "sha256": "c9f1be2d9cc57e5b92fae63b04f6df259836b7c38eed1eb865f0f1d453f064eb",
+      "bytes": 28777
     },
     {
       "path": "crates/assurance-plane/src/symbols.rs",
@@ -939,8 +939,8 @@
     },
     {
       "path": "crates/assurance-plane/src/work.rs",
-      "sha256": "f22f626a0d8267b08d7be9d81f0226e04de53ce552113d432c65a66f3ceb2289",
-      "bytes": 16477
+      "sha256": "3f5eb5910637869e975394334c27b65a98e052ac7bc4b9cf16d879fa3cfbf7b8",
+      "bytes": 17047
     },
     {
       "path": "crates/assurance-plane/src/workspaces.rs",
@@ -954,8 +954,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/commands.rs",
-      "sha256": "91be7e17f1a992e35da8e7955c02c529dcf7de8657f3d53cfa98898ebfe0fe55",
-      "bytes": 17980
+      "sha256": "a6c4217d39d37147ef101fb50b72b120b57615e3987f25612246f6f3b3dc6307",
+      "bytes": 17989
     },
     {
       "path": "crates/assurance-plane/tests/plane/common.rs",
@@ -1229,8 +1229,8 @@
     },
     {
       "path": "crates/cli/tests/only_here.rs",
-      "sha256": "12cfbab3f79ae71c672d150a0453e42d531f194ce451d37f781d9cc3a62a124c",
-      "bytes": 6075
+      "sha256": "6db16563401e90c3de25417900778e3432303f2cf80a625f84a2b6b23cd56338",
+      "bytes": 7568
     },
     {
       "path": "crates/cli/tests/parser.rs",
@@ -1609,8 +1609,8 @@
     },
     {
       "path": "crates/project/src/control.rs",
-      "sha256": "f4a1e4d0835e7f54f143271bda00e632795247dc63e182cf3389041576d98957",
-      "bytes": 4784
+      "sha256": "a222931801fb5335da0df11541240c3feb53add7cec1cde70f9a6582a2458dd0",
+      "bytes": 1890
     },
     {
       "path": "crates/project/src/doctor.rs",
@@ -1684,8 +1684,8 @@
     },
     {
       "path": "crates/project/src/schema.rs",
-      "sha256": "1530742e08f1e4478e736f97b5da50f250d40bd1c86d8e64f6d666106db88946",
-      "bytes": 11904
+      "sha256": "89a909bf729b1eb53f3b971582c43559630c94d61c3c89fd50fd743bd11323d9",
+      "bytes": 12076
     },
     {
       "path": "crates/project/src/skills.rs",
@@ -1709,8 +1709,8 @@
     },
     {
       "path": "crates/project/tests/suite/functions.rs",
-      "sha256": "6d77335fb129952cbb0a7e4fad65af6524f71cefd513dcf75b3e050dac264188",
-      "bytes": 16937
+      "sha256": "db5af07d94ee9363a36e1970098cfe34aba5ba8f8949c51ee1cfac837a0b1451",
+      "bytes": 17245
     },
     {
       "path": "crates/project/tests/suite/main.rs",
@@ -1999,8 +1999,8 @@
     },
     {
       "path": "docs/execution/DECISION_LOG.md",
-      "sha256": "8ff0fd4efbcfc42c008c0066b1bda9fcf25a97cc2d18d349e7b7ad7df273c2b5",
-      "bytes": 7810
+      "sha256": "77e2d78ba37245d77d529d38ffef16357275f9a448a5eadeec40f2ae1e5c56b1",
+      "bytes": 7842
     },
     {
       "path": "docs/execution/DEPENDENCY_GRAPH.json",
@@ -2014,8 +2014,8 @@
     },
     {
       "path": "docs/execution/IMPLEMENTATION_STATUS.md",
-      "sha256": "901f3a1791af9d547c356aca27594f3cc46c8d74c9de90273eac30cfd02ab0f7",
-      "bytes": 4058
+      "sha256": "c033cfe63c7f2ff977ac2943b9a388051c7f2095a02ef7ef352731c29653ba65",
+      "bytes": 4490
     },
     {
       "path": "docs/execution/MASTER_PLAN.md",
@@ -2034,8 +2034,8 @@
     },
     {
       "path": "docs/execution/TASKS.json",
-      "sha256": "0f2be25b20f2b9239b095f6af7c16170a5c13b50b8a52b877ab0c2cc500ba2fb",
-      "bytes": 16664
+      "sha256": "b436787479e8f4792c189c3ff4ba306d5d61ca146543907ebb2941d9d7089dbd",
+      "bytes": 16737
     },
     {
       "path": "docs/execution/VALIDATION_REPORT.md",

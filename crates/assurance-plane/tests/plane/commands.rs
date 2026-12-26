@@ -94,7 +94,7 @@ fn a_task_is_done_from_the_command_line() {
         "work",
         "widen",
         "--path",
-        "docs",
+        "docs/guide.md",
         "--why",
         "the guide",
     ])));

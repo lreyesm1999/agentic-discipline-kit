@@ -10,7 +10,7 @@ use crate::host::{self, Host};
 use crate::knowledge::{self, Query};
 use crate::plane::{Plane, policy};
 use crate::record::{field, flag, list, malformed, record, text, texts, with};
-use crate::work::{REQUEST_NOTE, protected_among};
+use crate::work::{REQUEST_NOTE, protected_among, room};
 use crate::{Record, Result, StoreError};
 use adk_assurance::dumps::dumps_sorted;
 use adk_assurance::error::require;
@@ -424,6 +424,10 @@ pub fn derive(plane: &Plane, request: &str) -> Result<Record> {
     }
     let ids: Value = requirements.iter().map(|one| py_str(&one["id"])).collect();
     let identity = digest(request);
+    let files: usize = scope
+        .iter()
+        .map(|path| room(&plane.env.root, path, 2))
+        .sum();
     let contract = object([
         ("objective", stated.into()),
         ("scope", scope.clone().into()),
@@ -463,7 +467,7 @@ pub fn derive(plane: &Plane, request: &str) -> Result<Record> {
             object([
                 ("max_runtime", 1800.into()),
                 ("max_retries", 3.into()),
-                ("max_files", (scope.len() * 2).max(4).into()),
+                ("max_files", files.max(4).into()),
                 ("max_lines", 2000.into()),
                 ("max_external_calls", 0.into()),
                 ("max_cost", 0.into()),

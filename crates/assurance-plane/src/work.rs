@@ -4,7 +4,8 @@
 use crate::assurance::compiler::Phase;
 use crate::assurance::resolver::obligations_for;
 use crate::assurance::service;
-use crate::plane::{Plane, latest, of_task, owned, parallel_safety, policy};
+use crate::measure::files;
+use crate::plane::{Plane, latest, of_task, owned, parallel_safety, policy, workspace_root};
 use crate::record::{field, flag, list, record, text, texts, with};
 use crate::verification::changed_paths;
 use crate::{Record, Result, Store, StoreError};
@@ -14,6 +15,7 @@ use adk_assurance::paths::{in_scope, relative_path};
 use serde_json::Value;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
+use std::path::Path;
 
 /// `work.CHECKPOINT_REASONS`.
 pub const CHECKPOINT_REASONS: [&str; 7] = [
@@ -201,6 +203,16 @@ pub(crate) fn protected_among(store: &Store, paths: &[String]) -> Result<Vec<Str
     Ok(found)
 }
 
+/// How many files a path in the scope lets the task change: `file` when it is one, and for a
+/// directory twice what it has, which leaves place for new ones.
+pub(crate) fn room(root: &Path, path: &str, file: usize) -> usize {
+    if root.join(path).is_dir() {
+        (files(root, Some(&[path.to_owned()])).len() * 2).max(4)
+    } else {
+        file
+    }
+}
+
 /// Being worked on: claimed, or claimed and with a check that failed.
 fn in_progress(task: &Record) -> bool {
     matches!(task["state"].as_str(), Some("CLAIMED" | "FAILED"))
@@ -258,8 +270,10 @@ pub fn widen(
         }
         scope.extend(added.iter().cloned());
         let mut budget = field(&task, "budget")?.clone();
+        let workspace = workspace_root(&plane.env, store, &task)?;
+        let more: usize = added.iter().map(|path| room(&workspace, path, 1)).sum();
         let files = budget["max_files"].as_u64().unwrap_or_default();
-        budget["max_files"] = (files + added.len() as u64).into();
+        budget["max_files"] = (files + more as u64).into();
         let entry = record([("paths", added.clone().into()), ("reason", reason.into())]);
         let mut changes = match task.get("scope_changes") {
             Some(_) => list(&task, "scope_changes")?.to_vec(),
