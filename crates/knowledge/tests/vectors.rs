@@ -1,5 +1,5 @@
 //! Replays the cases in `tests/vectors/`, recorded from the Python source by
-//! `generate.py`. A case either gives what Python gave, or names a listed deviation.
+//! `generate.py`, which is in the history of the repository. A case either gives what Python gave, or names a listed deviation.
 
 use adk_knowledge::ControlError;
 use adk_knowledge::constraints::compile;

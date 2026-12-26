@@ -1,34 +1,25 @@
-.PHONY: install test lint format typecheck coverage check build doctor clean
+XTASK = cargo run --quiet --locked --manifest-path crates/xtask/Cargo.toml --
+CLI = cargo run --quiet --locked --manifest-path crates/cli/Cargo.toml --bin agentic-discipline --
 
-install:
-	python -m pip install -e ".[dev]"
+.PHONY: oracle test check manifest build doctor
+
+# The last version in Python, which the tests compare with. Its dependencies go to the
+# interpreter that runs it (`ADK_ORACLE_PYTHON`, by default `python3`).
+oracle:
+	$(XTASK) oracle
 
 test:
-	pytest
+	$(XTASK) test
 
-lint:
-	ruff check .
+check: test
+	$(XTASK) check
+	$(CLI) doctor
 
-format:
-	ruff format .
-	ruff check --fix .
-
-typecheck:
-	mypy src
-
-coverage:
-	pytest --cov=agentic_discipline --cov-report=term-missing --cov-report=xml --cov-report=json:coverage.json
-	python scripts/coverage_gate.py --report coverage.json --min-line 90 --min-branch 85
-
-check: lint typecheck coverage
-	python scripts/repo_check.py
-	python -m agentic_discipline doctor
+manifest:
+	$(XTASK) manifest
 
 build:
-	python -m build
+	cargo build --release --locked --manifest-path crates/cli/Cargo.toml
 
 doctor:
-	python -m agentic_discipline doctor
-
-clean:
-	python -c "import shutil, pathlib; [shutil.rmtree(p, ignore_errors=True) for p in map(pathlib.Path, ['build','dist','.pytest_cache','.mypy_cache','.ruff_cache','htmlcov'])]"
+	$(CLI) doctor

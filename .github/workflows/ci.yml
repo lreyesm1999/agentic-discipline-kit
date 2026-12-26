@@ -10,128 +10,9 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: python -m pip install -e ".[dev]"
-      - run: ruff check .
-
-  typecheck:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: python -m pip install -e ".[dev]"
-      - run: mypy src
-
-  test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        python-version: ["3.13"]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-      - run: python -m pip install -e ".[dev]"
-      - run: pytest --cov=agentic_discipline --cov-report=term-missing --cov-report=xml --cov-report=json:coverage.json
-      - run: python scripts/coverage_gate.py --report coverage.json --min-line 90 --min-branch 85
-      - uses: actions/upload-artifact@v7
-        if: matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest'
-        with:
-          name: coverage
-          path: coverage.xml
-
-  package:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - run: python -m pip install build
-      - run: python -m build
-      - name: Smoke test installed wheel and packaged bootstrap
-        shell: bash
-        run: |
-          python -m venv smoke-venv
-          smoke-venv/bin/pip install dist/*.whl
-          mkdir -p smoke-project
-          touch smoke-project/pyproject.toml
-          smoke-venv/bin/agentic-discipline init --target smoke-project
-          git -C smoke-project init
-          cd smoke-project
-          ../smoke-venv/bin/agentic-discipline doctor
-
-  repository:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - run: python -m pip install -e ".[dev]"
-      - run: python scripts/repo_check.py
-      - run: python -m agentic_discipline doctor
-      - run: cargo run --quiet --locked --manifest-path crates/xtask/Cargo.toml -- check
-
-  # The Rust Observer in crates/adk. Until that crate is on the ref being checked
-  # there is nothing to build, and the job says so and passes.
-  rust:
-    name: rust (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    env:
-      CARGO_TERM_COLOR: always
-      MANIFEST: crates/adk/Cargo.toml
-    steps:
-      - uses: actions/checkout@v7
-      - id: crate
-        shell: bash
-        run: |
-          if [ -f "$MANIFEST" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "$MANIFEST is not on this ref; nothing to check."
-          fi
-      - name: Install the stable toolchain
-        if: steps.crate.outputs.present == 'true'
-        shell: bash
-        run: |
-          rustup toolchain install stable --profile minimal --component clippy,rustfmt
-          rustup default stable
-          rustc --version
-      - name: Format
-        if: steps.crate.outputs.present == 'true' && runner.os == 'Linux'
-        run: cargo fmt --check --manifest-path ${{ env.MANIFEST }}
-      - name: Lint
-        if: steps.crate.outputs.present == 'true'
-        run: cargo clippy --locked --all-targets --manifest-path ${{ env.MANIFEST }} -- -D warnings
-      - name: Test
-        if: steps.crate.outputs.present == 'true'
-        run: cargo test --locked --manifest-path ${{ env.MANIFEST }}
-
-  # The other Rust crates, in two groups that share their dependencies. The assurance ones
-  # compare themselves with the Python control plane of the same checkout, so they need it
-  # installed. A crate that is not on the ref being checked is named and left out; every
-  # other one is checked to the end, and the step fails if any of them did.
+  # Every crate, in groups that share their dependencies. Most compare themselves with the
+  # last version in Python, which `xtask oracle` takes from the history: it is only needed
+  # to test, and an oracle that cannot run fails the tests.
   rust-crates:
     name: rust crates (${{ matrix.group }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -139,8 +20,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        group: [assurance, knowledge, program]
+        group: [observer, assurance, knowledge, program]
         include:
+          - group: observer
+            crates: adk
           - group: assurance
             crates: assurance assurance-store assurance-plane
           - group: knowledge
@@ -150,7 +33,6 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      CRATES: ${{ matrix.crates }}
       # `python3` is not a command on the Windows runner.
       ADK_ORACLE_PYTHON: python
       PYTHONUTF8: "1"
@@ -162,83 +44,167 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install -e .
       - name: Install the stable toolchain
         run: |
           rustup toolchain install stable --profile minimal --component clippy,rustfmt
           rustup default stable
           rustc --version
+      - name: Take the version in Python from the history
+        run: |
+          cargo run --quiet --locked --manifest-path crates/xtask/Cargo.toml -- oracle
+          python -m pip install ./.oracle
       - name: Format, lint and test each crate
+        run: cargo run --quiet --locked --manifest-path crates/xtask/Cargo.toml -- test ${{ matrix.crates }}
+
+  # One name for the ruleset to require, whatever groups there are.
+  test:
+    name: test
+    needs: rust-crates
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every crate passed
+        run: |
+          echo "crates: ${{ needs.rust-crates.result }}"
+          test "${{ needs.rust-crates.result }}" = "success"
+
+  coverage:
+    runs-on: ubuntu-latest
+    env:
+      ADK_ORACLE_PYTHON: python
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the tools
+        run: |
+          rustup toolchain install stable --profile minimal --component llvm-tools
+          rustup default stable
+          cargo install --locked cargo-llvm-cov@0.9.4
+      - run: |
+          cargo run --quiet --locked --manifest-path crates/xtask/Cargo.toml -- oracle
+          python -m pip install ./.oracle
+      # The same 90 % of lines that the version in Python required.
+      - name: Measure each crate
         run: |
           failed=()
-          for crate in $CRATES; do
-            manifest="crates/$crate/Cargo.toml"
-            if [ ! -f "$manifest" ]; then
-              echo "$manifest is not on this ref; nothing to check."
-              continue
-            fi
+          for crate in assurance assurance-store assurance-plane knowledge skills project gates cli; do
             echo "::group::$crate"
-            cargo fmt --check --manifest-path "$manifest" || failed+=("$crate: format")
-            cargo clippy --locked --all-targets --manifest-path "$manifest" -- -D warnings || failed+=("$crate: lint")
-            cargo test --locked --no-fail-fast --manifest-path "$manifest" || failed+=("$crate: test")
+            cargo llvm-cov --locked --manifest-path "crates/$crate/Cargo.toml" --summary-only --fail-under-lines 90 || failed+=("$crate")
             echo "::endgroup::"
           done
           if [ "${#failed[@]}" -gt 0 ]; then
-            printf '::error::%s\n' "${failed[@]}"
+            printf '::error::less than 90 %% of lines, or a failed test: %s\n' "${failed[@]}"
             exit 1
           fi
 
-  # Four shards run at once. A pull request mutates only the files its diff can
-  # affect; main and a manual run mutate each shard's whole tree. `mutation` below
-  # stays the single check: it passes only when every shard does.
-  mutation-shard:
-    name: mutation (${{ matrix.shard }})
+  package:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [assurance, control, verifier, core]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the programs
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo build --release --locked --manifest-path crates/cli/Cargo.toml
+      - name: Start a project with nothing else installed
+        run: |
+          program="$PWD/crates/cli/target/release/agentic-discipline"
+          project="$(mktemp -d)"
+          touch "$project/pyproject.toml"
+          "$program" init --target "$project"
+          git -C "$project" init
+          cd "$project"
+          "$program" doctor
+
+  repository:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Fetch the pull request base
-        if: github.event_name == 'pull_request'
-        run: git fetch origin ${{ github.base_ref }}
-      - uses: actions/setup-python@v7
+      - run: cargo run --quiet --locked --manifest-path crates/xtask/Cargo.toml -- check
+      - run: cargo run --quiet --locked --manifest-path crates/cli/Cargo.toml --bin agentic-discipline -- doctor
+
+  # Only the lines a change touches are mutated: the whole tree takes many hours, and a
+  # manual run does it.
+  mutation-shard:
+    name: mutation (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: observer
+            crates: adk
+          - group: assurance
+            crates: assurance assurance-store
+          - group: plane
+            crates: assurance-plane
+          - group: knowledge
+            crates: knowledge skills
+          - group: program
+            crates: project gates cli
+    env:
+      ADK_ORACLE_PYTHON: python
+      ADK_ORACLE_ROOT: ${{ github.workspace }}/.oracle
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
         with:
-          python-version: "3.12"
-          cache: pip
-      - run: python -m pip install -e ".[dev]"
+          fetch-depth: 0
       - id: scope
         env:
-          MUTATION_EVENT: ${{ github.event_name }}
-          MUTATION_BASE: origin/${{ github.base_ref }}
-        run: python scripts/mutation_scope.py --shard ${{ matrix.shard }}
-      - name: Run mutmut
-        if: steps.scope.outcome == 'success' && steps.scope.outputs.count != '0'
-        run: mutmut run
-      - name: Export canonical mutation evidence
-        if: always() && steps.scope.outcome == 'success' && steps.scope.outputs.count != '0'
-        run: mutmut export-cicd-stats
-      - name: Enforce mutation outcome
-        if: always() && steps.scope.outcome == 'success' && steps.scope.outputs.count != '0'
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          CRATES: ${{ matrix.crates }}
+        run: |
+          chosen=()
+          for crate in $CRATES; do
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              chosen+=("$crate")
+              continue
+            fi
+            git diff "$BASE...HEAD" --relative="crates/$crate/" -- "crates/$crate/src" > "$RUNNER_TEMP/$crate.diff"
+            if [ -s "$RUNNER_TEMP/$crate.diff" ]; then chosen+=("$crate"); fi
+          done
+          echo "to mutate: ${chosen[*]:-nothing}"
+          echo "crates=${chosen[*]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v7
+        if: steps.scope.outputs.crates != ''
+        with:
+          python-version: "3.12"
+      - name: Install the tools
+        if: steps.scope.outputs.crates != ''
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo install --locked cargo-mutants@27.1.0
+          cargo run --quiet --locked --manifest-path crates/xtask/Cargo.toml -- oracle
+          python -m pip install ./.oracle
+      # A mutant that no test notices fails it.
+      - name: Mutate
+        if: steps.scope.outputs.crates != ''
         env:
-          MUTATION_EXCEPTIONS: policies/mutation-exceptions.json
-        run: python scripts/mutation_gate.py --report mutants/mutmut-cicd-stats.json --scope mutation-scope.txt
-      # Per-mutant outcomes, so survivors can be triaged by module without re-running.
+          CRATES: ${{ steps.scope.outputs.crates }}
+        run: |
+          failed=()
+          for crate in $CRATES; do
+            only=()
+            mkdir -p "mutants/$crate"
+            if [ -s "$RUNNER_TEMP/$crate.diff" ]; then only=(--in-diff "$RUNNER_TEMP/$crate.diff"); fi
+            cargo mutants --in-place --dir "crates/$crate" --output "mutants/$crate" "${only[@]}" -- --locked || failed+=("$crate")
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            printf '::error::mutants survived: %s\n' "${failed[@]}"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7
-        if: always() && steps.scope.outcome == 'success' && steps.scope.outputs.count != '0'
+        if: always() && steps.scope.outputs.crates != ''
         with:
-          name: mutation-stats-${{ matrix.shard }}
-          path: mutants/mutmut-cicd-stats.json
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        if: always() && steps.scope.outcome == 'success' && steps.scope.outputs.count != '0'
-        with:
-          name: mutation-outcomes-${{ matrix.shard }}
-          path: mutants/**/*.meta
-          if-no-files-found: error
+          name: mutation-${{ matrix.group }}
+          path: mutants/**/*.json
           retention-days: 14
 
   mutation:

@@ -5,7 +5,7 @@ El corte se ejecutó el 2026-12-04 en America/Panama sobre la base v2 2a78554fef
 ## Referencia de v2
 
 - **Suite de referencia:** 2.419 aprobadas, 40 omitidas, 419,81 s, exit 0. Conserva las omisiones del host. Fue recolectada antes de añadir la nueva caracterización.
-- **Caracterización:** 5 aprobadas, exit 0. Fija tres niveles de riesgo, trazabilidad de IR y la respuesta status de CLI/API v2. [Pruebas](../../tests/test_v3_characterization.py)
+- **Caracterización:** 5 aprobadas, exit 0. Fija tres niveles de riesgo, trazabilidad de IR y la respuesta status de CLI/API v2. Pruebas (en el historial)
 - **Integridad:** el comando legado devuelve PASS, sin hallazgos y sin tests retirados. El estado de los archivos nuevos se revisó además mediante lint y validación de documentos.
 - **Benchmark:** 1.000 archivos sintéticos y 2.000 entidades. Mediana de status 117,091 ms, checkpoint 123,416 ms y consulta de conocimiento 6,809 ms. Adopción 9.603,099 ms en una muestra. La verificación ejecutó un proceso real y registró exit 0. Al editar el archivo de entrada, apareció una obligación pendiente y la decisión cambió a EXPAND_VERIFICATION. Es una referencia del control plane legado, medida en un host de trabajo con carga concurrente. [Datos crudos](evidence/v2-control-benchmark.json)
 

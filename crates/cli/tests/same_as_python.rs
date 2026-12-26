@@ -2,9 +2,12 @@
 //! exit codes and the files that are left have to match. What changes from run to run
 //! (identifiers, times, folders) is replaced by its order of appearance.
 //!
-//! `ADK_ORACLE_PYTHON` is the interpreter with v2 installed or in its `PYTHONPATH`.
+//! `ADK_ORACLE_PYTHON` is the interpreter that runs v2, and `ADK_ORACLE_ROOT` the folder of v2
+//! that `xtask oracle` makes (default `.oracle`).
 
 use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -54,12 +57,12 @@ impl Side {
         assert!(done.status.success(), "git {arguments:?}: {done:?}");
     }
 
-    fn ask(&self, words: &[&str]) -> Said {
+    fn command(&self, words: &[&str]) -> Command {
         let (program, arguments) = words.split_first().expect("a program");
         let mut command = if self.python {
             let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
             let mut command = Command::new(python);
-            command.args([
+            command.env("PYTHONPATH", oracle_root().join("src")).args([
                 "-m",
                 match *program {
                     "agentic" => "agentic_discipline.control.cli",
@@ -73,13 +76,16 @@ impl Side {
                 _ => env!("CARGO_BIN_EXE_agentic-discipline"),
             })
         };
-        let done = command
+        command
             .args(arguments)
             .current_dir(&self.root)
             .env("PYTHONUTF8", "1")
-            .stdin(Stdio::null())
-            .output()
-            .expect("the program runs");
+            .stdin(Stdio::null());
+        command
+    }
+
+    fn ask(&self, words: &[&str]) -> Said {
+        let done = self.command(words).output().expect("the program runs");
         let text = |bytes: Vec<u8>| {
             String::from_utf8(bytes)
                 .expect("UTF-8")
@@ -90,6 +96,17 @@ impl Side {
             out: self.masked(&text(done.stdout)),
             err: self.masked(&text(done.stderr)),
         }
+    }
+
+    /// The only task of the project, which has another id on each side.
+    fn task(&self) -> String {
+        let listed = self
+            .command(&["agentic", "task", "list", "--json"])
+            .output();
+        let listed = String::from_utf8(listed.expect("the program runs").stdout).expect("UTF-8");
+        let start = listed.find("TASK-").expect("a task");
+        let end = listed[start..].find('"').expect("the end of the id");
+        listed[start..start + end].to_owned()
     }
 
     /// The text without what is different in every run.
@@ -190,7 +207,18 @@ fn mask(text: &str) -> String {
 
 /// The version of the package that the answers are compared with.
 fn python_version() -> &'static str {
-    include_str!("../../../VERSION").trim()
+    static VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    VERSION.get_or_init(|| {
+        let text = std::fs::read_to_string(oracle_root().join("VERSION"));
+        text.expect("v2, from `xtask oracle`").trim().to_owned()
+    })
+}
+
+fn oracle_root() -> PathBuf {
+    std::env::var_os("ADK_ORACLE_ROOT").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.oracle"),
+        PathBuf::from,
+    )
 }
 
 /// Runs every command on both sides and gathers all that is different.
@@ -245,9 +273,34 @@ impl Pair {
         ));
     }
 
-    /// Asks both sides the same and gives v3's answer.
+    /// Asks both sides the same and gives v3's answer. `<task>` is the task of each side.
     fn ask(&mut self, words: &[&str]) -> String {
-        let [python, rust] = [0, 1].map(|side| self.sides[side].ask(words));
+        let [python, rust] = [0, 1].map(|side| {
+            let side = &self.sides[side];
+            if !words.contains(&"<task>") {
+                return side.ask(words);
+            }
+            let task = side.task();
+            let own = |word: &&str| {
+                if *word == "<task>" {
+                    task.clone()
+                } else {
+                    word.to_string()
+                }
+            };
+            let words: Vec<String> = words.iter().map(own).collect();
+            side.ask(&words.iter().map(String::as_str).collect::<Vec<_>>())
+        });
+        // A context is measured with its times, whose decimals are not always as many.
+        let sized = words.contains(&"context");
+        let [python, rust] = [python, rust].map(|said| match sized {
+            true => Said {
+                out: said.out.replace(|c: char| c.is_ascii_digit(), ""),
+                err: said.err.replace(|c: char| c.is_ascii_digit(), ""),
+                ..said
+            },
+            false => said,
+        });
         let asked = words.join(" ");
         self.differ(
             &format!("{asked}: exit code"),
@@ -413,4 +466,123 @@ fn work_from_its_request_to_its_end() {
     pair.ask(&["agentic", "assurance", "status"]);
     pair.ask(&["agentic", "evidence"]);
     pair.finish();
+}
+
+#[test]
+fn the_rest_of_the_local_control() {
+    let mut pair = small_project("control");
+    pair.ask(&["agentic-discipline", "init"]);
+    pair.write(
+        "agentic.config.json",
+        "{\"project\": \"shop\", \"gates\": [{\"name\": \"unit_tests\", \"command\": [\"git\", \"--version\"]}]}",
+    );
+    pair.git(&["add", "-A"]).git(&["commit", "-qm", "kit"]);
+    pair.ask(&["agentic", "work", "start", "Add a discount to shop/cart.py"]);
+    pair.ask(&["agentic", "readiness", "<task>", "--json"]);
+    pair.ask(&["agentic", "readiness", "TASK-NO"]);
+    // What fits is in the order of the identifiers, so only a refusal is the same.
+    pair.ask(&["agentic", "context", "audit", "<task>", "--budget", "10"]);
+    pair.write("query.json", "{\"text\": \"def total\"}");
+    pair.ask(&["agentic", "api", "status"]);
+    let query = ["agentic", "api", "query_knowledge", "--input", "query.json"];
+    pair.ask(&[&query[..], &["--json"]].concat());
+    pair.write("query.json", "{\"nothing\": 1}");
+    pair.ask(&query);
+    let agent = ["agentic", "agent"];
+    let session = ["--session-file", "session.json"];
+    pair.ask(&[&agent[..], &["join", "--name", "second"], &session].concat());
+    pair.ask(&[&agent[..], &["status", "--json"]].concat());
+    pair.ask(&[&agent[..], &["heartbeat", "--task", "<task>"], &session].concat());
+    pair.write("plan.json", "{\"tasks\": []}");
+    pair.ask(&["agentic", "plan", "audit", "--input", "plan.json"]);
+    pair.write("old.json", "{\"nodes\": []}");
+    pair.ask(&["agentic", "migrate", "--input", "old.json", "--dry-run"]);
+    pair.ask(&["agentic", "backup", "copy.db"]);
+    pair.ask(&["agentic", "backup", "copy.db"]);
+    pair.ask(&[
+        "agentic",
+        "rollback",
+        "CHG-NO",
+        "--reason",
+        "it was a mistake",
+    ]);
+    pair.write(
+        "shop/cart.py",
+        "def total(items, off=0):\n    return sum(items) - off\n",
+    );
+    pair.ask(&["agentic", "work", "verify"]);
+    pair.ask(&["agentic", "work", "finish"]);
+    pair.ask(&["agentic", "assurance", "status"]);
+    // Without an input there is nothing to answer, and it ends.
+    pair.ask(&["agentic", "mcp"]);
+    pair.finish();
+}
+
+#[test]
+fn verifiers_and_requirements() {
+    let mut pair = small_project("verifiers");
+    pair.ask(&["agentic-discipline", "init", "--rules-only"]);
+    let package = serde_json::json!({
+        "schema_version": "1", "id": "VER-CLI", "name": "Sums", "requirement_ids": ["R"],
+        "claim": "two and one are three", "type": "unit", "origin": "generated", "risk": "LOW",
+        "command": "git --version", "timeout_seconds": 30, "working_directory": ".",
+        "expected_exit_code": 0, "persistence": "durable", "protected": false,
+        "sensitivity": {"method": "baseline_red", "status": "PROVEN", "evidence": "red.txt"},
+    });
+    pair.write("pkg/verifier.json", &package.to_string())
+        .write("pkg/red.txt", "red")
+        .write("proof/red.txt", "red")
+        .git(&["add", "-A"])
+        .git(&["commit", "-qm", "kit"]);
+    let verifier = ["agentic-discipline", "verifier"];
+    pair.ask(&[&verifier[..], &["validate", "--path", "pkg/verifier.json"]].concat());
+    pair.ask(&[&verifier[..], &["validate"]].concat());
+    pair.ask(&[&verifier[..], &["register", "pkg"]].concat());
+    pair.ask(&[&verifier[..], &["register", "missing"]].concat());
+    pair.ask(&[&verifier[..], &["list"]].concat());
+    pair.ask(&[&verifier[..], &["validate", "VER-CLI"]].concat());
+    pair.ask(&[&verifier[..], &["protect", "VER-CLI"]].concat());
+    pair.write(
+        "graph.json",
+        "{\"feature_id\": \"F\", \"nodes\": [{\"id\": \"R\", \"type\": \"requirement\", \"path\": \"no.md\"}], \"edges\": []}",
+    );
+    let graph = ["agentic-discipline", "graph-check", "--graph", "graph.json"];
+    pair.ask(&graph);
+    pair.ask(&[&graph[..], &["--check-paths", "--complete"]].concat());
+    pair.finish();
+}
+
+/// The console serves until it is stopped, so only v3 is asked.
+#[test]
+fn the_console_answers_on_the_port_it_shows() {
+    let pair = small_project("console");
+    let side = &pair.sides[1];
+    side.ask(&["agentic-discipline", "init"]);
+    let mut console = side
+        .command(&["agentic", "console", "--port", "0"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the program runs");
+    let mut shown = String::new();
+    BufReader::new(console.stderr.take().expect("a pipe"))
+        .read_line(&mut shown)
+        .expect("a line");
+    let address = shown.trim().strip_prefix("Project console: http://");
+    let answer = address.map(|address| {
+        let mut client = TcpStream::connect(address).expect("the console listens");
+        write!(
+            client,
+            "GET / HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+        )
+        .expect("sent");
+        let mut answer = String::new();
+        client.read_to_string(&mut answer).expect("an answer");
+        answer
+    });
+    console.kill().expect("it was running");
+    console.wait().expect("it ended");
+    let answer = answer.unwrap_or_else(|| panic!("it shows its address: {shown}"));
+    assert!(answer.starts_with("HTTP/1."), "{answer}");
+    assert!(answer.contains(" 200 "), "{answer}");
 }

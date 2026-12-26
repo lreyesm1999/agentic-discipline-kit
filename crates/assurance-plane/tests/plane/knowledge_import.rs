@@ -1,6 +1,6 @@
 //! The import of an Agentic Intelligence export. Every export here is made up.
 
-use crate::common::{Scratch, open, setting, symlink, tables};
+use crate::common::{Scratch, open, oracle_root, setting, symlink, tables};
 use crate::engine::PASSES;
 use crate::faults::ready;
 use crate::random::Rng;
@@ -1407,9 +1407,13 @@ fn a_failure_at_any_write_leaves_nothing() {
 
 pub fn v2(root: &Path, calls: Value) -> Vec<Value> {
     let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plane/knowledge_import_v2.py");
+    let script = format!(
+        "{}/crates/assurance-plane/tests/plane/knowledge_import_v2.py",
+        oracle_root()
+    );
     let mut child = Command::new(python)
         .arg(script)
+        .env_remove("ADK_ORACLE_SCRIPT")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

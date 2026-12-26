@@ -4,10 +4,23 @@ Thank you for improving Agentic Discipline Kit.
 
 ## Development setup
 
+You need [Rust](https://rustup.rs) and Git. The programs are the crates of `crates/`, each a
+project of its own.
+
+Many tests compare a crate with the last version written in Python, so they also need Python
+3.12. That version is not in the tree: `make oracle` takes it from the history into `.oracle/`.
+
 ```bash
-python -m pip install -e ".[dev]"
+make oracle
+python3 -m pip install ./.oracle   # its dependencies; ADK_ORACLE_PYTHON names another interpreter
 pre-commit install
 make check
+```
+
+To check only some crates:
+
+```bash
+cargo run --manifest-path crates/xtask/Cargo.toml -- test gates cli
 ```
 
 ## Branches
@@ -55,7 +68,8 @@ Run:
 make check
 ```
 
-before opening a PR.
+before opening a PR. If files were added, removed or changed, stage them and run
+`make manifest`.
 
 ## Protected framework contracts
 

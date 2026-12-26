@@ -1,1 +1,0 @@
-{"name":"security-reviewer","required_types":["requirement","constraint","risk"],"optional_types":["decision","evidence","acceptance_test"],"excluded_types":["raw_source"],"min_confidence":0.65,"min_applicability":0.6,"max_tokens":6000,"max_depth":4}

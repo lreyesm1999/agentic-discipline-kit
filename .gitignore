@@ -37,3 +37,6 @@ agentic.config.json
 # Local control-plane state
 .agentic/control/
 .hypothesis/
+
+# The last version in Python, from `xtask oracle`
+/.oracle/

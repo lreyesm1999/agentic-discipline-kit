@@ -1,1 +1,0 @@
-{"name":"frontend-implementer","required_types":["requirement","acceptance_test"],"optional_types":["decision","constraint","risk"],"excluded_types":["raw_source"],"min_confidence":0.55,"min_applicability":0.55,"max_tokens":4000,"max_depth":3}

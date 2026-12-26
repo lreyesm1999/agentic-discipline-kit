@@ -1,1 +1,0 @@
-{"name":"backend-implementer","required_types":["requirement","business_rule","constraint","acceptance_test"],"optional_types":["decision","pattern","risk","evidence"],"excluded_types":["raw_source"],"min_confidence":0.55,"min_applicability":0.55,"max_tokens":5000,"max_depth":3}

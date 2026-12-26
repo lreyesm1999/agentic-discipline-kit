@@ -15,11 +15,13 @@ For the default branch, enable a GitHub ruleset with:
 Recommended required checks:
 
 ```text
-CI / lint
-CI / typecheck
 CI / test
+CI / coverage
+CI / repository
+CI / mutation
 CI / package
 Security / dependency-review
+Security / rust-security
 ```
 
 For high-risk production repositories, add your project-specific Agentic Quality gate as required.

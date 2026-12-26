@@ -1,1 +1,0 @@
-{"name":"qa","required_types":["requirement","business_rule","acceptance_test"],"optional_types":["constraint","risk","decision"],"excluded_types":["raw_source"],"min_confidence":0.55,"min_applicability":0.5,"max_tokens":5000,"max_depth":3}

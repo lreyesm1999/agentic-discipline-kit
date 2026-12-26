@@ -132,7 +132,7 @@ traceable to one of two sources, and the record says which:
 | `IMPACT` | a requirement or path the change reaches through recorded links | once the actual diff confirms it |
 
 The policy rules, their claims and the capabilities that can discharge them are in
-[`compiler.py`](../../src/agentic_discipline/control/assurance/compiler.py). They cover
+[`assurance`](../../crates/assurance-plane/src/assurance). They cover
 authorization, money, migrations, public interfaces, concurrency, security, cryptography,
 destructive operations, architecture boundaries and deployment configuration, plus a
 falsification claim for HIGH and CRITICAL work and a recorded human acceptance for

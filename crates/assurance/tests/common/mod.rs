@@ -2,21 +2,23 @@
 
 use serde_json::Value;
 use std::io::Write;
-use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// Runs `scripts/assurance_oracle.py` once over `requests`; see `differential.rs` for
+/// The last version of v2, which `xtask oracle` takes from the history of the repository, as
+/// the interpreter sees it.
+fn oracle_root() -> String {
+    std::env::var("ADK_ORACLE_ROOT")
+        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../.oracle").into())
+}
+
+/// Runs `scripts/assurance_oracle.py` of v2 once over `requests`; see `differential.rs` for
 /// the environment variables. An oracle that cannot run fails the calling test.
 pub fn oracle(requests: &[Value]) -> Vec<Value> {
     let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
-    let script = std::env::var("ADK_ORACLE_SCRIPT").unwrap_or_else(|_| {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../scripts/assurance_oracle.py")
-            .to_string_lossy()
-            .into_owned()
-    });
+    let script = format!("{}/scripts/assurance_oracle.py", oracle_root());
     let mut child = Command::new(&python)
         .arg(&script)
+        .env("PYTHONPATH", format!("{}/src", oracle_root()))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -2,7 +2,6 @@
 
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 pub struct Oracle {
@@ -14,12 +13,11 @@ pub struct Oracle {
 impl Oracle {
     pub fn start() -> Oracle {
         let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
-        let script = std::env::var_os("ADK_ORACLE_SCRIPT").map_or_else(
-            || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/project_oracle.py"),
-            PathBuf::from,
-        );
+        let root = std::env::var("ADK_ORACLE_ROOT")
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../.oracle").into());
         let mut child = Command::new(&python)
-            .arg(&script)
+            .arg(format!("{root}/scripts/project_oracle.py"))
+            .env("PYTHONPATH", format!("{root}/src"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
