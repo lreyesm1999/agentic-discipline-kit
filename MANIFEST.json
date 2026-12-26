@@ -1409,8 +1409,8 @@
     },
     {
       "path": "crates/gates/tests/only_here.rs",
-      "sha256": "67256bb4665e480ca9ac667558b02ec119cc5e51ddec9c2223054d1f89b38a6e",
-      "bytes": 9361
+      "sha256": "7770c8668002a0291198a4b708445f9ea906c1e7b7f7bcb399b11fb82556e70f",
+      "bytes": 9851
     },
     {
       "path": "crates/gates/tests/processes.rs",
@@ -1599,8 +1599,8 @@
     },
     {
       "path": "crates/project/src/adapters.rs",
-      "sha256": "e11d093b8735975ab2c361b994e49cc1c6dabdaf967fece841433c713cb5d032",
-      "bytes": 23006
+      "sha256": "cc5806b0c97872dfb258255100bb53538ff5fe0b092650df65f1868a65065393",
+      "bytes": 24985
     },
     {
       "path": "crates/project/src/bootstrap.rs",
@@ -1659,8 +1659,8 @@
     },
     {
       "path": "crates/project/src/profiles.rs",
-      "sha256": "9364974b0902cfec00b6d1f7e486bba8073d6c1ec2db96c4bcc70f2a024e1001",
-      "bytes": 16316
+      "sha256": "b99634e2b2facf020c5f043118e81f539f6a76f0191c41386b365ae8a07391a6",
+      "bytes": 18296
     },
     {
       "path": "crates/project/src/readiness.rs",

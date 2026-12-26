@@ -331,13 +331,13 @@ fn package_scripts(folder: &Path) -> Result<Option<Vec<String>>> {
 
 /// The command of a gate for what this machine and this project have, when it is another one.
 /// What a project declares is what `pip-audit` has to look at; only a project that declares
-/// nothing gets the packages that happen to be installed.
-fn fitted(gate: &Json, folder: &Path) -> Option<&'static str> {
+/// nothing gets the packages that happen to be installed. `on_path` finds a program.
+fn fitted(gate: &Json, folder: &Path, on_path: fn(&str) -> bool) -> Option<&'static str> {
     let words = command_words(gate.get("command"));
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let has = |name: &str| folder.join(name).is_file();
     match words.as_slice() {
-        ["python", "-m", "pytest", "-q"] if !which("python") && which("python3") => {
+        ["python", "-m", "pytest", "-q"] if !on_path("python") && on_path("python3") => {
             Some("python3 -m pytest -q")
         }
         ["pip-audit", "."] if !has("pyproject.toml") => Some(if has("requirements.txt") {
@@ -358,18 +358,22 @@ fn folder_of(gate: &Json, root: &Path) -> PathBuf {
 }
 
 /// `_unavailable_reason`: why a generated gate cannot run here.
-fn unavailable_reason(gate: &Json, root: &Path) -> Result<Option<String>> {
+fn unavailable_reason(
+    gate: &Json,
+    root: &Path,
+    on_path: fn(&str) -> bool,
+) -> Result<Option<String>> {
     let words = command_words(gate.get("command"));
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let Some(executable) = words.first() else {
         return Ok(None);
     };
-    if !which(executable) {
+    if !on_path(executable) {
         return Ok(Some(format!("executable not found on PATH: {executable}")));
     }
     let folder = folder_of(gate, root);
     match words.as_slice() {
-        ["python" | "python3", "-m", "pytest", ..] if !which("pytest") => {
+        ["python" | "python3", "-m", "pytest", ..] if !on_path("pytest") => {
             Ok(Some("executable not found on PATH: pytest".into()))
         }
         ["npm", rest @ ..] => {
@@ -417,10 +421,10 @@ pub fn annotate_gate_availability(repository_root: &Path, config: &mut Json) -> 
         .unwrap_or_default()
         .to_vec();
     for gate in &mut gates {
-        if let Some(command) = fitted(gate, &folder_of(gate, &root)) {
+        if let Some(command) = fitted(gate, &folder_of(gate, &root), which) {
             gate.set("command", Json::Str(command.to_owned()));
         }
-        if let Some(reason) = unavailable_reason(gate, &root)? {
+        if let Some(reason) = unavailable_reason(gate, &root, which)? {
             gate.set("required", Json::Bool(false));
             gate.set("note", Json::Str(format!("disabled by init: {reason}")));
         }
@@ -437,4 +441,51 @@ pub fn annotate_gate_availability(repository_root: &Path, config: &mut Json) -> 
     }
     config.set("gates", Json::Array(gates));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gate(command: &str) -> Json {
+        loads(&format!(r#"{{"command": "{command}"}}"#)).unwrap()
+    }
+
+    #[test]
+    fn a_gate_runs_with_the_python_that_there_is() {
+        let tests = gate("python -m pytest -q");
+        let folder = Path::new(".");
+        let other = Some("python3 -m pytest -q");
+        assert_eq!(fitted(&tests, folder, |name| name == "python3"), other);
+        assert_eq!(fitted(&tests, folder, |_| true), None);
+        assert_eq!(fitted(&tests, folder, |_| false), None);
+        assert_eq!(fitted(&gate("ruff check ."), folder, |_| false), None);
+    }
+
+    #[test]
+    fn the_audit_reads_what_the_project_declares() {
+        let folder = format!("adk-project-profiles-{}", std::process::id());
+        let folder = std::env::temp_dir().join(folder);
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let audit = || fitted(&gate("pip-audit ."), &folder, |_| true);
+        assert_eq!(audit(), Some("pip-audit"));
+        std::fs::write(folder.join("requirements.txt"), "").unwrap();
+        assert_eq!(audit(), Some("pip-audit -r requirements.txt"));
+        std::fs::write(folder.join("pyproject.toml"), "").unwrap();
+        assert_eq!(audit(), None);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_gate_needs_pytest_and_not_only_python() {
+        let reason = |on_path| {
+            let tests = gate("python3 -m pytest -q");
+            unavailable_reason(&tests, Path::new("."), on_path).unwrap()
+        };
+        assert_eq!(reason(|_| true), None);
+        let missing = |name: &str| Some(format!("executable not found on PATH: {name}"));
+        assert_eq!(reason(|name| name != "pytest"), missing("pytest"));
+        assert_eq!(reason(|_| false), missing("python3"));
+    }
 }

@@ -200,6 +200,18 @@ fn a_verifier_is_blocked_when_its_program_is_missing() {
     assert!(!scratch.0.join("artifacts").exists(), "nothing was proven");
 }
 
+/// Git would take it for an option, and this one writes a file.
+#[test]
+fn a_base_that_starts_with_a_dash_is_refused() {
+    let scratch = Scratch::new();
+    let folder = Some(scratch.0.as_path());
+    let refused = "--output=stolen is not a revision";
+    let listed = changed_files("--output=stolen", folder).expect_err("files");
+    assert_eq!(listed.message(), refused);
+    let shown = diff("--output=stolen", folder).expect_err("diff");
+    assert_eq!(shown.message(), refused);
+}
+
 #[test]
 fn no_name_and_no_setting_hides_a_changed_file() {
     let scratch = Scratch::new();

@@ -632,3 +632,59 @@ pub fn render(result: &Value, project_root: &Path) -> Result<String> {
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn emission(label: &str) -> Emission {
+        let folder = format!("adk-project-adapters-{label}-{}", std::process::id());
+        let root = std::env::temp_dir().join(folder);
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("rules")).unwrap();
+        Emission {
+            root,
+            dry_run: false,
+            actions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn only_what_the_kit_made_is_removed() {
+        let mut emission = emission("made");
+        let rules = emission.root.join("rules");
+        for (name, text) in [
+            ("agentic-old.md", GENERATED_MARK),
+            ("agentic-new.md", GENERATED_MARK),
+            ("agentic-mine.md", "my own rule"),
+            ("mine.md", GENERATED_MARK),
+        ] {
+            fs::write(rules.join(name), text).unwrap();
+        }
+        let keep = [rules.join("agentic-new.md")];
+        emission.prune("rules", &keep).unwrap();
+        let left = children(&rules).into_iter();
+        let mut left: Vec<String> = left
+            .map(|name| name.to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["agentic-mine.md", "agentic-new.md", "mine.md"]);
+        assert_eq!(emission.actions.len(), 1);
+        fs::remove_dir_all(&emission.root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_a_skill_is_removed_and_the_skill_stays() {
+        let mut emission = emission("link");
+        let theirs = emission.root.join("theirs");
+        fs::create_dir(&theirs).unwrap();
+        fs::write(theirs.join("SKILL.md"), GENERATED_MARK).unwrap();
+        let link = emission.root.join("rules/agentic-linked");
+        std::os::unix::fs::symlink(&theirs, &link).unwrap();
+        emission.prune("rules", &[]).unwrap();
+        assert!(!is_link(&link));
+        assert!(theirs.join("SKILL.md").is_file());
+        fs::remove_dir_all(&emission.root).unwrap();
+    }
+}
