@@ -723,6 +723,17 @@ fn verifying(task: &Record) -> Result<()> {
     Ok(())
 }
 
+/// What a refusal adds when it is the risk of the files that changed that lets no claim wait.
+fn why_none_waits(measured: Option<&str>) -> String {
+    match measured {
+        Some(risk @ ("HIGH" | "CRITICAL")) => format!(
+            ". The files that changed are of {risk} risk, and no claim of such work may stay \
+             pending: prove each one, or ask the owner"
+        ),
+        _ => String::new(),
+    }
+}
+
 /// `verification.complete`. The obligations are derived from the real change right here, so
 /// no task completes without them.
 pub fn complete(
@@ -748,13 +759,7 @@ pub fn complete(
             .iter()
             .map(|(id, status)| format!("{id} {status}"))
             .collect();
-        let why = match measured {
-            Some(risk @ ("HIGH" | "CRITICAL")) => format!(
-                ". The files that changed are of {risk} risk, and no claim of such work may stay \
-                 pending: prove each one, or ask the owner"
-            ),
-            _ => String::new(),
-        };
+        let why = why_none_waits(measured);
         require(
             named.is_empty(),
             "PROOF_DEBT",
@@ -840,5 +845,20 @@ mod tests {
         assert_eq!(found(&linked, "one"), Artifact::Linked);
         assert_eq!(found(&real, "three"), Artifact::Missing);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod refusals {
+    use super::why_none_waits;
+
+    #[test]
+    fn a_refusal_names_the_risk_that_causes_it() {
+        for risk in ["HIGH", "CRITICAL"] {
+            assert!(why_none_waits(Some(risk)).contains(&format!("of {risk} risk")));
+        }
+        for risk in [None, Some("LOW"), Some("STANDARD")] {
+            assert_eq!(why_none_waits(risk), "");
+        }
     }
 }

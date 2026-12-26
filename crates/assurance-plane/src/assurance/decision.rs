@@ -266,3 +266,71 @@ pub fn mandatory_debt(
     }
     Ok(owed)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Whether a claim may wait, for a small change that comes from a request once one field
+    /// of the task or of the claim has another value.
+    fn waits(field: &str, value: Value) -> bool {
+        let mut task = json!({
+            "risk": "LOW", "context": ["a note", "request digest abc"],
+            "verification": [{"kind": "unit"}],
+        });
+        let mut claim = json!({
+            "derivation": "POLICY", "acceptable_proof_capabilities": ["load_testing"],
+        });
+        let mut status = "UNKNOWN";
+        let mut measured = Some("STANDARD".to_owned());
+        match field {
+            "status" => status = "FAILED",
+            "measured" => measured = value.as_str().map(str::to_owned),
+            _ if claim.get(field).is_some() => claim[field] = value,
+            _ => task[field] = value,
+        }
+        let record = |value: &Value| value.as_object().unwrap().clone();
+        let registry = Registry::new(&[]).unwrap();
+        let resolution = Resolution {
+            obligation_id: "OBL-1".into(),
+            status,
+            reason: String::new(),
+            current: Vec::new(),
+            stale: Vec::new(),
+            superseded: Vec::new(),
+            missing_verifiers: Vec::new(),
+            binding_digest: None,
+        };
+        let item = (record(&claim), resolution);
+        may_wait(&record(&task), measured.as_deref(), &registry, &item).unwrap()
+    }
+
+    #[test]
+    fn a_claim_waits_only_when_nothing_here_refuses_it() {
+        for (field, value) in [
+            ("risk", json!("LOW")),
+            ("risk", json!("STANDARD")),
+            ("measured", json!("LOW")),
+            ("acceptable_proof_capabilities", json!([])),
+            ("verification", json!([])),
+        ] {
+            assert!(waits(field, value.clone()), "{field} {value}");
+        }
+        for (field, value) in [
+            ("risk", json!("HIGH")),
+            ("measured", json!("CRITICAL")),
+            ("measured", json!(null)),
+            ("context", json!(["a note"])),
+            ("status", json!("FAILED")),
+            ("derivation", json!("CONTRACT")),
+            (
+                "acceptable_proof_capabilities",
+                json!(["x", "human_judgment"]),
+            ),
+            ("acceptable_proof_capabilities", json!(["x", "unit"])),
+        ] {
+            assert!(!waits(field, value.clone()), "{field} {value}");
+        }
+    }
+}
