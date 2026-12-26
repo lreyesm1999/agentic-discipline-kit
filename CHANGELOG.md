@@ -6,12 +6,19 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-26
+
 ### Not shown
 - **There is no evidence yet that the kit makes the work of an agent better.** In a small
   trial, 32 runs over short tasks with a hidden check, the runs with the kit's context or its
   skills passed as many checks as the runs without them (6 of 8 each), and a neutral text
   passed 7 of 8. The tasks were too short and too few to tell. What the kit does is keep
   scope, proof and history on record, and refuse completion without proof.
+- **The cost of the Observer is not settled.** Its goal is to slow other work by no more than
+  2 %. Two measurements of 100 pairs each gave 0.5 % and 1.0 % on average, with upper limits
+  of 2.8 % and 2.4 %, so neither shows that the goal is met. In 5 of 200 runs it was far
+  behind in reading the first 300 sessions, for a cause not yet found.
+- **None of the optional skills has been measured.**
 
 ### Changed
 - **`agentic` and `agentic-discipline` are single executables written in Rust.** They need no
@@ -41,6 +48,16 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
   verifiers the interpreter they ran on.
 
 ### Added
+- **The Observer, `adk`: a local dashboard of what coding agents do.** Experimental. It reads
+  the session files of Codex and Claude Code, only when asked to, keeps them in a local
+  database, and shows sessions, activity and token use in the browser from a loopback
+  address. The release has a Windows package; elsewhere it is built from source
+  ([crates/adk](crates/adk/README.md)).
+- **A catalogue of 47 optional skills**, with `adk skills` to find, install, update and remove
+  them. None is installed unless someone chooses it, and nothing is written without `--apply`.
+- **Knowledge from outside the project.** `adk knowledge import` brings an Agentic Intelligence
+  export into the control plane, `adk context` prints what a task needs under a budget, and
+  `adk questions` and `adk answer` settle what is still open.
 - **`agentic work widen`** (and the operation `work_widen`) adds files or directories to the
   scope of claimed work. It needs a reason, which stays on record. Protected paths and paths
   another agent is working on are refused.

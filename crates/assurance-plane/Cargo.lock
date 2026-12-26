@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "adk-assurance"
-version = "3.0.0-alpha.3"
+version = "3.0.0"
 dependencies = [
  "regex",
  "serde_json",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "adk-knowledge"
-version = "3.0.0-alpha.3"
+version = "3.0.0"
 dependencies = [
  "adk-assurance",
  "serde_json",

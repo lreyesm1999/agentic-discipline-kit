@@ -1,6 +1,6 @@
 {
   "name": "agentic-discipline-kit",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "files": [
     {
       "path": ".agent-memory/.gitkeep",
@@ -9,7 +9,7 @@
     },
     {
       "path": ".claude-plugin/marketplace.json",
-      "sha256": "e6e6ef5dc24a559d9e94a70d118161db0555b00605b8e2aad66ae348859e03eb",
+      "sha256": "c9fcc3e4bc879c72d7196f3d9a7c1449efe1ea7cb4780385cf154ab06962067e",
       "bytes": 974
     },
     {
@@ -104,8 +104,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "a3356c5966a7b8cbb15a8cd884599cdd711cdf38da1f089e0be8e66d215fa745",
-      "bytes": 35686
+      "sha256": "50429ac25ebbc02fdfcdbc926445e7572d57bd77086eeb77e1b8dc0a45dbef08",
+      "bytes": 36939
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -124,7 +124,7 @@
     },
     {
       "path": "GITHUB_SETUP.md",
-      "sha256": "22b5183f5946b1e54142f47912900c985f92584017b9d490ac3a1eef6938abfc",
+      "sha256": "d1a1627e04a0266fe52087f10ce24f00c1a285c9b52b2d5accffd468f064e40a",
       "bytes": 2433
     },
     {
@@ -149,13 +149,13 @@
     },
     {
       "path": "README.md",
-      "sha256": "008ed19a9a7be35f1f20613896df68d17835ad6bc9d39ca705429824b18486a7",
-      "bytes": 12635
+      "sha256": "acc92629446551dc810d72b286803c2922b625deff017387821dc9e58b6215a8",
+      "bytes": 12822
     },
     {
       "path": "ROADMAP.md",
-      "sha256": "8769aaa16266f1ccf0e2661fd4ae5004ddc52fbf3bdb551992c63ba5cef0e3f0",
-      "bytes": 998
+      "sha256": "b77d97e4df47cbb733a9d5a357b24e6bb705baca0dfe035cb515846fefd008a1",
+      "bytes": 1184
     },
     {
       "path": "SECURITY.md",
@@ -169,7 +169,7 @@
     },
     {
       "path": "VERSION",
-      "sha256": "c89b87c262e9d5ffd20e73aac74a1772adcc9f5a21682cc33adcf5086e5fef5c",
+      "sha256": "2985be8b28d3ade858e8d8fb4bc22f565b1bf6020dff982dce141f7721b9999c",
       "bytes": 6
     },
     {
@@ -484,13 +484,13 @@
     },
     {
       "path": "crates/adk/Cargo.lock",
-      "sha256": "cc956703a0d37354918f12f89ddb518ffa6e1a9c56024c93424dc46134feb6ae",
-      "bytes": 37197
+      "sha256": "b9ef61d4194ba1939ddfb88e68047d45e92749f131eb6dfeb4ef6f81ee702ef5",
+      "bytes": 37165
     },
     {
       "path": "crates/adk/Cargo.toml",
-      "sha256": "50a83478d608c7b341ed2cab341ab0ade42c7fce93069708122e29651121637a",
-      "bytes": 1081
+      "sha256": "ce760e0b91d1528e673ef0d457ef1050cb07e2967c16a758f29436916c648f7b",
+      "bytes": 1073
     },
     {
       "path": "crates/adk/README.md",
@@ -709,8 +709,8 @@
     },
     {
       "path": "crates/assurance-plane/Cargo.lock",
-      "sha256": "7e70bc77fb224f07af94cfcd2c2de4941186a4224a59ce6df76903ffece5ca09",
-      "bytes": 20882
+      "sha256": "b5df9fa9bec2dfd82886f7cb2bdf96cf1d439b3a737fedad446872f9a5e2badb",
+      "bytes": 20866
     },
     {
       "path": "crates/assurance-plane/Cargo.toml",
@@ -1044,8 +1044,8 @@
     },
     {
       "path": "crates/assurance-store/Cargo.lock",
-      "sha256": "7610954f0e8e62caafe35cc2fa67522a94757b58a7251d1d4ca349a1b2fd0bc8",
-      "bytes": 10424
+      "sha256": "2f5414be113474c0ae835d964e701710f1777c3ceb7e60acdb57b76b7e0661d8",
+      "bytes": 10416
     },
     {
       "path": "crates/assurance-store/Cargo.toml",
@@ -1084,13 +1084,13 @@
     },
     {
       "path": "crates/assurance/Cargo.lock",
-      "sha256": "6d163972ef12382ba833df2d86cad1c304c709ef2f91e24031bdfb95ac421692",
-      "bytes": 9616
+      "sha256": "6f24dcec580c10f5d1b961d3f58a2b39cffd6ba39ca7f6859a0931841786f472",
+      "bytes": 9608
     },
     {
       "path": "crates/assurance/Cargo.toml",
-      "sha256": "8b6556a0e58f4dc7c8b9ea5f78d77e643abcc2e7ed98f95b60a6b31e60258012",
-      "bytes": 501
+      "sha256": "8f6db82ad610736baaadf195dab1c91d8a63797a337749030dba8386ce4a3ee1",
+      "bytes": 493
     },
     {
       "path": "crates/assurance/src/authority.rs",
@@ -1184,13 +1184,13 @@
     },
     {
       "path": "crates/cli/Cargo.lock",
-      "sha256": "64690af6b8dfd06e6af95ac530c16153405f57e8a72c673cb5bd678d1c942aa0",
-      "bytes": 25883
+      "sha256": "7aebf375cd1aa4f94108066f99697d60bc116d620fd8be1bf661e3dcfad30b0d",
+      "bytes": 25843
     },
     {
       "path": "crates/cli/Cargo.toml",
-      "sha256": "b8fa7e54a3646e2ebbbdcdeb1929b6f7e595a239049e720211d42bce7176a141",
-      "bytes": 496
+      "sha256": "96e97aaeaa3b3d41ae6bbfaa15b832035eea3701cdf66b8f372ae6bdf6e30a13",
+      "bytes": 488
     },
     {
       "path": "crates/cli/src/bin/agentic-discipline.rs",
@@ -1244,13 +1244,13 @@
     },
     {
       "path": "crates/gates/Cargo.lock",
-      "sha256": "99c9ba8ecda022fcc42c03ec0d44deeb78047e1e9ca6f0f313a68f0c6c852414",
-      "bytes": 8623
+      "sha256": "1c5c342e22bbc3960aaf08393b5f6463073bfdfbf02754178cead43c4b30bfaf",
+      "bytes": 8607
     },
     {
       "path": "crates/gates/Cargo.toml",
-      "sha256": "1e7f9f66f50c1beea570fdee28c70540e294d1fb0059467932a3a52062ebd69d",
-      "bytes": 522
+      "sha256": "5a4e74d53a6c9d3a538e8a882a8f15461352c8a21ff738f6b1b766a40431696f",
+      "bytes": 514
     },
     {
       "path": "crates/gates/src/acceptance.rs",
@@ -1424,13 +1424,13 @@
     },
     {
       "path": "crates/knowledge/Cargo.lock",
-      "sha256": "71a46e9829773d6e57dda5d2a9a02f6007e00c8d72e658abb1ef688c4f640b25",
-      "bytes": 9730
+      "sha256": "ba51cda94ab4df0a56d49234cdb17ea9d2566acdee6c6457a4340687518ee9ad",
+      "bytes": 9714
     },
     {
       "path": "crates/knowledge/Cargo.toml",
-      "sha256": "62aef9e480f67a184c8d7dc1c9d2eecab67a809872a964a7844e4d92d9faab49",
-      "bytes": 512
+      "sha256": "e51fcafe41776973d0dd630b43751b4bf00d0cae32b3b287309f6903863c7871",
+      "bytes": 504
     },
     {
       "path": "crates/knowledge/contracts/architect.json",
@@ -1584,13 +1584,13 @@
     },
     {
       "path": "crates/project/Cargo.lock",
-      "sha256": "a4b21a8fabe05758b9a14b41ddc5c31e39c7114540640e7abefa0423bd11be6d",
-      "bytes": 21042
+      "sha256": "1a1b58f0978a8b90fefe6eefb38d76a02543450920ec4b5ab86188453bf60368",
+      "bytes": 21018
     },
     {
       "path": "crates/project/Cargo.toml",
-      "sha256": "fd5b76460fee0542844462c48e98bbedec24a2becc7221cf2aa80862b8f9d852",
-      "bytes": 561
+      "sha256": "7ce4bb0b43c2105b5946e775f375f7630a653e320518b331f4d8ec0b8fd33055",
+      "bytes": 553
     },
     {
       "path": "crates/project/build.rs",
@@ -1729,13 +1729,13 @@
     },
     {
       "path": "crates/skills/Cargo.lock",
-      "sha256": "4f5d3d968d0ad10dcb2b805234d1f72f1b9882fca0e9107ada2cf0285e9b71f2",
-      "bytes": 8841
+      "sha256": "6e2f25cc1dccbff9c31b1eb891a92b4e3f2e40744fb8dcbc30f2ed933e200d46",
+      "bytes": 8833
     },
     {
       "path": "crates/skills/Cargo.toml",
-      "sha256": "508836321f7e8edbfe3427f3709f0675b5ac02da8ae7907213a2848503bddb7b",
-      "bytes": 439
+      "sha256": "352f419adb8a7177f37de1d121bfdca0d432c809813e627371e3d2970dbf7d72",
+      "bytes": 431
     },
     {
       "path": "crates/skills/src/activation.rs",
@@ -1884,13 +1884,13 @@
     },
     {
       "path": "crates/xtask/Cargo.lock",
-      "sha256": "313553778540742daa25902a05ef194377d3eac1fef5922cae6dc517b36fc417",
-      "bytes": 5715
+      "sha256": "3fe592f66908004116e18a38a756027eb2f0cf61728853b7f43124e333fb8da0",
+      "bytes": 5707
     },
     {
       "path": "crates/xtask/Cargo.toml",
-      "sha256": "34fa0ff85e9587898b1242412ceefdf59b6d69ee57574aa88b162b4af2e4ab21",
-      "bytes": 274
+      "sha256": "d0463be9d934739ca8359fc82dc09e64631438a46376352b1be08150fd539aac",
+      "bytes": 266
     },
     {
       "path": "crates/xtask/src/main.rs",
@@ -1959,8 +1959,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS.md",
-      "sha256": "ea2ee97eb7b5f821e184f148a4cce84af289060a4c64695a5330c07768c52652",
-      "bytes": 13544
+      "sha256": "3268507054be5755a7e911780247aba663043a043fe5bad49e299d367338c6f5",
+      "bytes": 13621
     },
     {
       "path": "docs/adoption.md",
@@ -2694,7 +2694,7 @@
     },
     {
       "path": "packaging/claude-plugin/.claude-plugin/plugin.json",
-      "sha256": "c7868fe5ced3b186b528d3c8d696f799278d76c90ab31514eef03d5ff0c99b54",
+      "sha256": "90ddfc705075e0082d6e6ee41d702a188628305c69b9ce47083eb346f12df92d",
       "bytes": 474
     },
     {
@@ -2844,7 +2844,7 @@
     },
     {
       "path": "packaging/npm/package.json",
-      "sha256": "678ace9447b12c7ed3ad39fbba7c6c54d76241cece0155b51db38222d915e1fc",
+      "sha256": "a54541a7b6ca8a6424caf0d757f95279ea07859142694a13dd40e278969655e7",
       "bytes": 815
     },
     {

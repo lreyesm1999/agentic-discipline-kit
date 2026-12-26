@@ -95,7 +95,8 @@ roadmap.
 
 ### Release disposition
 
-The package version is 2.1.0. Certification still waits for the full mutation gate on main.
+This section describes 2.1. Since 3.0.0 the same behaviour is in Rust, under `crates/`; the
+Python modules and tests named here are in the history, at the tag `v2.1.0`.
 `v2.1/VALIDATION.md` holds the engine's gates.
 
 ### Zero-touch operational bootstrap

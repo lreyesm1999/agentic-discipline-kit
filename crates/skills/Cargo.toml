@@ -1,6 +1,6 @@
 [package]
 name = "adk-skills"
-version = "3.0.0-alpha.3"
+version = "3.0.0"
 edition = "2024"
 license = "MIT"
 description = "Skill engine of the Agentic Discipline kit (ADK3-310): manifest, resolution, lockfile, install plan with dry-run and context audit"

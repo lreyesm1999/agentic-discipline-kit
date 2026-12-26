@@ -65,7 +65,7 @@ write access. Require Code Owner approval for protected-contract and workflow ch
 
 ## Releases
 
-Semantic versioning; the current release is `v2.1.0`. Pushing a `v*.*.*` tag runs
+Semantic versioning; the current release is `v3.0.0`. Pushing a `v*.*.*` tag runs
 `release.yml`, which checks that every published version is the one of the tag, writes an
 SBOM, builds and smoke-tests the executables for Linux and Windows, and publishes:
 
