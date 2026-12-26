@@ -1,6 +1,6 @@
 //! `bootstrap.py`: what `agentic-discipline init` does.
 
-use crate::adapters::{detect_adapters, sync_adapters};
+use crate::adapters::{detect_adapters, resolve_adapters, sync_adapters};
 use crate::control::{self, CONTROL_DIRECTORY, outcome};
 use crate::error::{Error, Result, agentic};
 use crate::files::{mkdirs, resolve, rmtree, show, write_bytes, write_text};
@@ -328,6 +328,10 @@ pub fn initialize_project(target: &Path, options: &Options) -> Result<Value> {
             confidence: 0.0,
             evidence: vec!["no known project manifest detected".into()],
         }));
+    }
+    // An adapter that does not exist is refused before anything is written.
+    if let Some(names) = &options.adapters {
+        resolve_adapters(names)?;
     }
     let mut work = Installation {
         root: root.clone(),

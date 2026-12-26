@@ -77,7 +77,9 @@ Change
 → Decision               CONTINUE / REPAIR / EXPAND / BLOCK / ESCALATE / HUMAN / COMPLETE
 ```
 
-A task completes only when no mandatory obligation is open. The obligation set may grow
+A task completes only when no mandatory obligation is open, with one exception: work of LOW or
+STANDARD risk that comes from a request completes with a claim that nothing in the project can
+prove, and the claim stays on the task as `pending_proof`. The obligation set may grow
 when the real diff reaches further than the contract declared; it never shrinks without an
 audited waiver. See [Agentic Discipline 2.1](v2.1/README.md) and its
 [architecture](v2.1/ARCHITECTURE.md).

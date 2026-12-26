@@ -407,6 +407,8 @@ impl Pair {
     }
 }
 
+/// What tells a document of the kit from one of the person, which Python did not look at.
+const MADE: &str = "Measurable claims are proved by execution, not narration.";
 const PACKAGE: &str = r#"{"name": "x", "scripts": {"test": "t", "lint": "l", "build": "b"}}"#;
 
 fn python_project(root: &Path) {
@@ -591,7 +593,6 @@ fn every_choice_of_init() {
         "agentic-discipline init --profile generic",
         "agentic-discipline init --profile python --profile python",
         "agentic-discipline init --profile unknown",
-        "agentic-discipline init --adapter unknown --adapter claude --adapter another",
         "agentic-discipline init --max-depth 0",
         "agentic-discipline init --max-depth -1",
         "agentic-discipline init --target below/new --json",
@@ -856,10 +857,10 @@ const DAMAGES: [Damage; 47] = [
     }),
     ("no version control", |root| remove(root, ".git")),
     ("generated files left behind", |root| {
-        write(root, ".claude/skills/agentic-old/SKILL.md", "old");
-        write(root, ".claude/skills/agentic-loose.md", "old");
+        write(root, ".claude/skills/agentic-old/SKILL.md", MADE);
+        write(root, ".claude/skills/agentic-loose.md", MADE);
         write(root, ".claude/skills/mine/SKILL.md", "mine");
-        write(root, ".cursor/rules/agentic-old.mdc", "old");
+        write(root, ".cursor/rules/agentic-old.mdc", MADE);
     }),
     ("index with marks out of order", |root| {
         let (start, end) = ("managed:start -->", "managed:end -->");

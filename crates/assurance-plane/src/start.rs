@@ -10,14 +10,14 @@ use crate::host::{self, Host};
 use crate::knowledge::{self, Query};
 use crate::plane::{Plane, policy};
 use crate::record::{field, flag, list, malformed, record, text, texts, with};
-use crate::work::{REQUEST_NOTE, protected_among};
+use crate::work::{REQUEST_NOTE, protected_among, room};
 use crate::{Record, Result, StoreError};
 use adk_assurance::dumps::dumps_sorted;
 use adk_assurance::error::require;
 use adk_assurance::json::{object, py_isspace, py_str, py_strip, sha256_hex, truthy};
 use adk_assurance::paths::suffix;
 use serde_json::Value;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 /// `contracts.ACCEPTANCE_NOTE`.
 const ACCEPTANCE_NOTE: &str = "acceptance from ";
@@ -167,18 +167,25 @@ fn from_knowledge(
         let query = Query {
             text: term,
             graph: Some("code".into()),
-            limit: 500,
             ..Query::default()
         };
         // Filtered before it is cut, so that what is left out takes no place.
-        let hits = knowledge::query(&plane.store, &query)?;
-        let paths = hits
-            .iter()
-            .filter_map(|entity| entity.get("path").and_then(Value::as_str))
-            .filter(|path| own.contains(&(*path).to_owned()));
-        for path in paths.take(8) {
-            if !found.iter().any(|one| one == path) {
-                found.push(path.to_owned());
+        let mut hits: BTreeMap<String, usize> = BTreeMap::new();
+        for entity in knowledge::every(&plane.store, &query)? {
+            // A file has its path; what is defined in it says where it is.
+            let path = entity.get("path").or_else(|| entity.get("source_ref"));
+            let path = path.and_then(Value::as_str);
+            if let Some(path) = path.map(str::to_owned).filter(|path| own.contains(path)) {
+                *hits.entry(path).or_default() += 1;
+            }
+        }
+        // The files that say it most come first, and then by name: the same request on the
+        // same project always gives the same scope, and so the same risk.
+        let mut paths: Vec<(String, usize)> = hits.into_iter().collect();
+        paths.sort_by_key(|(_, times)| std::cmp::Reverse(*times));
+        for (path, _) in paths.into_iter().take(8) {
+            if !found.contains(&path) {
+                found.push(path);
             }
         }
     }
@@ -424,6 +431,10 @@ pub fn derive(plane: &Plane, request: &str) -> Result<Record> {
     }
     let ids: Value = requirements.iter().map(|one| py_str(&one["id"])).collect();
     let identity = digest(request);
+    let files: usize = scope
+        .iter()
+        .map(|path| room(&plane.env.root, path, 2))
+        .sum();
     let contract = object([
         ("objective", stated.into()),
         ("scope", scope.clone().into()),
@@ -463,7 +474,7 @@ pub fn derive(plane: &Plane, request: &str) -> Result<Record> {
             object([
                 ("max_runtime", 1800.into()),
                 ("max_retries", 3.into()),
-                ("max_files", (scope.len() * 2).max(4).into()),
+                ("max_files", files.max(4).into()),
                 ("max_lines", 2000.into()),
                 ("max_external_calls", 0.into()),
                 ("max_cost", 0.into()),
@@ -693,6 +704,9 @@ fn report(
     }
     let state = text(&found, "state")?.to_owned();
     let reason = match (state.as_str(), held) {
+        ("READY", _) if task["state"] == "READY" => {
+            "the task is ready, and nobody has claimed it".to_owned()
+        }
         ("READY", _) => "the task is claimed and the work may proceed".to_owned(),
         ("WAITING", Some(held)) => {
             format!("the task is recorded and waits for {held}, which holds this working tree")

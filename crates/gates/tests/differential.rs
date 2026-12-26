@@ -227,7 +227,15 @@ impl Bench {
         assert_eq!(python.len(), rust.len());
         for (python, rust) in python.iter().zip(&rust) {
             let what = format!("{}\nafter {acts:?}", python.command);
-            differences.compare(&what, &python.answer, &rust.answer);
+            // Python passed when git did not know the base, without having looked at anything.
+            let unknown = python.command.starts_with("hygiene ")
+                && rust.answer.code == 2
+                && ["fatal: ", "error: ", "usage: git"]
+                    .iter()
+                    .any(|words| rust.answer.stdout.contains(words));
+            if !unknown {
+                differences.compare(&what, &python.answer, &rust.answer);
+            }
             differences.compare(&format!("files of {what}"), &python.files, &rust.files);
         }
         self.compare_ledgers(differences);

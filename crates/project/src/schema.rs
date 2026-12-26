@@ -82,13 +82,9 @@ fn equal(one: &Json, other: &Json) -> bool {
     }
 }
 
-/// `re.search` for the patterns of the schemas, whose only difference from Rust's is that
-/// `$` also matches before a last line break.
+/// A pattern of the schemas in a text. `$` is the end of the text: Python's also accepted a
+/// line break there.
 fn found_in(pattern: &str, text: &str) -> bool {
-    let anchored = pattern
-        .strip_suffix('$')
-        .map(|start| format!("{start}\\n?\\z"));
-    let pattern = anchored.as_deref().unwrap_or(pattern);
     Regex::new(pattern).is_ok_and(|regex| regex.is_match(text))
 }
 
@@ -284,6 +280,15 @@ mod tests {
         assert!(seen > 5);
         let foreign = loads(r#"{"items": {"$ref": "x"}, "oneOf": [{"format": "x"}]}"#).unwrap();
         assert_eq!(unknown_keywords(&foreign), ["$ref", "format"]);
+    }
+
+    #[test]
+    fn a_pattern_ends_where_the_text_does() {
+        let schema = loads(r#"{"pattern": "^AC-[0-9]+$"}"#).unwrap();
+        let refused = |text: &str| violations(&schema, &loads(text).unwrap()).len();
+        assert_eq!(refused(r#""AC-1""#), 0);
+        assert_eq!(refused(r#""AC-1\n""#), 1);
+        assert_eq!(refused(r#""AC-""#), 1);
     }
 
     #[test]

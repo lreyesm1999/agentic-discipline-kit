@@ -62,7 +62,11 @@ impl Side {
         let mut command = if self.python {
             let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
             let mut command = Command::new(python);
-            command.env("PYTHONPATH", oracle_root().join("src")).args([
+            let corrected = concat!(env!("CARGO_MANIFEST_DIR"), "/../project/tests/corrected");
+            let corrected = adk_assurance_plane::measure::resolve(Path::new(corrected));
+            let path = [corrected.expect("a folder"), oracle_root().join("src")];
+            let path = std::env::join_paths(path).expect("a path");
+            command.env("PYTHONPATH", path).args([
                 "-m",
                 match *program {
                     "agentic" => "agentic_discipline.control.cli",

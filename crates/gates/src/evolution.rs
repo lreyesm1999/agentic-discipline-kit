@@ -1,7 +1,7 @@
 //! `evolution.py`: what a change leaves behind.
 
 use crate::Validate;
-use crate::error::{GateError, Result, refuse};
+use crate::error::{Result, refuse};
 use crate::files::{self, load_json, write_text};
 use crate::git;
 use crate::integrity::is_added;
@@ -125,16 +125,9 @@ pub fn hygiene(
     let mut changed = Vec::new();
     let mut diff = String::new();
     if let Some(base_ref) = base_ref.filter(|base_ref| !base_ref.is_empty()) {
-        // What git refuses leaves nothing to look at, as in Python.
-        let mut ask = || -> Result<()> {
-            changed = git::changed_files(base_ref, Some(&root))?;
-            diff = git::diff(base_ref, Some(&root))?;
-            Ok(())
-        };
-        match ask() {
-            Ok(()) | Err(GateError::Agentic(_)) => {}
-            Err(error) => return Err(error),
-        }
+        // Python passed when git refused the base, without having looked at anything.
+        changed = git::changed_files(base_ref, Some(&root))?;
+        diff = git::diff(base_ref, Some(&root))?;
     }
     let mut new_temporary_artifacts: Vec<String> = Vec::new();
     for relative in changed {

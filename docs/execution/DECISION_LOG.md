@@ -24,7 +24,7 @@ Las secciones 12 a 14 del prompt maestro, que citan las tareas de la Fase 3, no 
 
 | ADR | Problema y alternativas | Decisión y evidencia | Consecuencia, coste, riesgo y reconsideración |
 | --- | --- | --- | --- |
-| 001 Rust | Portabilidad. Empaquetar Python o migrar. | Rust en paralelo según la misión, con oráculo v2. | Coste de portar semántica. Revaluar el orden al medir paridad y rendimiento. |
+| 001 Rust | Portabilidad. Empaquetar Python o migrar. | Rust en paralelo según la misión, con oráculo v2. Desde el 2026-12-25, solo Rust. | Coste de portar semántica. Revaluar el orden al medir paridad y rendimiento. |
 | 002 Monolito modular | Varias responsabilidades. Microservicios, crates múltiples o módulos. | Un crate inicial inspirado en la separación encontrada en ADK y LatticeLog. | Despliegue sencillo. Extraer crate cuando aparezca una frontera real de reutilización. |
 | 003 SQLite | Persistencia local. JSONL, dependencia externa o SQLite. | SQLite candidato inicial por transacciones y backup local. | WAL, límites de escrituras y recuperación aún requieren validación. Reevaluar tras benchmarks de consultas, lotes y restauración. |
 | 004 LatticeLog | Formato y código existentes. Acoplar piloto, usar sidecar o evaluar backend alternativo. | Mantener independiente y evaluar una implementación del contrato de almacenamiento. | Coste de batería cruzada. Reconsiderar cuando haya evidencia de durabilidad y versión estable. |

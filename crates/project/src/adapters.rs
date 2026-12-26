@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 const MANAGED_START: &str = "<!-- agentic-discipline:managed:start -->";
 const MANAGED_END: &str = "<!-- agentic-discipline:managed:end -->";
 const GENERATED_PREFIX: &str = "agentic-";
+/// In every document made for a discipline, and in no other.
+const GENERATED_MARK: &str = "Measurable claims are proved by execution, not narration.";
 
 /// Tools that read a file which another target already writes.
 pub const ALIASES: [(&str, &str); 7] = [
@@ -205,13 +207,17 @@ impl Emission {
             } else {
                 path.clone()
             };
+            // The name is not enough: a person may have an `agentic-` skill of their own.
+            let ours = ours && read_text(&shown).is_ok_and(|text| text.contains(GENERATED_MARK));
             if !ours || keep.contains(&shown) {
                 continue;
             }
             if !self.dry_run {
-                // A link is removed, never what it leads to.
+                // A link is removed, never what it leads to, and a folder only once it is
+                // empty: whatever else is in it is not ours.
                 if path.is_dir() && !is_link(&path) {
-                    fs::remove_dir_all(&path).map_err(os(&path))?;
+                    fs::remove_file(&shown).map_err(os(&shown))?;
+                    let _ = fs::remove_dir(&path);
                 } else {
                     fs::remove_file(&path)
                         .or_else(|error| fs::remove_dir(&path).map_err(|_| error))
@@ -288,7 +294,7 @@ fn skill_document(item: &Discipline, core: &str) -> String {
     format!(
         "# {}\n\n{}\n\n**When to use.** {when}\n\n{}\n\n## Non-negotiables\n\n{}\n\n\
          ## Deterministic checks\n\n\
-         Measurable claims are proved by execution, not narration. When the CLI is available:\n\n\
+         {GENERATED_MARK} When the CLI is available:\n\n\
          ```bash\n\
          agentic-discipline quality --config agentic.config.json\n\
          agentic-discipline verify <VERIFIER-ID>\n\
@@ -625,4 +631,60 @@ pub fn render(result: &Value, project_root: &Path) -> Result<String> {
         out += &format!("  {verb:<7}{shown}\n");
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn emission(label: &str) -> Emission {
+        let folder = format!("adk-project-adapters-{label}-{}", std::process::id());
+        let root = std::env::temp_dir().join(folder);
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("rules")).unwrap();
+        Emission {
+            root,
+            dry_run: false,
+            actions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn only_what_the_kit_made_is_removed() {
+        let mut emission = emission("made");
+        let rules = emission.root.join("rules");
+        for (name, text) in [
+            ("agentic-old.md", GENERATED_MARK),
+            ("agentic-new.md", GENERATED_MARK),
+            ("agentic-mine.md", "my own rule"),
+            ("mine.md", GENERATED_MARK),
+        ] {
+            fs::write(rules.join(name), text).unwrap();
+        }
+        let keep = [rules.join("agentic-new.md")];
+        emission.prune("rules", &keep).unwrap();
+        let left = children(&rules).into_iter();
+        let mut left: Vec<String> = left
+            .map(|name| name.to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["agentic-mine.md", "agentic-new.md", "mine.md"]);
+        assert_eq!(emission.actions.len(), 1);
+        fs::remove_dir_all(&emission.root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_a_skill_is_removed_and_the_skill_stays() {
+        let mut emission = emission("link");
+        let theirs = emission.root.join("theirs");
+        fs::create_dir(&theirs).unwrap();
+        fs::write(theirs.join("SKILL.md"), GENERATED_MARK).unwrap();
+        let link = emission.root.join("rules/agentic-linked");
+        std::os::unix::fs::symlink(&theirs, &link).unwrap();
+        emission.prune("rules", &[]).unwrap();
+        assert!(!is_link(&link));
+        assert!(theirs.join("SKILL.md").is_file());
+        fs::remove_dir_all(&emission.root).unwrap();
+    }
 }

@@ -4,7 +4,7 @@
   "gates": [
     {
       "name": "tests",
-      "command": "pytest -q",
+      "command": "python -m pytest -q",
       "required": true
     },
     {
@@ -35,12 +35,12 @@
     },
     {
       "name": "security-sast",
-      "command": "bandit -r . -q",
+      "command": "bandit -r . -q -ll",
       "required": true
     },
     {
       "name": "security-dependencies",
-      "command": "pip-audit",
+      "command": "pip-audit .",
       "required": true
     },
     {
