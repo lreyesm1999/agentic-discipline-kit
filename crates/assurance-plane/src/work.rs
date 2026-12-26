@@ -458,3 +458,24 @@ pub fn next_ready(plane: &Plane) -> Result<Option<Record>> {
     }
     Ok(None)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::room;
+
+    #[test]
+    fn a_folder_has_room_for_twice_its_files() {
+        let root = std::env::temp_dir().join(format!("adk-plane-room-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for (folder, count) in [("few", 1), ("some", 5)] {
+            std::fs::create_dir_all(root.join(folder)).unwrap();
+            for number in 0..count {
+                std::fs::write(root.join(folder).join(format!("{number}.py")), "").unwrap();
+            }
+        }
+        assert_eq!(room(&root, "some", 1), 10);
+        assert_eq!(room(&root, "few", 1), 4);
+        assert_eq!(room(&root, "some/0.py", 1), 1);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+}

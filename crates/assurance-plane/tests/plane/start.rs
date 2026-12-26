@@ -227,6 +227,22 @@ fn requirements_give_the_criteria() {
     assert!(run("odd", s)[refused]["error"].is_string());
 }
 
+/// A requirement that mentions a file is not a part of that file.
+#[test]
+fn only_what_the_code_says_gives_the_scope() {
+    let mut s = Builder::default();
+    working(&mut s);
+    let elsewhere = json!({"source_ref": "src/auth/session.py"});
+    s.step(
+        json!({"do": "apply", "behind": 0, "reason": "seed", "changes": [
+        requirement("The calendario", elsewhere)]}),
+    );
+    let derived = s.step(derive("Change the calendario"));
+    let results = run("scope", s);
+    let scope = &results[derived]["ok"]["data"]["contract"]["scope"];
+    assert_eq!(scope, &json!(["src/año.py"]));
+}
+
 #[test]
 fn a_request_becomes_a_claimed_task_and_ends() {
     let mut s = Builder::default();
