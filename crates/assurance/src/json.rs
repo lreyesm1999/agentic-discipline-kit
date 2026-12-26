@@ -66,7 +66,7 @@ fn write_value(out: &mut String, value: &Value) {
     }
 }
 
-fn number_text(number: &Number) -> String {
+pub(crate) fn number_text(number: &Number) -> String {
     if let Some(integer) = number.as_i64() {
         integer.to_string()
     } else if let Some(integer) = number.as_u64() {
@@ -77,7 +77,7 @@ fn number_text(number: &Number) -> String {
 }
 
 /// `json.dumps` with `ensure_ascii=True`: everything outside `' '..='~'` is escaped.
-fn write_string(out: &mut String, text: &str) {
+pub(crate) fn write_string(out: &mut String, text: &str) {
     out.push('"');
     for character in text.chars() {
         match character {
@@ -116,7 +116,21 @@ pub fn py_float_repr(value: f64) -> String {
         }
         .into();
     }
-    let scientific = format!("{value:e}");
+    let shortest = format!("{value:e}");
+    // Two texts of that length can be equally near: Python takes the even one, as does a
+    // number written with a given precision.
+    let places = shortest
+        .chars()
+        .take_while(|c| *c != 'e')
+        .filter(char::is_ascii_digit)
+        .count()
+        - 1;
+    let even = format!("{value:.places$e}");
+    let scientific = if even.parse() == Ok(value) {
+        even
+    } else {
+        shortest
+    };
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
     let exponent: i32 = exponent.parse().unwrap_or(0);
     let negative = mantissa.starts_with('-');
@@ -218,6 +232,11 @@ pub fn py_isspace(character: char) -> bool {
 /// `not text.strip()`.
 pub fn py_blank(text: &str) -> bool {
     text.chars().all(py_isspace)
+}
+
+/// `text.strip()`.
+pub fn py_strip(text: &str) -> &str {
+    text.trim_matches(py_isspace)
 }
 
 /// Total order used by `max(..., key=...)` on numeric keys; NaN never wins.
@@ -331,6 +350,12 @@ mod tests {
             (123456789012345678.0, "1.2345678901234568e+17"),
             (5e-324, "5e-324"),
             (-0.0, "-0.0"),
+            // Halfway between two texts.
+            (1798221071.0 + 125.0 / 256.0, "1798221071.4882812"),
+            (1798221071.0 + 123.0 / 256.0, "1798221071.4804688"),
+            // The nearest text of that length is another number.
+            (9007199254740992.0, "9007199254740992.0"),
+            (2.0_f64.powi(-44), "5.684341886080802e-14"),
         ];
         for (value, text) in cases {
             assert_eq!(py_float_repr(value), text, "{value}");

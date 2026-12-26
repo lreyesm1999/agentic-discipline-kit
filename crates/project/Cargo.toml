@@ -1,0 +1,17 @@
+[package]
+name = "adk-project"
+version = "3.0.0-alpha.3"
+edition = "2024"
+license = "MIT"
+description = "Project setup of the Agentic Discipline Kit: init, agent surfaces, doctor, repair, migrate and preflight, with the payload inside the crate"
+publish = false
+
+[dependencies]
+adk-assurance = { path = "../assurance" }
+adk-assurance-plane = { path = "../assurance-plane" }
+getrandom = "0.3"
+regex = "1"
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+
+[dev-dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }

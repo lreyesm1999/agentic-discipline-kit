@@ -1,13 +1,16 @@
 //! `work.py` for a task that is already claimed: measured checkpoints, verification and
-//! completion that explains its refusals. Turning a request into a task is not ported.
+//! completion that explains its refusals. `start` turns a request into a task.
 
+use crate::assurance::compiler::Phase;
+use crate::assurance::resolver::obligations_for;
 use crate::assurance::service;
-use crate::plane::{Plane, latest, of_task, owned};
-use crate::record::{list, record, text, texts};
+use crate::plane::{Plane, latest, of_task, owned, parallel_safety, policy};
+use crate::record::{field, flag, list, record, text, texts, with};
 use crate::verification::changed_paths;
-use crate::{Record, Result, StoreError};
+use crate::{Record, Result, Store, StoreError};
 use adk_assurance::error::require;
-use adk_assurance::json::{py_number_cmp, py_str};
+use adk_assurance::json::{py_number_cmp, py_str, py_strip};
+use adk_assurance::paths::{in_scope, relative_path};
 use serde_json::Value;
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -168,8 +171,191 @@ fn state(plane: &Plane, task_id: &str) -> Result<Value> {
     Ok(plane.store.get(task_id, None)?["state"].clone())
 }
 
+/// `contracts.REQUEST_NOTE`: how the context of a task says that it comes from a request.
+pub(crate) const REQUEST_NOTE: &str = "request digest ";
+const TEST_FOLDERS: [&str; 4] = ["test", "tests", "__tests__", "spec"];
+
+/// `work._is_test`: a file that only checks others, by where it is or how it is called.
+fn is_test(path: &str) -> bool {
+    let path = path.to_lowercase();
+    let mut folders: Vec<&str> = path.split('/').collect();
+    let name = folders.pop().unwrap_or_default();
+    let stem = name.split('.').next().unwrap_or_default();
+    folders.iter().any(|folder| TEST_FOLDERS.contains(folder))
+        || stem.starts_with("test_")
+        || stem.ends_with("_test")
+        || name.contains(".test.")
+        || name.contains(".spec.")
+}
+
+/// `work._protected`: which of these paths are protected contracts, or inside one.
+pub(crate) fn protected_among(store: &Store, paths: &[String]) -> Result<Vec<String>> {
+    let protected = texts(&policy(store)?, "protected_paths")?;
+    let inside = |path: &str, item: &str| {
+        let below = path.strip_prefix(item.trim_end_matches('/'));
+        path == item || below.is_some_and(|rest| rest.starts_with('/'))
+    };
+    let mut found = paths.to_vec();
+    found.retain(|path| protected.iter().any(|item| inside(path, item)));
+    found.sort();
+    Ok(found)
+}
+
+/// Being worked on: claimed, or claimed and with a check that failed.
+fn in_progress(task: &Record) -> bool {
+    matches!(task["state"].as_str(), Some("CLAIMED" | "FAILED"))
+}
+
+/// `work.widen`: more paths for a claimed task, with the reason on record. A protected
+/// contract cannot be added, and neither can what another agent is working on.
+pub fn widen(
+    plane: &mut Plane,
+    task_id: &str,
+    session: &str,
+    paths: &[String],
+    reason: &str,
+) -> Result<Record> {
+    let reason = py_strip(reason);
+    require(
+        !reason.is_empty(),
+        "REASON_REQUIRED",
+        "Say why the task needs these paths",
+    )?;
+    let mut wanted = BTreeSet::new();
+    for path in paths {
+        wanted.insert(relative_path(path)?);
+    }
+    require(
+        !wanted.is_empty() && !wanted.contains("."),
+        "INVALID_PATH",
+        "Name the files or directories to add",
+    )?;
+    let (added, task) = plane.store.transaction(|store| {
+        let (task, lease) = owned(store, task_id, session)?;
+        require(
+            in_progress(&task) && !flag(&task, "active_run"),
+            "INVALID_TRANSITION",
+            "Only the scope of a task that is being worked on can be widened",
+        )?;
+        let wanted: Vec<String> = wanted.into_iter().collect();
+        let refused = protected_among(store, &wanted)?;
+        require(
+            refused.is_empty(),
+            "PROTECTED_CHANGE",
+            &format!(
+                "Protected contracts cannot be added: {}",
+                refused.join(", ")
+            ),
+        )?;
+        let mut scope = texts(&task, "scope")?;
+        let added: Vec<String> = wanted
+            .iter()
+            .filter(|path| !in_scope(path, &scope))
+            .cloned()
+            .collect();
+        if added.is_empty() {
+            return Ok((added, task));
+        }
+        scope.extend(added.iter().cloned());
+        let mut budget = field(&task, "budget")?.clone();
+        let files = budget["max_files"].as_u64().unwrap_or_default();
+        budget["max_files"] = (files + added.len() as u64).into();
+        let entry = record([("paths", added.clone().into()), ("reason", reason.into())]);
+        let mut changes = match task.get("scope_changes") {
+            Some(_) => list(&task, "scope_changes")?.to_vec(),
+            None => Vec::new(),
+        };
+        changes.push(entry.clone().into());
+        let widened = with(
+            &task,
+            [
+                ("scope", scope.into()),
+                ("budget", budget),
+                ("scope_changes", changes.into()),
+            ],
+        );
+        for active in store.list("lease")? {
+            if active["state"] == "ACTIVE" && active["task_id"] != task_id {
+                let other = store.get(text(&active, "task_id")?, Some("task"))?;
+                require(
+                    parallel_safety(&widened, &other)?["status"] == "SAFE_PARALLEL",
+                    "PARALLEL_CONFLICT",
+                    "Another agent is working on these paths",
+                )?;
+            }
+        }
+        let actor = text(&lease, "agent_id")?;
+        let version = task["version"].as_i64();
+        let stored = store.put("task", &widened, version, actor)?;
+        let event = record([
+            ("task", task_id.into()),
+            ("paths", entry["paths"].clone()),
+            ("reason", entry["reason"].clone()),
+        ]);
+        store.event(actor, "work.widen", &event)?;
+        Ok((added, stored))
+    })?;
+    // What has to be proven speaks of the scope, so evidence for the old one would be stale.
+    if !added.is_empty()
+        && service::enabled(&plane.store)
+        && !obligations_for(&plane.store, task_id)?.is_empty()
+    {
+        service::compile_plan(&plane.env, &mut plane.store, task_id, Phase::Initial)?;
+    }
+    Ok(record([
+        ("status", "PASS".into()),
+        ("added", added.into()),
+        ("scope", task["scope"].clone()),
+        ("budget", task["budget"].clone()),
+    ]))
+}
+
+/// `work._admit_new_files`: the tests and the neighbours that a derived task has created.
+/// A contract that somebody wrote is left as it is, and so is a file that already existed.
+fn admit_new_files(plane: &mut Plane, task_id: &str, session: &str) -> Result<()> {
+    let (task, _) = owned(&mut plane.store, task_id, session)?;
+    let derived = |note: &String| note.starts_with(REQUEST_NOTE);
+    if !texts(&task, "context")?.iter().any(derived) {
+        return Ok(());
+    }
+    let existed = |path: &str| {
+        ["initial_files", "initial_links"].iter().any(|key| {
+            task.get(*key)
+                .is_some_and(|known| known.get(path).is_some())
+        })
+    };
+    let scope = texts(&task, "scope")?;
+    let folder = |path: &str| {
+        path.rsplit_once('/')
+            .map_or("", |(folder, _)| folder)
+            .to_owned()
+    };
+    let mut homes: BTreeSet<String> = scope
+        .iter()
+        .filter(|path| existed(path))
+        .map(|path| folder(path))
+        .collect();
+    homes.remove("");
+    let mut created = changed_paths(&plane.env, &plane.store, &task)?;
+    created.retain(|path| {
+        !existed(path)
+            && !in_scope(path, &scope)
+            && (is_test(path) || homes.contains(&folder(path)))
+    });
+    let protected = protected_among(&plane.store, &created)?;
+    created.retain(|path| !protected.contains(path));
+    if !created.is_empty() {
+        let reason = "new files beside the scope, or tests of it";
+        widen(plane, task_id, session, &created, reason)?;
+    }
+    Ok(())
+}
+
 /// `work.verify`: the declared verifiers, and what remains unproven after them.
 pub fn verify(plane: &mut Plane, task_id: &str, session: &str) -> Result<Record> {
+    if in_progress(&plane.store.get(task_id, None)?) {
+        admit_new_files(plane, task_id, session)?;
+    }
     let result = plane.verify(task_id, session, None)?;
     let (task, _) = owned(&mut plane.store, task_id, session)?;
     let outstanding = outstanding(plane, &task)?;

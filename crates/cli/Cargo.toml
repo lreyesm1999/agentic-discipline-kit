@@ -1,0 +1,15 @@
+[package]
+name = "adk-cli"
+version = "3.0.0-alpha.3"
+edition = "2024"
+license = "MIT"
+description = "The commands `agentic` and `agentic-discipline` without Python"
+publish = false
+
+[dependencies]
+adk-assurance = { path = "../assurance" }
+adk-assurance-plane = { path = "../assurance-plane" }
+adk-gates = { path = "../gates" }
+adk-project = { path = "../project" }
+clap = { version = "4.5", features = ["string"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }

@@ -1,8 +1,8 @@
 # Install
 
 One command installs the disciplines into whichever agent tools your repository
-already uses. Nothing else is required to start - the Python CLI is only needed
-later, for the deterministic gates in CI.
+already uses. Nothing else is required to start, and no language runtime: both commands
+are single executables.
 
 ## The one command
 
@@ -13,9 +13,8 @@ npx agentic-discipline init
 It detects the tools present in the repository and writes each one's native
 format. Run it from the repository root. Node 18+ is the only requirement; the
 launcher reuses an `agentic-discipline` already on your `PATH` and otherwise
-downloads the standalone build for your platform once and caches it. Standalone
-builds exist for Linux x64 (glibc 2.28 or newer) and Windows x64; on macOS, use
-`pipx install agentic-discipline-kit` for now.
+downloads the build for your platform once and caches it. Builds exist for Linux x64 and
+ARM64 (any distribution) and Windows x64; on macOS, [build it](#build-from-source) for now.
 
 That one command is all a normal user runs. It installs the disciplines **and** makes the
 control plane operational: the project is adopted, indexed and checked, and the report ends
@@ -120,29 +119,19 @@ curl -fsSL https://raw.githubusercontent.com/lreyesm1999/agentic-discipline-kit/
 irm https://raw.githubusercontent.com/lreyesm1999/agentic-discipline-kit/main/scripts/install.ps1 | iex
 ```
 
-On Linux x64 and Windows x64 it downloads the standalone executables from the
-latest release, checks them against the release's `SHA256SUMS` and installs
-nothing if the checksum is missing or does not match. No Python, no sudo or
-administrator rights:
+It downloads the executables for your platform from the latest release, checks them against the release's `SHA256SUMS` and installs
+nothing if the checksum is missing or does not match. No sudo or administrator rights:
 
 | Platform | Installs to | PATH |
 |---|---|---|
-| Linux x64 with glibc 2.28+ (Ubuntu 20.04, Debian 10, RHEL 8 and newer) | `~/.local/bin` | prints the line to add when it is missing |
+| Linux x64 and ARM64, any distribution | `~/.local/bin` | prints the line to add when it is missing |
 | Windows x64 (and ARM64, under emulation) | `%LOCALAPPDATA%\Programs\agentic-discipline\bin` | added to your user PATH |
-| macOS, Linux ARM, musl (Alpine) or glibc older than 2.28 | wherever `uv tool` or `pipx` puts tools | managed by that tool |
+| macOS | [build it from source](#build-from-source) | |
 
-The Linux build is made in a `manylinux_2_28` container, fails to build if
-anything it bundles needs a glibc newer than 2.28, and runs on AlmaLinux 8,
-Debian 12 and Ubuntu 22.04 before it is released. Releases up to and including
-2.1.0 were built on Ubuntu 24.04 and need glibc 2.38, so pinning one of them on
-Ubuntu 22.04, Debian 12 or RHEL 9 takes the PyPI path below.
-
-The script runs the downloaded executables before installing them. When they
-do not start (an older or musl-based C library, or one of those older
-releases), it prints why, installs nothing from the archive and falls back to
-PyPI. There is no standalone build for macOS or Linux ARM yet, so there it
-installs from PyPI directly. Either way it uses `uv` or
-`pipx`, whichever is present, and stops with instructions if neither is.
+The Linux executables are linked statically, so they need no C library; they run on
+AlmaLinux 8, Debian 12, Ubuntu 22.04 and Alpine before they are released. Releases up to and
+including 2.1.0 need glibc 2.38. The script runs the downloaded executables before it
+installs them; when they do not start, it says why and changes nothing.
 
 Options are environment variables, because a piped script takes no arguments:
 
@@ -170,16 +159,10 @@ curl -fsSL https://raw.githubusercontent.com/lreyesm1999/agentic-discipline-kit/
 Prefer to read a script before running it? Download it first, then run the file:
 `sh install.sh` or `.\install.ps1`.
 
-With Python tooling instead:
-
-```bash
-pipx install agentic-discipline-kit
-```
-
 Other options: the standalone archives from
 [Releases](https://github.com/lreyesm1999/agentic-discipline-kit/releases), a
 container built from the repository's `Dockerfile`, or the composite action,
-which installs the CLI on the runner for you:
+which installs the release it is pinned to on the runner:
 
 ```yaml
 - uses: lreyesm1999/agentic-discipline-kit@v2.0.0
@@ -189,11 +172,17 @@ which installs the CLI on the runner for you:
 
 Pin the action to a published release tag; there is no moving major-version tag.
 
-From source, for contributors (Python 3.11+):
+### Build from source
+
+With [Rust](https://rustup.rs) and a C compiler (for the SQLite inside), on any platform:
 
 ```bash
-python -m pip install -e ".[dev]"
+cargo install --locked --git https://github.com/lreyesm1999/agentic-discipline-kit adk-cli
 ```
+
+The Python package `agentic-discipline-kit` ends with 2.1.0. To move from it, uninstall it
+with the tool that installed it (`pipx uninstall agentic-discipline-kit`) and install as
+above. Projects need no change.
 
 ## Generated quality gates
 

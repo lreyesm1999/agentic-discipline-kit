@@ -78,6 +78,13 @@ class _Removal:
     position: int
 
 
+def _named(header: str) -> str:
+    """The file of a header: git quotes odd names, and ends one that has spaces with a tab."""
+
+    name = header[4:].removesuffix("\t")
+    return name[3:-1] if name.startswith('"') else name[2:]
+
+
 def _file_changes(diff_text: str) -> list[tuple[str | None, str]]:
     """Pair each line with the file it belongs to; a deleted file keeps its old path."""
 
@@ -85,10 +92,10 @@ def _file_changes(diff_text: str) -> list[tuple[str | None, str]]:
     current_file: str | None = None
     previous = ""
     for line in diff_text.splitlines():
-        if line.startswith("+++ b/"):
-            current_file = line[6:]
-        elif line == "+++ /dev/null" and previous.startswith("--- a/"):
-            current_file = previous[6:]
+        if line.startswith(("+++ b/", '+++ "b/')):
+            current_file = _named(line)
+        elif line == "+++ /dev/null" and previous.startswith(("--- a/", '--- "a/')):
+            current_file = _named(previous)
         paired.append((current_file, line))
         previous = line
     return paired

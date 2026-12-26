@@ -18,11 +18,12 @@ import hashlib
 import json
 import re
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from ..common import AgenticError
-from .contracts import ACCEPTANCE_NOTE, REQUEST_NOTE, require
+from .assurance.impact import in_scope
+from .contracts import ACCEPTANCE_NOTE, REQUEST_NOTE, relative_path, require
 
 # A decision the system may not make for someone. Each one stops the work with the question
 # that has to be answered, rather than with a guess nobody asked for.
@@ -101,6 +102,8 @@ STOPWORDS = {
     "haz",
     "por",
 }
+DOCUMENTS = {".md", ".rst", ".txt", ".adoc"}
+TEST_FOLDERS = {"test", "tests", "__tests__", "spec"}
 TERM = re.compile(r"[A-Za-z_][A-Za-z0-9_.\-/]{2,}")
 
 
@@ -126,6 +129,22 @@ def _paths_in(request: str, known: set[str]) -> list[str]:
 
     candidates = {match.group(0).strip(".,;:") for match in TERM.finditer(request)}
     return sorted(path for path in candidates if path in known)
+
+
+def _is_document(path: str) -> bool:
+    return PurePosixPath(path).suffix.lower() in DOCUMENTS
+
+
+def _is_test(path: str) -> bool:
+    *folders, name = path.lower().split("/")
+    stem = name.split(".")[0]
+    return (
+        bool(TEST_FOLDERS & set(folders))
+        or stem.startswith("test_")
+        or stem.endswith("_test")
+        or ".test." in name
+        or ".spec." in name
+    )
 
 
 def _from_knowledge(plane: Any, request: str, known: set[str]) -> list[str]:
@@ -284,7 +303,11 @@ def derive(plane: Any, request: str) -> dict[str, Any]:
         if entity.get("graph") == "code" and entity.get("path") and not entity.get("stale")
     }
     named = _paths_in(request, known)
-    scope = named or _from_knowledge(plane, request, known)
+    # A request that names only documents may mean that they say what to do, not that they are
+    # what changes. What the index finds is added, and `widen` covers what it does not.
+    documents = bool(named) and all(map(_is_document, named))
+    found = _from_knowledge(plane, request, known) if documents or not named else []
+    scope = named + [path for path in found if path not in named]
     requirements = _requirements(plane, request)
     acceptance, acceptance_source = _acceptance(request, requirements)
     verifiers, kinds, verifier_source = _verifiers(root, len(acceptance))
@@ -359,9 +382,10 @@ def derive(plane: Any, request: str) -> dict[str, Any]:
         "provenance": {
             "request": request.strip(),
             "digest": digest(request),
-            "scope_from": "paths named in the request"
-            if named
-            else "the project's knowledge index",
+            "scope_from": " and ".join(
+                (["paths named in the request"] if named else [])
+                + (["the project's knowledge index"] if scope != named or not named else [])
+            ),
             "acceptance_from": acceptance_source,
             "verifiers_from": verifier_source,
             "requirements_matched": [str(entity["id"]) for entity in requirements],
@@ -778,6 +802,89 @@ def _outstanding(plane: Any, task: dict[str, Any]) -> list[str]:
     return [] if set(task["required_evidence"]) <= proven else list(task["acceptance"])
 
 
+def widen(plane: Any, task_id: str, session: str, paths: list[str], reason: str) -> dict[str, Any]:
+    """Add paths to the scope of a claimed task, with the reason on record.
+
+    The scope of a derived task is a guess made before anybody read the code. Correcting it is
+    part of the work; doing so silently is not. A protected contract cannot be added, and
+    neither can what another agent is working on.
+    """
+
+    from .assurance import service
+    from .assurance.resolver import obligations_for
+    from .workspaces import parallel_safety
+
+    require(bool(reason.strip()), "REASON_REQUIRED", "Say why the task needs these paths")
+    wanted = sorted({relative_path(path) for path in paths})
+    require(
+        bool(wanted) and "." not in wanted, "INVALID_PATH", "Name the files or directories to add"
+    )
+    with plane.store.transaction():
+        task, lease = plane.owned(task_id, session)
+        require(
+            task["state"] in {"CLAIMED", "FAILED"} and not task.get("active_run"),
+            "INVALID_TRANSITION",
+            "Only the scope of a task that is being worked on can be widened",
+        )
+        protected = _protected(plane, wanted)
+        require(
+            not protected,
+            "PROTECTED_CHANGE",
+            f"Protected contracts cannot be added: {', '.join(protected)}",
+        )
+        added = [path for path in wanted if not in_scope(path, task["scope"])]
+        if added:
+            budget = {**task["budget"], "max_files": task["budget"]["max_files"] + len(added)}
+            entry = {"paths": added, "reason": reason.strip()}
+            widened = {
+                **task,
+                "scope": [*task["scope"], *added],
+                "budget": budget,
+                "scope_changes": [*task.get("scope_changes", []), entry],
+            }
+            for active in plane.store.list("lease"):
+                if active["state"] == "ACTIVE" and active["task_id"] != task_id:
+                    other = plane.store.get(active["task_id"], "task")
+                    require(
+                        parallel_safety(widened, other)["status"] == "SAFE_PARALLEL",
+                        "PARALLEL_CONFLICT",
+                        "Another agent is working on these paths",
+                    )
+            actor = lease["agent_id"]
+            task = plane.store.put("task", widened, expected=task["version"], actor=actor)
+            plane.store.event(actor, "work.widen", {"task": task_id, **entry})
+    # What has to be proven speaks of the scope, so evidence for the old one would be stale.
+    if added and service.enabled(plane) and obligations_for(plane, task_id):
+        service.compile_plan(plane, task_id, phase="INITIAL")
+    return {"status": "PASS", "added": added, "scope": task["scope"], "budget": task["budget"]}
+
+
+def _admit_new_files(plane: Any, task_id: str, session: str) -> None:
+    """Take in the tests and the neighbours that a derived task has created.
+
+    A list of files made before the work cannot name the ones it creates. A contract that
+    somebody wrote is left as it is, and so is any file that already existed.
+    """
+
+    from .verification import changed_paths
+
+    task, _ = plane.owned(task_id, session)
+    if not any(str(note).startswith(REQUEST_NOTE) for note in task["context"]):
+        return
+    existing = {**task.get("initial_files", {}), **task.get("initial_links", {})}
+    homes = {path.rpartition("/")[0] for path in task["scope"] if path in existing} - {""}
+    created = [
+        path
+        for path in changed_paths(plane, task)
+        if path not in existing
+        and not in_scope(path, task["scope"])
+        and (_is_test(path) or path.rpartition("/")[0] in homes)
+    ]
+    blocked = _protected(plane, created)
+    if new := [path for path in created if path not in blocked]:
+        widen(plane, task_id, session, new, "new files beside the scope, or tests of it")
+
+
 def verify(plane: Any, task_id: str, session: str) -> dict[str, Any]:
     """Run what the task declared, record the evidence, and say what remains unproven.
 
@@ -787,6 +894,8 @@ def verify(plane: Any, task_id: str, session: str) -> dict[str, Any]:
 
     from .verification import verify as run_verification
 
+    if plane.store.get(task_id)["state"] in {"CLAIMED", "FAILED"}:
+        _admit_new_files(plane, task_id, session)
     result = run_verification(plane, task_id, session)
     task, _ = plane.owned(task_id, session)
     outstanding = _outstanding(plane, task)

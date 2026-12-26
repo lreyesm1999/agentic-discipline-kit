@@ -1,8 +1,11 @@
 //! Scratch projects, the v2 oracle and the scripted calls that
 //! `scripts/assurance_plane_oracle.py` (`Script`) also runs.
 
+use crate::command_line;
+use crate::host::OracleHost;
 use adk_assurance::json::{digest, encode, sha256_hex};
 use adk_assurance::mcp::Session;
+use adk_assurance_plane::adopt::adopt_with;
 use adk_assurance_plane::assurance::compiler::Phase;
 use adk_assurance_plane::assurance::registry::Registry;
 use adk_assurance_plane::assurance::{migration, service};
@@ -13,6 +16,7 @@ use adk_assurance_plane::record::{list, text, version, with};
 use adk_assurance_plane::{Plane, Record, Result, Store, StoreError};
 use adk_assurance_plane::{api, discovery};
 use adk_assurance_plane::{intelligence, measure, verification, workspaces};
+use adk_assurance_store::{Clock, Ids};
 use rusqlite::types::ValueRef;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -94,6 +98,20 @@ pub struct World {
     ids: AtomicU64,
     tokens: AtomicU64,
     verifier_seconds: Mutex<f64>,
+    /// What a preflight answers; without one the real preflight runs.
+    flight: Mutex<Option<Record>>,
+}
+
+/// `READY` of the oracle.
+fn ready() -> Record {
+    let flight = json!({
+        "mode": "FULL",
+        "reason": "every requirement is met; the full workflow is available",
+        "requirements": [{"requirement": "git", "status": "PASS", "detail": "working tree"}],
+        "safe_to_proceed": true,
+        "status": "PASS",
+    });
+    flight.as_object().expect("an object").clone()
 }
 
 impl World {
@@ -108,6 +126,23 @@ impl World {
         *self.now.lock().expect("clock")
     }
 
+    pub fn flight(&self) -> Option<Record> {
+        self.flight.lock().expect("a flight").clone()
+    }
+
+    /// The identifiers that another process has gone on counting.
+    pub fn counted(&self, ids: u64) {
+        self.ids.store(ids, Ordering::SeqCst);
+    }
+
+    pub fn sources(self: &Arc<World>) -> (Clock, Ids) {
+        let (clock, ids) = (self.clone(), self.clone());
+        (
+            Box::new(move || clock.now()),
+            Box::new(move |prefix: &str| ids.uid(prefix)),
+        )
+    }
+
     /// What `open` needs to go on from here, so much later.
     pub fn advanced(&self, seconds: f64) -> Value {
         json!({"now": self.now() + seconds, "ids": self.ids.load(Ordering::SeqCst)})
@@ -120,18 +155,22 @@ pub fn open(root: &Path, seeded: &Value) -> (Plane, Arc<World>) {
         ids: AtomicU64::new(seeded["ids"].as_u64().expect("ids")),
         tokens: AtomicU64::new(0),
         verifier_seconds: Mutex::new(0.25),
+        flight: Mutex::new(Some(ready())),
     });
-    let (clock, ids, tokens) = (world.clone(), world.clone(), world.clone());
-    let mut plane = Plane::open_with(
-        root,
-        Some(Box::new(move || clock.now())),
-        Some(Box::new(move |prefix: &str| ids.uid(prefix))),
-        Some(Box::new(move || {
-            let count = tokens.tokens.fetch_add(1, Ordering::SeqCst) + 1;
-            Ok(format!("session-{count}"))
-        })),
-    )
-    .expect("the adopted project opens");
+    let mut plane = open_in(root, &world).expect("the adopted project opens");
+    plane.host = Some(OracleHost::new(world.clone()));
+    (plane, world)
+}
+
+/// Another connection to the project, in the same world.
+pub fn open_in(root: &Path, world: &Arc<World>) -> Result<Plane> {
+    let (clock, ids) = world.sources();
+    let tokens = world.clone();
+    let tokens = Box::new(move || {
+        let count = tokens.tokens.fetch_add(1, Ordering::SeqCst) + 1;
+        Ok(format!("session-{count}"))
+    });
+    let mut plane = Plane::open_with(root, Some(clock), Some(ids), Some(tokens))?;
     let timed = world.clone();
     plane.gate = Box::new(move |command, folder, limit| {
         let mut result = run_gate(command, folder, limit);
@@ -139,7 +178,7 @@ pub fn open(root: &Path, seeded: &Value) -> (Plane, Arc<World>) {
         *timed.now.lock().expect("clock") += result.duration_seconds;
         result
     });
-    (plane, world)
+    Ok(plane)
 }
 
 /// Replaces every `{"$ref": [step, key, ...]}` by what that step answered.
@@ -293,7 +332,7 @@ fn records(records: Vec<Record>) -> Value {
     records.into_iter().map(Value::Object).collect()
 }
 
-fn run(plane: &mut Plane, world: &World, step: &Step) -> Result<Value> {
+fn run(plane: &mut Plane, world: &Arc<World>, step: &Step) -> Result<Value> {
     let task = |plane: &Plane| plane.store.get(step.text("task"), Some("task"));
     let (task_id, session) = (step.text("task"), step.text("session"));
     let root = plane.env.root.clone();
@@ -470,6 +509,30 @@ fn run(plane: &mut Plane, world: &World, step: &Step) -> Result<Value> {
         "merge" => workspaces::merge(&plane.env, &mut plane.store, task_id, session)?,
         "invalidate" => plane.invalidate()?,
         "scan" => discovery::scan(&root)?,
+        "flight" => {
+            *world.flight.lock().expect("a flight") = step.0["flight"].as_object().cloned();
+            return Ok(Value::Null);
+        }
+        "cli" => {
+            let host = plane.host.clone().expect("a host");
+            let words = step.texts("arguments");
+            return Ok(command_line::run(&root, world, host, &words));
+        }
+        "adopt" => {
+            let (clock, ids) = world.sources();
+            let folder = root.join(step.text("path"));
+            adopt_with(&folder, step.0["dry_run"] == true, Some(clock), Some(ids))?
+        }
+        "policy" => plane.store.transaction(|store| {
+            let current = adk_assurance_plane::plane::policy(store)?;
+            let paths = step.0["protected_paths"].clone();
+            let changed = with(&current, [("protected_paths", paths)]);
+            store.put("policy", &changed, Some(version(&current)?), "local")
+        })?,
+        "tree" => tree(&root.join(step.text("path"))),
+        "mode" => return Ok(mode(&root.join(step.text("path")))?),
+        "database" => return Ok(tables(&Store::open(root.join(step.text("path")), false)?)),
+        "console" => return Ok(crate::console::ask(&root, &step.0["requests"])),
         "call" => api::call(
             plane,
             step.text("name"),
@@ -511,6 +574,41 @@ fn run(plane: &mut Plane, world: &World, step: &Step) -> Result<Value> {
         other => panic!("unknown step {other}"),
     };
     Ok(answer.into())
+}
+
+#[cfg(unix)]
+fn mode(path: &Path) -> std::io::Result<Value> {
+    use std::os::unix::fs::PermissionsExt;
+    Ok((path.metadata()?.permissions().mode() & 0o777).into())
+}
+
+#[cfg(windows)]
+fn mode(path: &Path) -> std::io::Result<Value> {
+    path.metadata().map(|_| Value::Null)
+}
+
+/// Every file of a folder by content, without Git and the database.
+fn tree(root: &Path) -> Record {
+    let mut found = Record::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        for entry in std::fs::read_dir(folder).expect("a folder") {
+            let entry = entry.expect("an entry");
+            let path = entry.path();
+            if entry.file_type().expect("a type").is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let name = path.strip_prefix(root).expect("inside").to_string_lossy();
+            let name = name.replace('\\', "/");
+            let skipped = format!("{name}/").contains(".git/") || name.contains("state.db");
+            if !skipped && path.is_file() {
+                let bytes = std::fs::read(&path).expect("a file");
+                found.insert(name, sha256_hex(&bytes).into());
+            }
+        }
+    }
+    found
 }
 
 fn answer(result: Result<Value>) -> Value {
@@ -566,6 +664,18 @@ fn apart(ours: &Value, theirs: &Value, at: &str) -> Option<String> {
             .zip(right)
             .enumerate()
             .find_map(|(index, (one, other))| apart(one, other, &format!("{at}[{index}]"))),
+        // Of a long text, the first line that differs, with the one before it.
+        (Value::String(left), Value::String(right)) if left.contains('\n') && left != right => {
+            let (mut left, mut right) = (left.lines(), right.lines());
+            let mut before = "";
+            loop {
+                let (one, other) = (left.next(), right.next());
+                if one != other || one.is_none() {
+                    return Some(format!("{at}: after {before:?}: {one:?} and {other:?}"));
+                }
+                before = one.unwrap_or_default();
+            }
+        }
         _ => (encode(ours) != encode(theirs)).then(|| format!("{at}: {ours} and {theirs}")),
     }
 }
@@ -600,6 +710,9 @@ pub fn compare(cases: &[Case]) -> Vec<Vec<Value>> {
             case.name
         );
         let (mut plane, world) = open(&case.root, &expected["seeded"]);
+        // The name of `side` in the oracle, for files outside the project.
+        let side = format!("{}.side", case.root.display());
+        std::fs::create_dir(side).expect("a folder beside the project");
         let mut results: Vec<Value> = Vec::new();
         for (index, step) in case.script.iter().enumerate() {
             let step = resolve(step, &results);

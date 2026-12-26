@@ -5,8 +5,8 @@ checkpoints, agent leases, isolated Git workspaces and current verification evid
 CLI, MCP and the project console use the same application services and SQLite state.
 The existing `agentic-discipline` commands, adapters and release gates remain available.
 
-Released as 2.0.0 in the Python distribution, the standalone executables and the npm
-launcher (`npx -p agentic-discipline agentic`). It is stable within the trust boundary
+Released in the standalone executables and the npm launcher
+(`npx -p agentic-discipline agentic`). It is stable within the trust boundary
 in [LIMITATIONS.md](LIMITATIONS.md): one trusted OS user on a local filesystem.
 See [implementation status](../IMPLEMENTATION_STATUS.md), [design decisions](AUDIT.md),
 and [validation evidence](VALIDATION.md). The supplied [plan](plan/00_README.md) is
@@ -20,11 +20,10 @@ are for inspecting and steering that by hand. None of them is a step you have to
 
 ## Install and inspect
 
-Use Python 3.11 or newer, Git, and a Python SQLite build with FTS5 support. Adopting by hand
-is what `init` already did; it is idempotent, so running it again changes nothing:
+[Install the commands](../install.md); they need Git and nothing else. Adopting by hand is
+what `init` already did; it is idempotent, so running it again changes nothing:
 
 ```sh
-python -m pip install -e '.[dev]'
 agentic adopt /path/to/project --dry-run --json
 agentic adopt /path/to/project --json
 agentic --root /path/to/project status
@@ -117,6 +116,7 @@ Three things happen without being asked for:
 
 ```sh
 agentic work checkpoint --task TASK-... --session-file s.json --reason slice_complete
+agentic work widen      --task TASK-... --session-file s.json --path src/other.py --why "..."
 agentic work verify     --task TASK-... --session-file s.json
 agentic work finish     --task TASK-... --session-file s.json
 agentic work next

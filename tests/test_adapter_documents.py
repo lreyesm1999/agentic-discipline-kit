@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agentic_discipline.adapters import _index, _rules, _skill_document, sync_adapters
+from agentic_discipline.adapters import WORKFLOW, _index, _rules, _skill_document, sync_adapters
 from agentic_discipline.bootstrap import find_contract_root
 from agentic_discipline.skills import Discipline, load_disciplines
 
@@ -50,6 +50,7 @@ def test_the_index_lists_each_discipline_and_says_where_the_text_lives() -> None
 
     assert rendered == (
         "# Agentic Discipline\n\n"
+        f"## How to work here\n\n{WORKFLOW}\n\n"
         "## Non-negotiables\n\n"
         "- Prove it or report UNKNOWN.\n"
         "- Never weaken a gate.\n\n"

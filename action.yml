@@ -12,17 +12,28 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Prepare Agentic Discipline CLI
-      uses: actions/setup-python@v7
-      with:
-        python-version: "3.12"
-        cache: pip
-    - name: Install Agentic Discipline CLI
+    # The release of the version this action is pinned to, checked against its SHA256SUMS.
+    - name: Install Agentic Discipline CLI (Linux)
+      if: runner.os != 'Windows'
       shell: bash
-      run: python -m pip install --quiet "${GITHUB_ACTION_PATH}"
+      env:
+        AGENTIC_DISCIPLINE_INSTALL_DIR: ${{ runner.temp }}/agentic-discipline
+      run: |
+        AGENTIC_DISCIPLINE_VERSION="$(cat "${GITHUB_ACTION_PATH}/VERSION")" sh "${GITHUB_ACTION_PATH}/scripts/install.sh"
+        echo "${AGENTIC_DISCIPLINE_INSTALL_DIR}" >> "${GITHUB_PATH}"
+    - name: Install Agentic Discipline CLI (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        AGENTIC_DISCIPLINE_INSTALL_DIR: ${{ runner.temp }}\agentic-discipline
+        AGENTIC_DISCIPLINE_NO_MODIFY_PATH: "1"
+      run: |
+        $env:AGENTIC_DISCIPLINE_VERSION = (Get-Content "$env:GITHUB_ACTION_PATH/VERSION").Trim()
+        & "$env:GITHUB_ACTION_PATH/scripts/install.ps1"
+        $env:AGENTIC_DISCIPLINE_INSTALL_DIR >> $env:GITHUB_PATH
     - name: Run quality gates
       shell: bash
-      run: >-
-        agentic-discipline quality
-        --config "${{ inputs.config }}"
-        --artifacts "${{ inputs.artifacts }}"
+      env:
+        CONFIG: ${{ inputs.config }}
+        ARTIFACTS: ${{ inputs.artifacts }}
+      run: agentic-discipline quality --config "$CONFIG" --artifacts "$ARTIFACTS"

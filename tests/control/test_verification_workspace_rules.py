@@ -83,7 +83,11 @@ def test_changed_file_budget_is_exceeded(project: Any) -> None:
 def test_changes_outside_scope_are_rejected(project: Any) -> None:
     task, session = _claimed(project)
     (project.root / "other.py").write_text("x = 1\n")
-    _rejects("SCOPE_EXCEEDED", "Changes outside task scope", verify, project, task, session)
+    message = (
+        "Changes outside task scope: other.py. Undo them, or add them to the task with a reason"
+        " (work widen)"
+    )
+    _rejects("SCOPE_EXCEEDED", message, verify, project, task, session)
 
 
 def test_protected_changes_need_review(project: Any) -> None:

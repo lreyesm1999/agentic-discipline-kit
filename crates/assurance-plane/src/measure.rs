@@ -9,7 +9,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{ErrorKind, Read};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -281,6 +281,45 @@ pub fn resolve(path: &Path) -> std::io::Result<PathBuf> {
         Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
         _ => resolved,
     })
+}
+
+/// `Path.resolve()` for a path of which the end may not exist yet: links are followed as
+/// far as there is something to follow.
+pub fn resolve_loosely(path: &Path) -> std::io::Result<PathBuf> {
+    if let Ok(resolved) = resolve(path) {
+        return Ok(resolved);
+    }
+    let mut pending: Vec<PathBuf> = vec![std::path::absolute(path)?];
+    let mut resolved = PathBuf::new();
+    // As many links as Linux follows; a longer chain is a loop.
+    let mut links = 0;
+    while let Some(next) = pending.pop() {
+        let mut parts = next.components();
+        let Some(part) = parts.next() else { continue };
+        let rest = parts.as_path().to_path_buf();
+        pending.push(rest);
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                resolved.pop();
+            }
+            Component::Prefix(_) | Component::RootDir => resolved.push(part),
+            Component::Normal(name) => {
+                resolved.push(name);
+                if let Ok(found) = resolve(&resolved) {
+                    resolved = found;
+                } else if let Ok(target) = resolved.read_link() {
+                    links += 1;
+                    if links > 40 {
+                        return Err(std::io::Error::other("too many links"));
+                    }
+                    resolved.pop();
+                    pending.push(target);
+                }
+            }
+        }
+    }
+    Ok(resolved)
 }
 
 #[cfg(test)]

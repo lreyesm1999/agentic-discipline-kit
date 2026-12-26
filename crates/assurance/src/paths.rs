@@ -99,10 +99,19 @@ pub fn check_changes(
         "BUDGET_EXCEEDED",
         "Changed-file budget exceeded",
     )?;
+    let outside: Vec<&str> = changed
+        .iter()
+        .map(|c| c.path.as_str())
+        .filter(|path| !in_scope(path, scope))
+        .collect();
     require(
-        changed.iter().all(|c| in_scope(&c.path, scope)),
+        outside.is_empty(),
         "SCOPE_EXCEEDED",
-        "Changes outside task scope",
+        &format!(
+            "Changes outside task scope: {}. Undo them, or add them to the task with a reason \
+             (work widen)",
+            outside.join(", ")
+        ),
     )?;
     require(
         !changed.iter().any(|c| is_protected(&c.path, protected)),

@@ -32,10 +32,10 @@ Build with Cargo and a native C compiler for bundled SQLite. After building, the
 
 ```sh
 cargo build --locked --release --manifest-path crates/adk/Cargo.toml
-python crates/adk/install/package.py --binary crates/adk/target/release/adk --target linux-x64 --out ./dist
+sh crates/adk/install/package.sh crates/adk/target/release/adk linux-x64 ./dist
 ```
 
-The packaging helper takes the matching executable for the target and writes an archive and SHA-256 sidecar. The executable needs no Python, Node.js or database server at runtime. Python is only used to package the release and run the development benchmark.
+The packaging script takes the matching executable for the target and writes an archive and SHA-256 sidecar. On Windows it is `package.ps1 -Binary ... -Target windows-x64 -Out ...`. The executable needs no Python, Node.js or database server at runtime.
 
 ## View your own events
 

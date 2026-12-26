@@ -286,31 +286,55 @@ def test_sh_leaves_an_existing_install_alone_when_the_new_build_does_not_run(
 
     assert completed.returncode == 1
     assert "GLIBC_2.38" in completed.stderr
-    assert "pipx install agentic-discipline-kit" in completed.stderr
+    assert "cargo install --locked --git" in completed.stderr
     assert sorted(path.name for path in bindir.iterdir()) == ["agentic-discipline"]
     assert "previous" in (bindir / "agentic-discipline").read_text(encoding="utf-8")
 
 
 @linux_x64
-def test_sh_falls_back_to_pypi_when_the_build_does_not_run(
-    release: tuple[Path, str], tmp_path: Path
-) -> None:
+def test_sh_never_installs_with_another_tool(release: tuple[Path, str], tmp_path: Path) -> None:
     served, base = release
     payload = _linux_archive("2.1.0", body=_UNRUNNABLE)
     _publish(served, "v2.1.0", LINUX_ASSET, payload, _sums(LINUX_ASSET, payload))
-    calls = tmp_path / "uv-calls.txt"
-    path = _toolbox(tmp_path, uv=f'echo "$*" >> "{calls}"\n')
-    bindir = tmp_path / "bin"
+    calls = tmp_path / "calls.txt"
+    fake = f'echo "$0 $*" >> "{calls}"\n'
+    path = _toolbox(tmp_path, uv=fake, pipx=fake, cargo=fake)
 
-    completed = _run_sh(base, bindir, PATH=path, AGENTIC_DISCIPLINE_VERSION="2.1.0")
+    completed = _run_sh(base, tmp_path / "bin", PATH=path, AGENTIC_DISCIPLINE_VERSION="2.1.0")
 
-    assert completed.returncode == 0, completed.stderr
-    assert "GLIBC_2.38" in completed.stdout + completed.stderr
-    assert (
-        calls.read_text(encoding="utf-8").strip()
-        == "tool install --force agentic-discipline-kit==2.1.0"
+    assert completed.returncode == 1
+    assert "nothing was installed" in completed.stderr
+    assert not calls.exists()
+    assert not (tmp_path / "bin").exists()
+
+
+@linux_x64
+@pytest.mark.parametrize(
+    ("system", "asset"),
+    [("Linux aarch64", "agentic-discipline-Linux-ARM64.tar.gz"), ("Darwin arm64", None)],
+)
+def test_sh_knows_which_platforms_have_a_build(
+    release: tuple[Path, str], tmp_path: Path, system: str, asset: str | None
+) -> None:
+    served, base = release
+    kernel, machine = system.split()
+    path = _toolbox(tmp_path)
+    fake = Path(path) / "uname"
+    fake.unlink()
+    fake.write_text(
+        f'#!/bin/sh\n[ "$1" = -s ] && echo {kernel} || echo {machine}\n', encoding="utf-8"
     )
-    assert not bindir.exists()
+    fake.chmod(0o755)
+    if asset:
+        payload = _linux_archive("9.9.9")
+        _publish(served, None, asset, payload, _sums(asset, payload))
+
+    completed = _run_sh(base, tmp_path / "bin", PATH=path)
+
+    assert completed.returncode == (0 if asset else 1), completed.stderr
+    assert (tmp_path / "bin" / "agentic").exists() == bool(asset)
+    if not asset:
+        assert f"there is no build for {kernel}-{machine} yet" in completed.stderr
 
 
 @pytest.mark.skipif(shutil.which("sh") is None, reason="needs a POSIX sh")

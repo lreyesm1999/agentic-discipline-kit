@@ -445,6 +445,12 @@ DISPATCH: list[
         [("work.finish", (PLANE, "TASK-A", "token"), {"summary": None})],
         ("result", "work.finish"),
     ),
+    (
+        "work_widen",
+        {"task_id": "TASK-A", "session": "token", "paths": ["a.py"], "reason": "needed"},
+        [("work.widen", (PLANE, "TASK-A", "token", ["a.py"], "needed"), {})],
+        ("result", "work.widen"),
+    ),
     ("work_next", {}, [("work.next_ready", (PLANE,), {})], ("result", "work.next_ready")),
 ]
 

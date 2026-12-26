@@ -28,10 +28,15 @@ def git_installed() -> bool:
     return shutil.which("git") is not None
 
 
+# The answers are read by the gates, so the person's settings must not change their form: a
+# quoted name such as "specs/\\303\\261.md" would not be recognised as a protected path.
+GIT_FORM = ("core.quotePath=false", "diff.noprefix=false", "diff.mnemonicPrefix=false")
+
+
 def run_git(args: list[str], cwd: Path | None = None) -> str:
     try:
         process = subprocess.run(
-            ["git", *args],
+            ["git", *(word for form in GIT_FORM for word in ("-c", form)), *args],
             cwd=cwd,
             check=False,
             capture_output=True,
@@ -51,5 +56,6 @@ def run_git(args: list[str], cwd: Path | None = None) -> str:
 
 
 def changed_files(base_ref: str, cwd: Path | None = None) -> list[str]:
-    output = run_git(["diff", "--name-only", base_ref, "--"], cwd=cwd)
-    return [line.strip() for line in output.splitlines() if line.strip()]
+    # A renamed file changed in both places: the old one may be protected.
+    listing = ["diff", "--name-only", "-z", "--no-renames", base_ref, "--"]
+    return [name for name in run_git(listing, cwd=cwd).split("\0") if name]

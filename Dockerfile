@@ -1,14 +1,14 @@
-FROM python:3.12-slim AS builder
+FROM rust:1-alpine AS builder
 
+RUN apk add --no-cache musl-dev
 WORKDIR /source
 COPY . .
-RUN python -m pip wheel --wheel-dir /wheels .
+RUN cargo build --release --locked --manifest-path crates/cli/Cargo.toml
 
-FROM python:3.12-slim
+FROM alpine:3
 
-COPY --from=builder /wheels /wheels
-RUN python -m pip install --no-cache-dir --no-index --find-links=/wheels agentic-discipline-kit \
-    && rm -rf /wheels
+RUN apk add --no-cache git
+COPY --from=builder /source/crates/cli/target/release/agentic-discipline /source/crates/cli/target/release/agentic /usr/local/bin/
 
 WORKDIR /workspace
 ENTRYPOINT ["agentic-discipline"]

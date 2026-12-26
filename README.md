@@ -10,7 +10,7 @@
 [![PyPI](https://img.shields.io/pypi/v/agentic-discipline-kit?logo=pypi&logoColor=white&label=PyPI)](https://pypi.org/project/agentic-discipline-kit/)
 [![CI](https://github.com/lreyesm1999/agentic-discipline-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/lreyesm1999/agentic-discipline-kit/actions/workflows/ci.yml)
 [![Security](https://github.com/lreyesm1999/agentic-discipline-kit/actions/workflows/security.yml/badge.svg)](https://github.com/lreyesm1999/agentic-discipline-kit/actions/workflows/security.yml)
-[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Rust](https://img.shields.io/badge/built%20with-Rust-B7410E?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
 
 <p>
@@ -74,8 +74,8 @@ curl -fsSL https://raw.githubusercontent.com/lreyesm1999/agentic-discipline-kit/
 irm https://raw.githubusercontent.com/lreyesm1999/agentic-discipline-kit/main/scripts/install.ps1 | iex
 ```
 The script checks the download against the release's `SHA256SUMS` before installing; see
-[docs/install.md](docs/install.md#the-cli-for-gates-and-ci) for options and uninstalling. With Python
-tooling, `pipx install agentic-discipline-kit` works too.
+[docs/install.md](docs/install.md#the-cli-for-gates-and-ci) for options,
+uninstalling, and building it from source on macOS.
 
 *Using Claude Code?*
 ```text

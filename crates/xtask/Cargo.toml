@@ -1,0 +1,11 @@
+[package]
+name = "adk-xtask"
+version = "3.0.0-alpha.3"
+edition = "2024"
+license = "MIT"
+description = "Checks and chores of this repository, for contributors and CI"
+publish = false
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
