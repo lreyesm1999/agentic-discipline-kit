@@ -17,6 +17,7 @@ mod engine;
 mod faults;
 mod host;
 mod knowledge_import;
+mod leases;
 mod legacy;
 mod odd;
 mod operations;

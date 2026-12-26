@@ -8,7 +8,7 @@ use crate::assurance::compiler::Phase;
 use crate::assurance::service;
 use crate::host::{self, Host};
 use crate::knowledge::{self, Query};
-use crate::plane::{Plane, policy};
+use crate::plane::{LEASE_SECONDS, Plane, policy};
 use crate::record::{field, flag, list, malformed, record, text, texts, with};
 use crate::work::{REQUEST_NOTE, protected_among, room};
 use crate::{Record, Result, StoreError};
@@ -572,6 +572,7 @@ pub fn start(plane: &mut Plane, request: &str, options: Options) -> Result<Recor
     };
     host.requires(&flight)?;
 
+    plane.expire()?;
     let derived = derive(plane, request)?;
     let contract = derived["contract"].as_object().cloned().unwrap_or_default();
     let provenance = derived["provenance"].clone();
@@ -685,7 +686,9 @@ fn report(
         };
         let joined = plane.join(options.agent, capabilities)?;
         session = joined["session"].clone();
-        lease = plane.claim(&id, text(&joined, "session")?, 300)?.into();
+        lease = plane
+            .claim(&id, text(&joined, "session")?, LEASE_SECONDS)?
+            .into();
         task = plane.store.get(&id, None)?;
     }
     if let Some(held) = held.as_ref().filter(|_| ready) {
@@ -706,6 +709,9 @@ fn report(
     let reason = match (state.as_str(), held) {
         ("READY", _) if task["state"] == "READY" => {
             "the task is ready, and nobody has claimed it".to_owned()
+        }
+        ("READY", _) if lease.is_null() => {
+            "the task is claimed already: go on with the session of that claim".to_owned()
         }
         ("READY", _) => "the task is claimed and the work may proceed".to_owned(),
         ("WAITING", Some(held)) => {

@@ -77,6 +77,7 @@ pub fn checkpoint(
         "INVALID_CHECKPOINT",
         &format!("Unknown reason: {reason}"),
     )?;
+    plane.keep(task_id, session)?;
     let (task, _) = owned(&mut plane.store, task_id, session)?;
     let previous = latest(of_task(&plane.store, "checkpoint", task_id)?, |c| {
         c["payload"]["timestamp"].clone()
@@ -242,6 +243,7 @@ pub fn widen(
         "INVALID_PATH",
         "Name the files or directories to add",
     )?;
+    plane.keep(task_id, session)?;
     let (added, task) = plane.store.transaction(|store| {
         let (task, lease) = owned(store, task_id, session)?;
         require(
@@ -367,6 +369,7 @@ fn admit_new_files(plane: &mut Plane, task_id: &str, session: &str) -> Result<()
 
 /// `work.verify`: the declared verifiers, and what remains unproven after them.
 pub fn verify(plane: &mut Plane, task_id: &str, session: &str) -> Result<Record> {
+    plane.keep(task_id, session)?;
     if in_progress(&plane.store.get(task_id, None)?) {
         admit_new_files(plane, task_id, session)?;
     }

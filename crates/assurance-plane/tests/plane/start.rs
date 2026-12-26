@@ -428,7 +428,8 @@ fn script(seed: u64) -> Vec<Value> {
             }
             4 => {
                 s.step(json!({"do": "approve_command", "command": FAILS}));
-                s.step(json!({"do": "advance", "seconds": 200}));
+                // Not so much that a lease has to be extended, which v2 does not do.
+                s.step(json!({"do": "advance", "seconds": 10}));
             }
             _ => {
                 let claim = rng.below(4) > 0;

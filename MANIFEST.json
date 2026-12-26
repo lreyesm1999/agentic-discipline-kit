@@ -104,8 +104,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "853c2386fa06c0ea75bd677f123ca62e97cb06816b19c1e3ed655ae4742a088d",
-      "bytes": 36966
+      "sha256": "06d857d90a0049da17a0d4f7d6f008ea5b4ae6a1d33d0b5de6f5d56ccf16f844",
+      "bytes": 37338
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -879,8 +879,8 @@
     },
     {
       "path": "crates/assurance-plane/src/lib.rs",
-      "sha256": "54e3ef5ffd2aad9663670f33111e96726888d990e62398a5725cdaf0e0c9841a",
-      "bytes": 2349
+      "sha256": "df67e4c713c8c8c8871ccc889af2440ed8ab844bdf265eb2025ff3261180f570",
+      "bytes": 2718
     },
     {
       "path": "crates/assurance-plane/src/measure.rs",
@@ -889,8 +889,8 @@
     },
     {
       "path": "crates/assurance-plane/src/plane.rs",
-      "sha256": "f382af35117787dab79e741c8d1f1364534b29dd377c66f5061e8cca20e10e3a",
-      "bytes": 44031
+      "sha256": "8e78fa5d7517cee43139dbd2d04387ae6b5daea347badf2d90c49229099d0947",
+      "bytes": 45600
     },
     {
       "path": "crates/assurance-plane/src/questions.rs",
@@ -924,8 +924,8 @@
     },
     {
       "path": "crates/assurance-plane/src/start.rs",
-      "sha256": "b112bf0fcba2f4499f4ec9b8b6692372d2313a86f5d98ee783b8cf75bb077c57",
-      "bytes": 29325
+      "sha256": "8d4952180dc4943c80984673ab728adbe444fb5e318c9100bf4a2561bfbc89a0",
+      "bytes": 29543
     },
     {
       "path": "crates/assurance-plane/src/symbols.rs",
@@ -939,8 +939,8 @@
     },
     {
       "path": "crates/assurance-plane/src/work.rs",
-      "sha256": "98652d90f68262e1cb5091283d3f2bb1e5d342e1a59d1c42a665aaf0af9c66a9",
-      "bytes": 18181
+      "sha256": "8bad35e65aa828205845623cbfadf60a41ebba2bbdc72d6b7cd6f40d88c5cf46",
+      "bytes": 18286
     },
     {
       "path": "crates/assurance-plane/src/workspaces.rs",
@@ -959,8 +959,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/common.rs",
-      "sha256": "8ba8ea304b5bfb930ade53af389434c6dae7a6bbc647b0106cde243143226cf6",
-      "bytes": 31537
+      "sha256": "69013ef2e5345538f291519901bbde232533a52dfe5d84a3767c367055de39f0",
+      "bytes": 32439
     },
     {
       "path": "crates/assurance-plane/tests/plane/compiled_context.rs",
@@ -1008,14 +1008,19 @@
       "bytes": 70644
     },
     {
+      "path": "crates/assurance-plane/tests/plane/leases.rs",
+      "sha256": "9e71a9b94adaeb19241ad32f86b36e1d12501a974011c94205b77e7cd32c06cc",
+      "bytes": 6944
+    },
+    {
       "path": "crates/assurance-plane/tests/plane/legacy.rs",
       "sha256": "1d4c55775fb0826de54b2f53e9d87c917affb0537d4b5b18e7da80aa62d94c87",
       "bytes": 11699
     },
     {
       "path": "crates/assurance-plane/tests/plane/main.rs",
-      "sha256": "f573d588ef75589e4ba0c09d1a88680d2c7179de4e98faa2d275c0190f5aa5c5",
-      "bytes": 597
+      "sha256": "cbc2bcf23b2175c17ad9baefef2228e5ad54f80d7c003dd3612f4e383f522d1a",
+      "bytes": 609
     },
     {
       "path": "crates/assurance-plane/tests/plane/odd.rs",
@@ -1024,8 +1029,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/operations.rs",
-      "sha256": "ff3ed28507dd1786918f3f6465e4510e8b340abd14ca1eecbf224c34186ed1d6",
-      "bytes": 21489
+      "sha256": "b5172982a8d4f811fc80cb64ae8dfb4ee432343134c48c062c5febfb6a32f0f4",
+      "bytes": 21709
     },
     {
       "path": "crates/assurance-plane/tests/plane/questions.rs",
@@ -1039,8 +1044,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/start.rs",
-      "sha256": "019f595d55f7a85beb2e026bc42f9beb7b114d158d83086e206d6d30cc0ef341",
-      "bytes": 18430
+      "sha256": "1b1a6e4c1dfed71f54ccdd7906c9103d4250c71be4317229d36747836a9d36db",
+      "bytes": 18515
     },
     {
       "path": "crates/assurance-store/Cargo.lock",

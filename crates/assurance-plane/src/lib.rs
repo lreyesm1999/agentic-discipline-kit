@@ -24,6 +24,10 @@
 //!   restricts it.
 //! - The console answers each connection on its own thread with a time limit, sends no
 //!   `Server` or `Date` header, and explains an error in plain text instead of HTML.
+//! - Work in progress keeps its claim: `work_checkpoint`, `work_widen`, `work_verify` and
+//!   `work_finish` extend a lease that is about to run out, and take back one that did if
+//!   nobody else has the task. `work_start` offers again what ran out, and does not say that
+//!   it claimed what it did not. In v2 any work of more than five minutes could not finish.
 //! - `NaN` and `Infinity` are not accepted in JSON input, and an integer beyond 64 bits is
 //!   read as a float.
 
