@@ -3,9 +3,10 @@
 
 use crate::assurance::compiler::Phase;
 use crate::assurance::resolver::obligations_for;
-use crate::assurance::service;
+use crate::assurance::{needs, service};
 use crate::measure::files;
 use crate::plane::{Plane, latest, of_task, owned, parallel_safety, policy, workspace_root};
+use crate::points;
 use crate::record::{field, flag, list, record, text, texts, with};
 use crate::verification::changed_paths;
 use crate::{Record, Result, Store, StoreError};
@@ -179,7 +180,7 @@ pub(crate) const REQUEST_NOTE: &str = "request digest ";
 const TEST_FOLDERS: [&str; 4] = ["test", "tests", "__tests__", "spec"];
 
 /// `work._is_test`: a file that only checks others, by where it is or how it is called.
-fn is_test(path: &str) -> bool {
+pub(crate) fn is_test(path: &str) -> bool {
     let path = path.to_lowercase();
     let mut folders: Vec<&str> = path.split('/').collect();
     let name = folders.pop().unwrap_or_default();
@@ -394,6 +395,24 @@ pub fn finish(
 ) -> Result<Record> {
     let next = Some("complete the task");
     let marker = checkpoint(plane, task_id, session, "before_integration", summary, next)?;
+    // Before the verifiers, because the tests that are missing change the files they look at.
+    let missing = points::standing(&plane.store, task_id)?.missing;
+    if !missing.is_empty() {
+        let next = "agentic work prove --point <number>=<test> for each one, or --untested \
+                    <number> --why <reason> when no test can show it";
+        return Ok(record([
+            ("status", "BLOCKED".into()),
+            ("state", state(plane, task_id)?),
+            ("code", "POINTS_UNPROVEN".into()),
+            ("reason", points::told(&missing)?.into()),
+            ("next", next.into()),
+            ("points", missing.into()),
+            ("outstanding", marker["outstanding"].clone()),
+            ("checkpoint", marker["checkpoint"].clone()),
+            ("verification", Value::Null),
+            ("completion", Value::Null),
+        ]));
+    }
     let mut verification = Value::Null;
     if state(plane, task_id)? == "CLAIMED" {
         let verified = verify(plane, task_id, session)?;
@@ -414,6 +433,23 @@ pub fn finish(
             ]));
         }
     }
+    let broken = points::refresh(plane, task_id, session)?;
+    if !broken.is_empty() {
+        return Ok(record([
+            ("status", "BLOCKED".into()),
+            ("state", state(plane, task_id)?),
+            ("code", "POINTS_FAILED".into()),
+            (
+                "reason",
+                "the tests of these points passed before and do not pass now".into(),
+            ),
+            ("points", broken.into()),
+            ("outstanding", marker["outstanding"].clone()),
+            ("checkpoint", marker["checkpoint"].clone()),
+            ("verification", verification),
+            ("completion", Value::Null),
+        ]));
+    }
     let (code, reason) = match plane.complete(task_id, session) {
         Ok(completion) => {
             let pending = completion.get("pending_proof").and_then(Value::as_array);
@@ -424,6 +460,25 @@ pub fn finish(
                 "the task is complete, and nothing in this project can prove the claims in \
                  `outstanding`: tell the user which they are"
             };
+            let mut reason = reason.to_owned();
+            for (key, what) in [
+                (
+                    "untested_points",
+                    "no test shows these points of the request",
+                ),
+                (
+                    "points_true_before",
+                    "the tests of these points passed before the change too",
+                ),
+            ] {
+                if completion.contains_key(key) {
+                    let points: Vec<String> = list(&completion, key)?
+                        .iter()
+                        .map(|point| py_str(&point["point"]))
+                        .collect();
+                    reason += &format!(". Tell the user that {what}: {}", points.join(", "));
+                }
+            }
             return Ok(record([
                 ("status", "PASS".into()),
                 ("state", state(plane, task_id)?),
@@ -438,7 +493,7 @@ pub fn finish(
         Err(error) => return Err(error),
     };
     let (task, _) = owned(&mut plane.store, task_id, session)?;
-    Ok(record([
+    let mut refusal = record([
         ("status", "BLOCKED".into()),
         ("state", task["state"].clone()),
         ("code", code.into()),
@@ -447,7 +502,19 @@ pub fn finish(
         ("checkpoint", marker["checkpoint"].clone()),
         ("verification", verification),
         ("completion", Value::Null),
-    ]))
+    ]);
+    if code == "PROOF_DEBT" {
+        let needs = needs::of(&plane.env, &plane.store, &task)?;
+        // Why none of them may stay pending is said after their identifiers.
+        let said = text(&refusal, "reason")?;
+        let risk = said
+            .find(". The files that changed")
+            .map_or("", |at| &said[at..]);
+        let reason = needs::told(&needs)? + risk;
+        refusal.insert("reason".into(), reason.into());
+        refusal.insert("needs".into(), needs.into());
+    }
+    Ok(refusal)
 }
 
 /// `work.next_ready`: the first task that can be claimed now.

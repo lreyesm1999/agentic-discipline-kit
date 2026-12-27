@@ -48,7 +48,21 @@ The format is inspired by Keep a Changelog and versions follow Semantic Versioni
 - A verifier or a quality gate that runs `python` needs one installed. The old commands lent
   verifiers the interpreter they ran on.
 
+- **The claim about money no longer denies what the request asks for.** It said that financial
+  results were unchanged, also in work asked for to change them. Now it says that they change
+  only where the request asks for it.
+
 ### Added
+- **Each point of a request is shown by its own test.** When the request names a document with
+  numbered points, `agentic work start` lists them, and `agentic work prove` records the test that
+  shows each one, after running it on the work and on the files as they were before it.
+  `agentic work finish` refuses while a point is missing and names the ones that no test shows.
+  This comes from a trial in which the kit let incomplete work pass as complete; whether it
+  avoids that has not been measured yet.
+- **The risk of a change is also read in what it says**, not only in the names of its files, so a
+  change to permissions in a file called `people.py` raises the claims about permissions.
+- **A refusal says in words what is missing**, what would prove it and what only the owner can
+  decide. It gave identifiers.
 - **The Observer, `adk`: a local dashboard of what coding agents do.** Experimental. It reads
   the session files of Codex and Claude Code, only when asked to, keeps them in a local
   database, and shows sessions, activity and token use in the browser from a loopback

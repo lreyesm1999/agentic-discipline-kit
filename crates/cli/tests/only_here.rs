@@ -189,6 +189,10 @@ fn the_gates_of_a_python_project_look_at_the_project() {
 /// Work that starts in `shop/rates.py` and changes these files, from its request to its end:
 /// the exit code and the answer.
 fn finished(gate: &str, changed: &[&str]) -> (Option<i32>, serde_json::Value) {
+    finished_with(gate, changed, "RATE = 2\n")
+}
+
+fn finished_with(gate: &str, changed: &[&str], now: &str) -> (Option<i32>, serde_json::Value) {
     let project = Project::installed();
     let gates = format!(
         r#"{{"project": "shop", "gates": [{{"name": "{gate}", "command": ["git", "--version"]}}]}}"#
@@ -214,7 +218,7 @@ fn finished(gate: &str, changed: &[&str]) -> (Option<i32>, serde_json::Value) {
     ]
     .concat();
     for path in changed {
-        project.write(path, "RATE = 2\n");
+        project.write(path, now);
         widen.extend(["--path", path]);
     }
     let (code, said) = project.ask("agentic", &widen);
@@ -249,6 +253,92 @@ fn work_that_grew_into_high_risk_is_refused() {
     assert_eq!(code, Some(2), "{answer}");
     assert_eq!(answer["code"], "PROOF_DEBT", "{answer}");
     assert!(answer.to_string().contains("of HIGH risk"), "{answer}");
+}
+
+/// Nothing in the name of the file says that it decides who may do what.
+#[test]
+fn a_change_is_known_by_what_it_says() {
+    let much = "def grant(user, permission): return permission\n".repeat(5);
+    let (code, answer) = finished_with("unit_tests", &["shop/people.py"], &much);
+    assert_eq!(code, Some(0), "{answer}");
+    let claims = answer["outstanding"].to_string();
+    assert!(claims.contains("Unauthorized callers"), "{answer}");
+    let little = "def grant(user, permission): return permission\n";
+    let (code, answer) = finished_with("unit_tests", &["shop/people.py"], little);
+    assert_eq!(
+        (code, &answer["outstanding"]),
+        (Some(0), &serde_json::json!([]))
+    );
+}
+
+#[test]
+fn a_refusal_says_in_words_what_is_needed() {
+    let (_, answer) = finished("unit_tests", &["shop/money.py", "shop/auth.py"]);
+    let needs = answer["needs"].as_array().expect("needs");
+    assert_eq!(needs.len(), 2, "{answer}");
+    let money = needs
+        .iter()
+        .find(|need| need["files"] == serde_json::json!(["shop/money.py"]))
+        .expect("the claim about money");
+    let said = |key: &str| money[key].as_str().expect("words").to_owned();
+    assert!(said("asked_because").contains("money surface"), "{answer}");
+    assert!(
+        said("needed").contains("with regression in its name"),
+        "{answer}"
+    );
+    let waive = format!("agentic assurance waive {}", said("obligation_id"));
+    assert!(said("owner_can").starts_with(&waive), "{answer}");
+    let reason = answer["reason"].as_str().expect("a reason");
+    assert!(
+        reason.contains("only where the request asks for it"),
+        "{reason}"
+    );
+    assert!(reason.contains("Ask the owner"), "{reason}");
+}
+
+#[test]
+fn a_request_with_points_is_complete_when_each_one_is_shown() {
+    const KEY: &str = ".agentic/control/session";
+    let project = Project::installed();
+    let gate = r#"{"name": "unit_tests", "command": ["git", "--version"]}"#;
+    project.write(
+        "agentic.config.json",
+        &format!(r#"{{"project": "shop", "gates": [{gate}]}}"#),
+    );
+    project.write(
+        "docs/sales.md",
+        "# Sales\n\n1. A sale has a discount.\n2. It ends.\n",
+    );
+    project.commit();
+    let request = "Do docs/sales.md in shop/cart.py";
+    let start = ["work", "start", request, "--session-out", KEY];
+    let (_, said) = project.ask("agentic", &start);
+    assert!(said.contains("  1. A sale has a discount."), "{said}");
+    let (_, said) = project.ask("agentic", &[&start[..3], &["--json"]].concat());
+    let answer: serde_json::Value = serde_json::from_str(&said).expect("JSON");
+    let task = answer["data"]["task"]["id"].as_str().expect("a task");
+    let held = ["--task", task, "--session-file", KEY];
+    project.write("shop/cart.py", "def total(items):\n    return 1\n");
+    let finish = [&["work", "finish"], &held[..]].concat();
+    let (code, said) = project.ask("agentic", &finish);
+    assert_eq!(code, Some(2), "{said}");
+    assert!(said.contains("POINTS_UNPROVEN"), "{said}");
+    let shown = [
+        "--point",
+        "1=HEAD",
+        "--untested",
+        "2",
+        "--why",
+        "it is said",
+    ];
+    let (code, said) = project.ask("agentic", &[&["work", "prove"], &held[..], &shown].concat());
+    assert_eq!(code, Some(0), "{said}");
+    let (code, said) = project.ask("agentic", &finish);
+    assert_eq!(code, Some(0), "{said}");
+    assert!(
+        said.contains("no test shows these points of the request: 2"),
+        "{said}"
+    );
 }
 
 /// The identifiers of the index are random, so an order that comes from them shows here.

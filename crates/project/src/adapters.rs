@@ -310,9 +310,10 @@ fn skill_document(item: &Discipline, core: &str) -> String {
 pub const WORKFLOW: &str = r#"When you are asked to implement or change something and the `agentic` command is available:
 
 1. Run `agentic preflight` before the first edit. `BLOCKED` stops the work. If it says that the project has no control plane by choice, follow the disciplines below and say so.
-2. Run `agentic work start "<the request>" --session-out .agentic/control/session`. It makes the task and claims it. If it asks for a decision, ask the user; do not answer it yourself.
+2. Run `agentic work start "<the request>" --session-out .agentic/control/session`. It makes the task and claims it. If it asks for a decision, ask the user; do not answer it yourself. When the request names a document with numbered points, it lists them.
 3. Work inside the scope of the task. If the work needs another file, add it with a true reason: `agentic work widen --task <id> --session-file .agentic/control/session --path <file> --why "<reason>"`. New tests, and new files beside the ones in scope, are added for you.
-4. Before you say that the work is complete, go through the request point by point, and then run `agentic work finish --task <id> --session-file .agentic/control/session`. If it refuses, fix the cause, run `agentic work verify` with the same options and finish again, or report what is missing. Never claim completion that it refused."#;
+4. If the task has points, write a test for each one that fails when it is not done, and record them, several at once: `agentic work prove --task <id> --session-file .agentic/control/session --point 1=<test> --point 2=<test>`. A test is named as the test command of the project takes it, such as `tests/test_a.py::test_b`. Read the point again before you write its test. For a point that no test can show, use `--untested <number> --why "<reason>"`; the user will be told.
+5. Before you say that the work is complete, go through the request point by point, and then run `agentic work finish --task <id> --session-file .agentic/control/session`. If it refuses, fix the cause, run `agentic work verify` with the same options and finish again, or report what is missing. Never claim completion that it refused. When the refusal has `owner_can`, tell the user in plain words what is not proven and what they can decide."#;
 
 /// `_index`.
 fn index(source: &Source, location: &str) -> String {

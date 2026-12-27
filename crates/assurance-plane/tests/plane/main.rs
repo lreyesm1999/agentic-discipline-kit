@@ -21,6 +21,7 @@ mod leases;
 mod legacy;
 mod odd;
 mod operations;
+mod points;
 mod questions;
 mod random;
 mod start;

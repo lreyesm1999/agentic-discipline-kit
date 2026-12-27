@@ -26,13 +26,14 @@ fn shared() -> impl Iterator<Item = &'static Tool> {
 }
 
 #[test]
-fn four_operations_are_added_to_those_of_v2() {
+fn five_operations_are_added_to_those_of_v2() {
     let added: Vec<_> = CATALOGUE.iter().skip(shared().count()).collect();
     let expected = [
         ("compile_context", true, false),
         ("open_questions", true, false),
         ("propose_answer", false, false),
         ("confirm_answer", false, true),
+        ("work_prove", false, false),
     ];
     assert_eq!(ADDED, expected.map(|(name, ..)| name));
     let shown = added

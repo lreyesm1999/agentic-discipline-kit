@@ -1518,6 +1518,7 @@
                 "checkpoint",
                 "verify",
                 "widen",
+                "prove",
                 "finish",
                 "next"
               ],
@@ -1552,7 +1553,7 @@
               "type": null,
               "choices": null,
               "required": false,
-              "help": "The task to act on, for checkpoint, verify, widen and finish",
+              "help": "The task to act on, for checkpoint, verify, widen, prove and finish",
               "metavar": null,
               "version": null
             },
@@ -1656,7 +1657,39 @@
               "type": null,
               "choices": null,
               "required": false,
-              "help": "Why the task needs the paths added with widen",
+              "help": "Why the task needs the paths added with widen, or why no test shows a point",
+              "metavar": null,
+              "version": null
+            },
+            {
+              "action": "_AppendAction",
+              "options": [
+                "--point"
+              ],
+              "dest": "points",
+              "nargs": null,
+              "const": null,
+              "default": [],
+              "type": null,
+              "choices": null,
+              "required": false,
+              "help": "With prove, a point of the request and the test that shows it: 3=tests/test_a.py::test_b",
+              "metavar": "POINT=TEST",
+              "version": null
+            },
+            {
+              "action": "_AppendAction",
+              "options": [
+                "--untested"
+              ],
+              "dest": "untested",
+              "nargs": null,
+              "const": null,
+              "default": [],
+              "type": null,
+              "choices": null,
+              "required": false,
+              "help": "With prove, a point of the request that no test can show",
               "metavar": null,
               "version": null
             },

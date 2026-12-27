@@ -28,12 +28,17 @@
 //!   `work_finish` extend a lease that is about to run out, and take back one that did if
 //!   nobody else has the task. `work_start` offers again what ran out, and does not say that
 //!   it claimed what it did not. In v2 any work of more than five minutes could not finish.
+//! - The numbered points of a document that the request names are shown one by one before the
+//!   task is complete (`points`), the risk of a change is also read in its lines
+//!   (`assurance::content`), and a refused completion says in words what it needs
+//!   (`assurance::needs`).
 //! - `NaN` and `Infinity` are not accepted in JSON input, and an integer beyond 64 bits is
 //!   read as a float.
 
 pub mod adopt;
 pub mod api;
 pub mod assurance;
+pub mod baseline;
 pub mod commands;
 pub mod compiled_context;
 pub mod console;
@@ -48,6 +53,7 @@ pub mod knowledge_import;
 pub mod legacy;
 pub mod measure;
 pub mod plane;
+pub mod points;
 pub mod questions;
 pub mod record;
 pub mod requirement_graph;

@@ -1,6 +1,6 @@
 //! The `Host` of the tests: every question goes to v2 (`scripts/assurance_host_oracle.py`).
 
-use crate::common::{World, oracle_root};
+use crate::common::{World, oracle_path, oracle_root};
 use adk_assurance::ControlError;
 use adk_assurance_plane::host::{Host, Risk};
 use adk_assurance_plane::{Record, Result};
@@ -23,7 +23,7 @@ impl Oracle {
         let script = format!("{}/scripts/assurance_host_oracle.py", oracle_root());
         let mut child = Command::new(&python)
             .arg(script)
-            .env("PYTHONPATH", format!("{}/src", oracle_root()))
+            .env("PYTHONPATH", oracle_path())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -86,7 +86,7 @@ impl Host for OracleHost {
         Ok(object(&answer))
     }
 
-    fn assess_risk(&self, files: &[String]) -> Result<Risk> {
+    fn assess_risk(&self, files: &[String], _: &[String]) -> Result<Risk> {
         let answer = self.ask(&json!({"op": "assess_risk", "files": files}))?;
         let signals = answer["signals"].as_array().expect("signals").iter();
         Ok(Risk {

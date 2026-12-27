@@ -11,6 +11,7 @@ use crate::assurance::registry::Registry;
 use crate::assurance::{migration, service};
 use crate::knowledge::{self, Query};
 use crate::plane::{Plane, audit_plan, parallel_safety};
+use crate::points;
 use crate::record::record;
 use crate::{Record, Result, StoreError};
 use crate::{
@@ -31,11 +32,12 @@ pub const API_VERSION: &str = "2";
 pub const HOSTED: [&str; 4] = ["doctor", "work_start", "work_derive", "preflight"];
 
 /// Operations of ADK 3 that v2 does not have, described in `additions.json`.
-pub const ADDED: [&str; 4] = [
+pub const ADDED: [&str; 5] = [
     "compile_context",
     "open_questions",
     "propose_answer",
     "confirm_answer",
+    "work_prove",
 ];
 
 /// Every operation of v2, in its order, and then the added ones.
@@ -150,6 +152,17 @@ fn dispatch(plane: &mut Plane, name: &str, args: &Arguments, local: bool) -> Res
         )?,
         "work_verify" => work::verify(plane, task, session)?,
         "work_finish" => work::finish(plane, task, session, &args.texts("summary"))?,
+        "work_prove" => {
+            let tests = points::pairs(&args.texts("points"))?;
+            points::prove(
+                plane,
+                task,
+                session,
+                &tests,
+                &args.texts("untested"),
+                reason,
+            )?
+        }
         "work_widen" => work::widen(plane, task, session, &args.texts("paths"), reason)?,
         "work_next" => return Ok(work::next_ready(plane)?.map_or(Value::Null, Value::Object)),
         "query_knowledge" => {

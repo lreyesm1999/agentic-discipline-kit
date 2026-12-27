@@ -62,6 +62,8 @@ pub fn command(group: &str, args: &ArgMatches) -> Option<Command> {
             next_action: maybe(args, "next_action"),
             paths: all(args, "paths"),
             why: text(args, "why"),
+            points: all(args, "points"),
+            untested: all(args, "untested"),
             agent: text(args, "agent"),
             capabilities: all(args, "capabilities"),
             no_claim: args.get_flag("no_claim"),

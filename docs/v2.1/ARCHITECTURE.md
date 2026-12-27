@@ -42,7 +42,7 @@ and the hash-linked audit chain without a table migration.
 obligation:                      # kind "obligation"
   id: PO-<sha256(task_id, origin_key)[:16]>   # deterministic: a recompile updates, never duplicates
   task_id: TASK-...
-  claim: "Financial results for existing data are unchanged by this change."
+  claim: "Financial results for existing data change only where the request asks for it."
   origin:
     requirement_ids: [...]       # knowledge entities behind it
     acceptance_ids: [0]          # criterion indexes in the task contract
