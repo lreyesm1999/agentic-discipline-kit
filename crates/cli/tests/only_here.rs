@@ -271,6 +271,17 @@ fn a_change_is_known_by_what_it_says() {
     );
 }
 
+/// The risk grows with what the change says too, as with the names of `shop/money.py` and
+/// `shop/auth.py`.
+#[test]
+fn a_change_that_says_enough_of_two_things_is_of_high_risk() {
+    let now = "def refund(user, permission): return permission\n".repeat(10);
+    let (code, answer) = finished_with("unit_tests", &["shop/people.py"], &now);
+    assert_eq!(code, Some(2), "{answer}");
+    let reason = answer["reason"].as_str().expect("a reason");
+    assert!(reason.contains("of HIGH risk"), "{reason}");
+}
+
 #[test]
 fn a_refusal_says_in_words_what_is_needed() {
     let (_, answer) = finished("unit_tests", &["shop/money.py", "shop/auth.py"]);

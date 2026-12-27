@@ -1264,8 +1264,8 @@
     },
     {
       "path": "crates/cli/tests/only_here.rs",
-      "sha256": "8828faca741cfe40d06f91913f26b95af9ba18d2dee90a540a6e5faa2d7a4fce",
-      "bytes": 16774
+      "sha256": "20b2369312473d18884584142abbbb780751ff533e9b003374fe4ff7f5862d32",
+      "bytes": 17282
     },
     {
       "path": "crates/cli/tests/parser.rs",
