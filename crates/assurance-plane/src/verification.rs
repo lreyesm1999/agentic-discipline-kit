@@ -11,7 +11,7 @@ use crate::host::Host;
 use crate::measure::{fingerprint, is_link, link_fingerprint, split_lines, validate_inputs};
 use crate::plane::{Env, latest, owned, readiness, workspace_root};
 use crate::record::{field, flag, integer, list, record, text, texts, version, with};
-use crate::{intelligence, workspaces};
+use crate::{intelligence, points, workspaces};
 use adk_assurance::error::require;
 use adk_assurance::evidence::{self, Artifact, BindingParts, Evidence, ProofInputs};
 use adk_assurance::json::{digest, encode, py_eq, sha256_hex, truthy};
@@ -750,7 +750,10 @@ pub fn complete(
     if enabled(store) {
         let plan = compile_plan(env, store, task_id, Phase::Reconciled)?;
         let changed = texts(&plan, "observed_paths")?;
-        let measured = host.map(|host| host.assess_risk(&changed)).transpose()?;
+        let said = texts(&plan, "signals")?;
+        let measured = host
+            .map(|host| host.assess_risk(&changed, &said))
+            .transpose()?;
         let measured = measured.as_ref().map(|risk| risk.level.as_str());
         let owed = mandatory_debt(env, store, &store.get(task_id, None)?, measured)?;
         pending = owed.pending;
@@ -769,6 +772,7 @@ pub fn complete(
             ),
         )?;
     }
+    let standing = points::settled(env, store, &task)?;
     store.transaction(|store| {
         let (task, lease) = owned(store, task_id, session)?;
         verifying(&task)?;
@@ -812,6 +816,14 @@ pub fn complete(
             completed.insert("pending_proof".into(), pending.clone().into());
             let event = record([("task", task_id.into()), ("pending_proof", pending.into())]);
             store.event(actor, "task.completed_with_pending_proof", &event)?;
+        }
+        for (key, points) in [
+            ("untested_points", &standing.untested),
+            ("points_true_before", &standing.before),
+        ] {
+            if !points.is_empty() {
+                completed.insert(key.into(), points.clone().into());
+            }
         }
         store.put("task", &completed, Some(version(&task)?), actor)
     })

@@ -65,19 +65,24 @@ pub fn oracle_root() -> String {
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../.oracle").into())
 }
 
-pub fn oracle(requests: &[Value]) -> Vec<Value> {
-    let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
-    let script = format!("{}/scripts/assurance_oracle.py", oracle_root());
-    // What 3.0 corrects on purpose is corrected in v2 too, in the one file of this folder.
+/// Where Python finds v2. What 3.0 corrects on purpose is corrected in v2 too, in the one
+/// file of the first folder.
+pub fn oracle_path() -> std::ffi::OsString {
     let corrected = concat!(env!("CARGO_MANIFEST_DIR"), "/../project/tests/corrected");
     let corrected = adk_assurance_plane::measure::resolve(Path::new(corrected));
     let path = [
         corrected.expect("a folder"),
         Path::new(&oracle_root()).join("src"),
     ];
+    std::env::join_paths(path).expect("a path")
+}
+
+pub fn oracle(requests: &[Value]) -> Vec<Value> {
+    let python = std::env::var("ADK_ORACLE_PYTHON").unwrap_or_else(|_| "python3".into());
+    let script = format!("{}/scripts/assurance_oracle.py", oracle_root());
     let mut child = Command::new(&python)
         .arg(&script)
-        .env("PYTHONPATH", std::env::join_paths(path).expect("a path"))
+        .env("PYTHONPATH", oracle_path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -731,6 +736,33 @@ fn corrected(mut theirs: Value) -> Value {
     theirs
 }
 
+/// A refusal says here in words what it needs, and v2 gave the identifiers only.
+fn unexplained(mut ours: Value, theirs: &Value) -> Value {
+    if ours["ok"].get("json").is_some() {
+        let read = json!({"ok": ours["ok"]["json"]});
+        let plain = unexplained(read.clone(), &json!({"ok": theirs["ok"]["json"]}));
+        if plain != read {
+            ours["ok"]["json"] = plain["ok"].clone();
+            ours["ok"]["output"] = theirs["ok"]["output"].clone();
+        }
+        return ours;
+    }
+    let Some(data) = ours.pointer_mut("/ok/data") else {
+        return ours;
+    };
+    if data["code"] == "PROOF_DEBT" && data["needs"].as_array().is_some_and(|n| !n.is_empty()) {
+        let data = data.as_object_mut().expect("an answer");
+        data.remove("needs");
+        let said = data["reason"].as_str().unwrap_or_default();
+        assert!(
+            said.starts_with("the work is not complete because"),
+            "{said}"
+        );
+        data["reason"] = theirs["ok"]["data"]["reason"].clone();
+    }
+    ours
+}
+
 /// Runs every case through v2 and then here, on the same path, and compares every answer
 /// and every table. Returns v2's results of each case.
 pub fn compare(cases: &[Case]) -> Vec<Vec<Value>> {
@@ -760,8 +792,8 @@ pub fn compare(cases: &[Case]) -> Vec<Vec<Value>> {
         let mut results: Vec<Value> = Vec::new();
         for (index, step) in case.script.iter().enumerate() {
             let step = resolve(step, &results);
-            let ours = answer(run(&mut plane, &world, &Step(&step)));
             let theirs = &corrected(expected["results"][index].clone());
+            let ours = unexplained(answer(run(&mut plane, &world, &Step(&step))), theirs);
             // The value broke v2, or its driver would not bind it: here it only has to fail.
             if step["odd"] == true && matches!(theirs["error"].as_str(), Some("CRASH" | "SQLITE")) {
                 assert!(ours["error"].is_string(), "{}: {step}: {ours}", case.name);

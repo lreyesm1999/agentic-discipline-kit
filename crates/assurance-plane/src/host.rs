@@ -26,8 +26,9 @@ pub trait Host: Send + Sync {
     /// invalid one is a refusal whose message is the text of Python's `ValidationError`.
     fn quality_config(&self, path: &Path) -> Result<Record>;
 
-    /// `risk.assess_risk("", files)`.
-    fn assess_risk(&self, files: &[String]) -> Result<Risk>;
+    /// `risk.assess_risk("", files)`, with the signals that a change is already known to
+    /// raise by what it says. v2 has none of those.
+    fn assess_risk(&self, files: &[String], said: &[String]) -> Result<Risk>;
 
     /// `adapters.is_installed(path)`: whether the kit, and not the project, put it there.
     fn is_installed(&self, path: &str) -> bool;

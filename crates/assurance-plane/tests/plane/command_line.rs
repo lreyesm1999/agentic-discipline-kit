@@ -100,6 +100,8 @@ fn command(words: &Words) -> Command {
             next_action: words.option("--next-action"),
             paths: words.all("--path"),
             why: or("--why", ""),
+            points: words.all("--point"),
+            untested: words.all("--untested"),
             agent: or("--agent", &Work::default().agent),
             capabilities: words.all("--capability"),
             no_claim: words.has("--no-claim"),

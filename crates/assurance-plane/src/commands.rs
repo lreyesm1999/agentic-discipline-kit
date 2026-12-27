@@ -12,7 +12,7 @@ use crate::knowledge::{self, Query};
 use crate::plane::Plane;
 use crate::record::{field, flag, list, record, shown, text, texts, with};
 use crate::session_file::{join, read_input, read_session, write_session};
-use crate::{Record, Result, StoreError, legacy, start, work};
+use crate::{Record, Result, StoreError, legacy, points, start, work};
 use adk_assurance::ControlError;
 use adk_assurance::dumps::dumps_indented;
 use adk_assurance::error::require;
@@ -81,7 +81,7 @@ pub enum Command {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Work {
-    /// `start`, `derive`, `checkpoint`, `verify`, `widen`, `finish` or `next`.
+    /// `start`, `derive`, `checkpoint`, `verify`, `widen`, `prove`, `finish` or `next`.
     pub action: String,
     pub request: String,
     pub task: Option<String>,
@@ -91,6 +91,10 @@ pub struct Work {
     pub next_action: Option<String>,
     pub paths: Vec<String>,
     pub why: String,
+    /// `3=tests/test_a.py::test_b`: a point of the request and the test that shows it.
+    pub points: Vec<String>,
+    /// The points that no test shows.
+    pub untested: Vec<String>,
     pub agent: String,
     pub capabilities: Vec<String>,
     pub no_claim: bool,
@@ -109,6 +113,8 @@ impl Default for Work {
             next_action: None,
             paths: Vec::new(),
             why: String::new(),
+            points: Vec::new(),
+            untested: Vec::new(),
             agent: "local-agent".into(),
             capabilities: Vec::new(),
             no_claim: false,
@@ -427,7 +433,10 @@ fn work_command(plane: &mut Plane, job: &Work) -> Result<Record> {
     if action == "next" {
         return Ok(plain(work::next_ready(plane)?.map(Value::Object)));
     }
-    if !matches!(action, "checkpoint" | "verify" | "finish" | "widen") {
+    if !matches!(
+        action,
+        "checkpoint" | "verify" | "finish" | "widen" | "prove"
+    ) {
         return Err(unknown("work", action));
     }
     let task = job.task.as_deref().unwrap_or_default();
@@ -440,6 +449,10 @@ fn work_command(plane: &mut Plane, job: &Work) -> Result<Record> {
     Ok(plain(match action {
         "verify" => work::verify(plane, task, &session)?,
         "widen" => work::widen(plane, task, &session, &job.paths, &job.why)?,
+        "prove" => {
+            let tests = points::pairs(&job.points)?;
+            points::prove(plane, task, &session, &tests, &job.untested, &job.why)?
+        }
         "finish" => work::finish(plane, task, &session, &job.summary)?,
         _ => {
             // An empty text is no action, and the measured one is taken.

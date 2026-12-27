@@ -104,8 +104,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "06d857d90a0049da17a0d4f7d6f008ea5b4ae6a1d33d0b5de6f5d56ccf16f844",
-      "bytes": 37338
+      "sha256": "6f327a5df8e1b0b7fd083b5876edf1cd78379ed44a2907f46c16b10891b6293f",
+      "bytes": 38391
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -719,8 +719,8 @@
     },
     {
       "path": "crates/assurance-plane/src/additions.json",
-      "sha256": "0867147af28a63e4b5f3384739236adbca7ec85e98a7bb7e3db42e928ad898b7",
-      "bytes": 1669
+      "sha256": "53decbf55113384b53eb7fb53322065310d8cc2472f368aa91ff092114facf61",
+      "bytes": 2137
     },
     {
       "path": "crates/assurance-plane/src/adopt.rs",
@@ -729,13 +729,18 @@
     },
     {
       "path": "crates/assurance-plane/src/api.rs",
-      "sha256": "dd4263871f00e8e6ad7849a8e88ef3483f20ffafe0475fa42c2a7503d2779ee8",
-      "bytes": 14188
+      "sha256": "495680e90a428e20bd1968bf560605917031fc778b55c0d327d4ab649a71f31c",
+      "bytes": 14525
     },
     {
       "path": "crates/assurance-plane/src/assurance/compiler.rs",
-      "sha256": "f3065b6409c06c47be33cf9e60c1bae27edb24f379d4ea7dd24402c125cd172a",
-      "bytes": 16855
+      "sha256": "823543981603df4865e96bda2b5830db0fcacb6792ccdcb7ed11a6cb2ccc94fc",
+      "bytes": 17673
+    },
+    {
+      "path": "crates/assurance-plane/src/assurance/content.rs",
+      "sha256": "7dc1337d18fd2de11cb353d51b5ccc7cce1b9d602f552988c5ad0859e06c4e50",
+      "bytes": 5967
     },
     {
       "path": "crates/assurance-plane/src/assurance/decision.rs",
@@ -754,13 +759,18 @@
     },
     {
       "path": "crates/assurance-plane/src/assurance/mod.rs",
-      "sha256": "90fdd582d338baf5ccea780f77fd87cdb3651f3173c780e9742f72c038a2dc9b",
-      "bytes": 399
+      "sha256": "40fbfeaa8f987cca30ff27bd4e3409af4dff531b5e2723b26f099c16070e0930",
+      "bytes": 431
     },
     {
       "path": "crates/assurance-plane/src/assurance/model.rs",
       "sha256": "142a25b32ec7a808d417eb53858eb1d080d02007d05e599e4d143123d39df973",
       "bytes": 14746
+    },
+    {
+      "path": "crates/assurance-plane/src/assurance/needs.rs",
+      "sha256": "ea56273e11ef21e51dc8469747c1bd54695d94848a74fc5d04b7e54d6c28ea49",
+      "bytes": 6990
     },
     {
       "path": "crates/assurance-plane/src/assurance/planner.rs",
@@ -783,6 +793,11 @@
       "bytes": 36390
     },
     {
+      "path": "crates/assurance-plane/src/baseline.rs",
+      "sha256": "9735984914aee4c067c4a4b77da5f64e93e4692ac09a9b789675a2d9e19691de",
+      "bytes": 2352
+    },
+    {
       "path": "crates/assurance-plane/src/bin/adk-mcp.rs",
       "sha256": "2875cca49c6cf4397e1ef37c23313b0c085a6e08c272215ba79bb62ef83412c6",
       "bytes": 1158
@@ -794,8 +809,8 @@
     },
     {
       "path": "crates/assurance-plane/src/commands.rs",
-      "sha256": "ffde161c271b2d6a13600fd989251b02543a4708675e5705ccb46a3bb9161800",
-      "bytes": 26190
+      "sha256": "c6e51808ec9214352a72c8463466f6d4b638f9d827e844128de8a7751ea41e1a",
+      "bytes": 26659
     },
     {
       "path": "crates/assurance-plane/src/compiled_context.rs",
@@ -844,8 +859,8 @@
     },
     {
       "path": "crates/assurance-plane/src/host.rs",
-      "sha256": "a09a7f72d20dda4dae45113afed028ea4768551462576fb200257d7eaf2bbb5e",
-      "bytes": 2564
+      "sha256": "a960f3fa14c226c4b2cfe4f098d02a4b7e0c956a298b5b7eb6a76c360d77fac5",
+      "bytes": 2685
     },
     {
       "path": "crates/assurance-plane/src/intelligence.rs",
@@ -879,18 +894,23 @@
     },
     {
       "path": "crates/assurance-plane/src/lib.rs",
-      "sha256": "df67e4c713c8c8c8871ccc889af2440ed8ab844bdf265eb2025ff3261180f570",
-      "bytes": 2718
+      "sha256": "e3f982965b0c2061903820f84497590b41a1e8b07d44098d24eb47414865ab1b",
+      "bytes": 3040
     },
     {
       "path": "crates/assurance-plane/src/measure.rs",
-      "sha256": "eda35bf7c591a45836043ebd28234070b24e2159f564a687b57d2b48d7332239",
-      "bytes": 12354
+      "sha256": "25414dcd112de93ce8bcfbc6fc0b1651870256d51a4a19ad2a376bde0edbf579",
+      "bytes": 12529
     },
     {
       "path": "crates/assurance-plane/src/plane.rs",
       "sha256": "8e78fa5d7517cee43139dbd2d04387ae6b5daea347badf2d90c49229099d0947",
       "bytes": 45600
+    },
+    {
+      "path": "crates/assurance-plane/src/points.rs",
+      "sha256": "a459eea02fafea227745f17101389632098164af1c6f2ba68009dce64cedaa5b",
+      "bytes": 24461
     },
     {
       "path": "crates/assurance-plane/src/questions.rs",
@@ -924,8 +944,8 @@
     },
     {
       "path": "crates/assurance-plane/src/start.rs",
-      "sha256": "8d4952180dc4943c80984673ab728adbe444fb5e318c9100bf4a2561bfbc89a0",
-      "bytes": 29543
+      "sha256": "a2fce1808cd7ed73cc5c51ccb3b7d68796ecdf4f0e22d82d269a1eda2c23fcd0",
+      "bytes": 30481
     },
     {
       "path": "crates/assurance-plane/src/symbols.rs",
@@ -934,13 +954,13 @@
     },
     {
       "path": "crates/assurance-plane/src/verification.rs",
-      "sha256": "b0416460e20ee03c9e41113cfd913945e388e209ea0829921dd5fe12f21b5a4c",
-      "bytes": 31583
+      "sha256": "627e1056d29db3fe2b6de9c59dfcfcf396c64c49d57f2311d62cb88827591574",
+      "bytes": 32004
     },
     {
       "path": "crates/assurance-plane/src/work.rs",
-      "sha256": "8bad35e65aa828205845623cbfadf60a41ebba2bbdc72d6b7cd6f40d88c5cf46",
-      "bytes": 18286
+      "sha256": "3cdda54727f5ebd66dfdf3134f62dbf9c6482dcabcaa248a94f94c588d5f42a9",
+      "bytes": 21149
     },
     {
       "path": "crates/assurance-plane/src/workspaces.rs",
@@ -948,9 +968,14 @@
       "bytes": 16720
     },
     {
+      "path": "crates/assurance-plane/tests/no_git.rs",
+      "sha256": "1359cfc3ee191fcf0ba05fc527df908e2986ed7849954953797f5656253a27f7",
+      "bytes": 802
+    },
+    {
       "path": "crates/assurance-plane/tests/plane/command_line.rs",
-      "sha256": "dbfd97dc56c309c4cb608f036f387ed99bdc904aa04a168cd663375bd22f1d7e",
-      "bytes": 7508
+      "sha256": "7138143926343877e16173cc771b346011ad7023220c3a0a97b677f247a5258f",
+      "bytes": 7597
     },
     {
       "path": "crates/assurance-plane/tests/plane/commands.rs",
@@ -959,8 +984,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/common.rs",
-      "sha256": "69013ef2e5345538f291519901bbde232533a52dfe5d84a3767c367055de39f0",
-      "bytes": 32439
+      "sha256": "a414e8c6d8fe569690f3c67ca01a5129a69e59bc9ba35ff396bcf39119f4820c",
+      "bytes": 33597
     },
     {
       "path": "crates/assurance-plane/tests/plane/compiled_context.rs",
@@ -999,8 +1024,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/host.rs",
-      "sha256": "e588f9f973becbb784ad3c533205b8442b956ee91ee01f59fbbe193d265f5e1e",
-      "bytes": 4833
+      "sha256": "ee4ae32b00169ba4c8a8ee2cb0cedd43f3de393423446f50ca0fdfa9c7002516",
+      "bytes": 4841
     },
     {
       "path": "crates/assurance-plane/tests/plane/knowledge_import.rs",
@@ -1019,8 +1044,8 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/main.rs",
-      "sha256": "cbc2bcf23b2175c17ad9baefef2228e5ad54f80d7c003dd3612f4e383f522d1a",
-      "bytes": 609
+      "sha256": "44d54806ad326f6a92d0d14388428147de6b1e747ff06b2988d768a566c617ad",
+      "bytes": 621
     },
     {
       "path": "crates/assurance-plane/tests/plane/odd.rs",
@@ -1029,8 +1054,13 @@
     },
     {
       "path": "crates/assurance-plane/tests/plane/operations.rs",
-      "sha256": "b5172982a8d4f811fc80cb64ae8dfb4ee432343134c48c062c5febfb6a32f0f4",
-      "bytes": 21709
+      "sha256": "6ac37b9b904d6bf93c8d854fbaeb9f71dfe4c8a5ee4889a387dc5ccc7d5cea7c",
+      "bytes": 21747
+    },
+    {
+      "path": "crates/assurance-plane/tests/plane/points.rs",
+      "sha256": "69c6c85d3dc2479116de23a678561979848007975a67692a281b87596f5bd02c",
+      "bytes": 13492
     },
     {
       "path": "crates/assurance-plane/tests/plane/questions.rs",
@@ -1209,13 +1239,13 @@
     },
     {
       "path": "crates/cli/src/control.rs",
-      "sha256": "f3ed63df7957879cd2090a130095a13e93027ff9d4e03f63a1169fdfa08f79dc",
-      "bytes": 6512
+      "sha256": "232b8cf82d3f3d686eb9169989305eb1dabc8b297dec740fbd85e36230f26703",
+      "bytes": 6598
     },
     {
       "path": "crates/cli/src/host.rs",
-      "sha256": "0a4cc888fd344771e90fbb4052e648f60644c8dc7c6a12efa0e90557f3ee4281",
-      "bytes": 2500
+      "sha256": "13b0558731b0c886f65e7add8769d1649fe3755b359854b8b00fab956c4512b0",
+      "bytes": 2970
     },
     {
       "path": "crates/cli/src/kit.rs",
@@ -1234,8 +1264,8 @@
     },
     {
       "path": "crates/cli/tests/only_here.rs",
-      "sha256": "ec1bbf7d90118deb830200935561061eeab9ff2233bc5afd14f7b94c8f389f84",
-      "bytes": 13121
+      "sha256": "20b2369312473d18884584142abbbb780751ff533e9b003374fe4ff7f5862d32",
+      "bytes": 17282
     },
     {
       "path": "crates/cli/tests/parser.rs",
@@ -1604,8 +1634,8 @@
     },
     {
       "path": "crates/project/src/adapters.rs",
-      "sha256": "cc5806b0c97872dfb258255100bb53538ff5fe0b092650df65f1868a65065393",
-      "bytes": 24985
+      "sha256": "968c6629dadf2a54cc1245f484dfa9066b99fc3eb58132d8d218a19410979b6e",
+      "bytes": 25637
     },
     {
       "path": "crates/project/src/bootstrap.rs",
@@ -1709,8 +1739,8 @@
     },
     {
       "path": "crates/project/tests/corrected/sitecustomize.py",
-      "sha256": "357e178e305030729575f96c39afb085b092f6380b26340459afd7c67ed71a0b",
-      "bytes": 2425
+      "sha256": "bcc72a10626e458a18ff0659bcc7f613941446b3a270b83cd2b5fa3cca1c4755",
+      "bytes": 4117
     },
     {
       "path": "crates/project/tests/suite/common.rs",
@@ -2279,8 +2309,8 @@
     },
     {
       "path": "docs/v2.1/ARCHITECTURE.md",
-      "sha256": "3ca4ce320248296ee034bc6e1707556b83af21116241ddef37071cb299d7dc21",
-      "bytes": 8854
+      "sha256": "6a1a44d2141e701f68a4d911054002ae764efd66bf436605753baae048bfed79",
+      "bytes": 8867
     },
     {
       "path": "docs/v2.1/LIMITATIONS.md",
@@ -2299,8 +2329,8 @@
     },
     {
       "path": "docs/v2.1/README.md",
-      "sha256": "b0f2484548353f57550504b7ad608a16dabc383f1ef5c8d5c3716581c9bd4a72",
-      "bytes": 14398
+      "sha256": "8c422a20ab077237b7f5b0b404ecc167eaf8115fdebbf4c49aa6cda1e31011c1",
+      "bytes": 14411
     },
     {
       "path": "docs/v2.1/SECURITY.md",
@@ -2659,8 +2689,8 @@
     },
     {
       "path": "docs/workflow.md",
-      "sha256": "ab654428834dc7fa52f26163daab7c15d56b02782e2558bbaa0e0036e666bdcd",
-      "bytes": 5560
+      "sha256": "a8dce8a253faac324ee138d894d504cf232c9a15205be15256ca5f65b358578c",
+      "bytes": 6789
     },
     {
       "path": "examples/control/README.md",
@@ -3869,8 +3899,8 @@
     },
     {
       "path": "tests/cli_surface.json",
-      "sha256": "362a2208f20410e088dc2afc16909c4b135197e6a34753075eeb2e519c23abca",
-      "bytes": 82597
+      "sha256": "df6026189389f6596145a3717278f95c8b8a33d8b059f001c4a12613ed968a53",
+      "bytes": 83692
     },
     {
       "path": "tests/vectors/README.md",

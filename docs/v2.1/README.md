@@ -29,7 +29,7 @@ considered correct:
 
 ```text
 Unauthorized callers cannot reach the operations this change touches.
-Financial results for existing data are unchanged by this change.
+Financial results for existing data change only where the request asks for it.
 The published interface stays compatible for existing callers.
 The migration preserves the data that already exists.
 ```

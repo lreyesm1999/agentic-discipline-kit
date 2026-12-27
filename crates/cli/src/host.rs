@@ -8,6 +8,18 @@ use adk_project::{Error, adapters, doctor, preflight, validation};
 use serde_json::Value;
 use std::path::Path;
 
+/// The signals as added lines of a diff, each as a word that the risk rules read as itself.
+/// `public_api` and `infra` have no such word, and only names of files raise them.
+fn spoken(said: &[String]) -> String {
+    let word = |signal: &str| match signal {
+        "destructive" => "purge".to_owned(),
+        signal => signal.to_owned(),
+    };
+    said.iter()
+        .map(|signal| format!("+{}\n", word(signal)))
+        .collect()
+}
+
 /// Project setup and gates, called directly.
 pub struct Kit;
 
@@ -33,8 +45,8 @@ impl Host for Kit {
         object(config.to_value())
     }
 
-    fn assess_risk(&self, files: &[String]) -> Result<Risk> {
-        let risk = assess_risk("", files, &WEIGHTS);
+    fn assess_risk(&self, files: &[String], said: &[String]) -> Result<Risk> {
+        let risk = assess_risk(&spoken(said), files, &WEIGHTS);
         let present = FACTORS.iter().zip(risk.factors);
         Ok(Risk {
             level: risk.level.as_str().into(),

@@ -98,7 +98,9 @@ verify -> agentic assurance status TASK-ID             counts, proof debt, decis
 ```
 
 The obligations come from the task's own acceptance criteria and from repository policy
-applied to the paths the change actually touched. A diff that reaches further than the
+applied to the paths the change actually touched and to what its added lines speak of: a file
+whose name says nothing raises the claim about permissions when the change is full of `role` and
+`grant`. A diff that reaches further than the
 contract declared adds obligations; nothing removes one without an owner waiver that
 records a reason and an authority.
 
@@ -110,6 +112,25 @@ recorded as `pending_proof` and named in the answer of `agentic work finish`. De
 proves it (its name says what it proves, as in `regression`) and it is required again. Read one claim with
 `agentic assurance explain PO-ID`: what it asserts, where it came from, which paths it
 depends on, which evidence currently speaks for it, and what to do next.
+
+When the request names a document with numbered points or `- [ ]` boxes, each point has to be
+shown too, one by one:
+
+```text
+agentic work prove --task TASK-ID --session-file FILE --point 3=tests/test_a.py::test_b
+agentic work prove --task TASK-ID --session-file FILE --untested 7 --why "it is about wording"
+```
+
+The test has to pass now. It also runs in a copy of the project with the files as they were when
+the task was claimed: `before: FAIL` means that it shows the change, and `before: PASS` that it
+would pass without it. One test can stand for three points at most. `agentic work finish` refuses
+while a point has neither a test nor a reason, runs the tests again if the files changed since,
+and names the points without a test and those whose test passed before. This shows that a test
+exists for each point and that it notices the change. It does not show that the test asks for all
+that the point says: that is for the review.
+
+A refusal says in words what is not proven, why it was asked, what would prove it and, under
+`owner_can`, what only the owner can decide.
 
 Two rules matter more than the commands:
 

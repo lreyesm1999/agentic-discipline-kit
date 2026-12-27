@@ -1,10 +1,11 @@
 //! `compiler.py`: the obligations of a change, each traceable to a contract the project
 //! wrote or to a repository policy applied to observed paths.
 
-use super::impact;
 use super::model::{obligation_id, stronger};
 use super::registry::Registry;
-use crate::plane::Env;
+use super::{content, impact};
+use crate::baseline::Baseline;
+use crate::plane::{Env, workspace_root};
 use crate::record::{list, record, text, texts, with};
 use crate::verification::changed_paths;
 use adk_assurance::json::digest;
@@ -118,7 +119,7 @@ const POLICY_RULES: [Rule; 10] = [
     (
         "FIN-STABLE",
         "money",
-        "Financial results for existing data are unchanged by this change.",
+        "Financial results for existing data change only where the request asks for it.",
         &["historical_stability", "regression"],
         "CRITICAL",
     ),
@@ -222,6 +223,9 @@ fn sorted<T: Ord>(items: impl IntoIterator<Item = T>) -> Vec<T> {
         .into_iter()
         .collect()
 }
+
+/// The files where a change speaks of each signal, for the ones whose names do not.
+type Said = BTreeMap<&'static str, Vec<String>>;
 
 /// What distinguishes one derived obligation from another; `build` adds the rest.
 struct Draft<'a> {
@@ -351,19 +355,27 @@ impl<'a> Compiler<'a> {
     }
 
     /// `policy_obligations`; `because` marks the ones an indirect dependency raised.
-    fn policy(&self, paths: &[String], because: Option<&str>) -> Vec<Record> {
+    fn policy(&self, paths: &[String], said: &Said, because: Option<&str>) -> Vec<Record> {
         let mut result = Vec::new();
         for (policy, signal, claim, capabilities, minimum) in POLICY_RULES {
-            let matched: Vec<String> = paths
+            let mut matched: Vec<String> = paths
                 .iter()
                 .filter(|path| raises(signal, path))
                 .cloned()
                 .collect();
-            if matched.is_empty() {
-                continue;
+            let named = !matched.is_empty();
+            if !named {
+                let Some(files) = said.get(signal) else {
+                    continue;
+                };
+                matched.clone_from(files);
             }
             let mut draft = self.draft(format!("policy:{policy}"), claim, capabilities);
-            draft.reason = format!("observed {signal} surface in {}", first_five(&matched));
+            draft.reason = if named {
+                format!("observed {signal} surface in {}", first_five(&matched))
+            } else {
+                format!("the change speaks of {signal} in {}", first_five(&matched))
+            };
             if let Some(because) = because {
                 draft.derivation = "IMPACT";
                 draft.reason += &format!("; reached through {because}");
@@ -428,6 +440,7 @@ impl<'a> Compiler<'a> {
     fn impact(&self, store: &Store, reach: &Record) -> Result<Vec<Record>> {
         let mut result = self.policy(
             &texts(reach, "dependent_paths")?,
+            &Said::new(),
             Some("recorded dependencies of the changed files"),
         );
         for id in texts(reach, "dependent_requirements")? {
@@ -473,17 +486,19 @@ pub fn compile_obligations(
     registry: &Registry,
     phase: Phase,
 ) -> Result<Compiled> {
-    let (paths, reach) = match phase {
-        Phase::Initial => (texts(task, "scope")?, None),
+    let (paths, said, reach) = match phase {
+        Phase::Initial => (texts(task, "scope")?, Said::new(), None),
         Phase::Reconciled => {
             let paths = changed_paths(env, store, task)?;
             let reach = impact::reached(store, &paths)?;
-            (paths, Some(reach))
+            let workspace = workspace_root(env, store, task)?;
+            let said = content::signals(&Baseline::of(env, store, task)?, &workspace, &paths)?;
+            (paths, said, Some(reach))
         }
     };
     let compiler = Compiler::new(task, phase)?;
     let mut obligations = compiler.contract(registry)?;
-    obligations.extend(compiler.policy(&paths, None));
+    obligations.extend(compiler.policy(&paths, &said, None));
     obligations.extend(compiler.human(&paths));
     obligations.extend(compiler.falsification(&paths));
     if let Some(reach) = &reach {
@@ -514,8 +529,10 @@ pub fn compile_obligations(
         };
         merged.insert(id, combined);
     }
+    let mut signals = signals(&paths);
+    signals.extend(said.keys());
     Ok(Compiled {
-        signals: signals(&paths),
+        signals: sorted(signals),
         observed_paths: paths,
         impact: reach,
         obligations: merged.into_values().collect(),

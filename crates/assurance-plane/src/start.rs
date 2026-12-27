@@ -9,6 +9,7 @@ use crate::assurance::service;
 use crate::host::{self, Host};
 use crate::knowledge::{self, Query};
 use crate::plane::{LEASE_SECONDS, Plane, policy};
+use crate::points;
 use crate::record::{field, flag, list, malformed, record, text, texts, with};
 use crate::work::{REQUEST_NOTE, protected_among, room};
 use crate::{Record, Result, StoreError};
@@ -23,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 const ACCEPTANCE_NOTE: &str = "acceptance from ";
 
 /// `KINDS`: part of the name of a gate, and the capability that a gate named so proves.
-const KINDS: [(&str, &str); 11] = [
+pub(crate) const KINDS: [(&str, &str); 11] = [
     ("mutation", "test_strength"),
     ("integration", "integration"),
     ("acceptance", "acceptance"),
@@ -149,7 +150,7 @@ fn paths_in(request: &str, known: &BTreeSet<String>) -> Vec<String> {
     named.into_iter().map(str::to_owned).collect()
 }
 
-fn is_document(path: &str) -> bool {
+pub(crate) fn is_document(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or_default();
     DOCUMENTS.contains(&suffix(name).to_lowercase().as_str())
 }
@@ -378,7 +379,7 @@ pub fn derive(plane: &Plane, request: &str) -> Result<Record> {
     let requirements = requirements(plane, request)?;
     let (acceptance, acceptance_source) = acceptance(request, &requirements)?;
     let (verifiers, kinds, verifier_source) = verifiers(plane, host, acceptance.len())?;
-    let risk = host.assess_risk(&scope)?;
+    let risk = host.assess_risk(&scope, &[])?;
     let protected = protected_among(&plane.store, &scope)?;
 
     let mut decisions = Vec::new();
@@ -490,11 +491,16 @@ pub fn derive(plane: &Plane, request: &str) -> Result<Record> {
         ("requirements_matched", ids),
         ("risk_signals", risk.signals.into()),
     ]);
-    Ok(record([
+    let mut derived = record([
         ("contract", contract),
         ("decisions", decisions.into()),
         ("provenance", provenance),
-    ]))
+    ]);
+    let points = points::read(&plane.env.root, &named);
+    if !points.is_empty() {
+        derived.insert("points".into(), points.into());
+    }
+    Ok(derived)
 }
 
 /// `_existing`: the open task that already is this work, and how it was recognised.
@@ -602,13 +608,16 @@ pub fn start(plane: &mut Plane, request: &str, options: Options) -> Result<Recor
         service::compile_plan(&plane.env, &mut plane.store, id, Phase::Initial)?;
     }
     plane.store.transaction(|store| {
-        let request = record([
+        let mut request = record([
             ("task_id", id.into()),
             ("request", provenance["request"].clone()),
             ("digest", provenance["digest"].clone()),
             ("provenance", provenance.clone()),
             ("created_at", store.now().into()),
         ]);
+        if let Some(points) = derived.get("points") {
+            request.insert("points".into(), points.clone());
+        }
         store.put("work_request", &request, None, "local")?;
         let mut event = record([("task", id.into())]);
         event.extend(provenance.as_object().cloned().unwrap_or_default());
@@ -721,7 +730,8 @@ fn report(
         _ => "the task is recorded and cannot start yet".into(),
     };
     let status = if state == "READY" { "PASS" } else { "BLOCKED" };
-    Ok(record([
+    let points = points::of(&plane.store, &id)?;
+    let mut answer = record([
         ("status", status.into()),
         ("state", state.into()),
         ("request", provenance["request"].clone()),
@@ -735,7 +745,11 @@ fn report(
         ("decisions", Vec::<Value>::new().into()),
         ("provenance", provenance),
         ("reason", reason.into()),
-    ]))
+    ]);
+    if !points.is_empty() {
+        answer.insert("points".into(), points.into());
+    }
+    Ok(answer)
 }
 
 /// `render`: what the person who asked for the work sees of how it was set up.
@@ -778,6 +792,19 @@ pub fn render(result: &Record) -> Result<String> {
     if let Some(reasons) = reasons.filter(|reasons| !reasons.is_empty()) {
         lines.extend([String::new(), "Not ready because:".into()]);
         lines.extend(reasons.iter().map(|r| format!("  - {}", dumps_sorted(r))));
+    }
+    if result.contains_key("points") {
+        lines.push(String::new());
+        lines.push(
+            "Points of the request, each one to be shown before the work is complete:".into(),
+        );
+        for point in list(result, "points")? {
+            lines.push(format!(
+                "  {}. {}",
+                py_str(&point["point"]),
+                py_str(&point["text"])
+            ));
+        }
     }
     lines.push(String::new());
     lines.push(format!("Reason: {}", text(result, "reason")?));

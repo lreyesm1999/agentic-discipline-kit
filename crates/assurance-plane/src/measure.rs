@@ -227,6 +227,15 @@ pub fn validate_inputs(root: &Path, scope: &[String]) -> Result<()> {
 
 /// `discovery.git`: git's trimmed output, or nothing when git has no answer.
 pub fn git(root: &Path, arguments: &[&str]) -> Result<String> {
+    let bytes = git_bytes(root, arguments)?.unwrap_or_default();
+    let output = String::from_utf8_lossy(&bytes);
+    Ok(output
+        .trim_matches(adk_assurance::json::py_isspace)
+        .to_owned())
+}
+
+/// Git's output as it is, and `None` when git has no answer.
+pub fn git_bytes(root: &Path, arguments: &[&str]) -> Result<Option<Vec<u8>>> {
     let spawned = Command::new("git")
         .args(arguments)
         .current_dir(root)
@@ -239,7 +248,7 @@ pub fn git(root: &Path, arguments: &[&str]) -> Result<String> {
         // Git is not installed. A missing working directory raises the same error, and
         // that one is a failure.
         Err(error) if error.kind() == ErrorKind::NotFound && root.is_dir() => {
-            return Ok(String::new());
+            return Ok(None);
         }
         Err(error) => return Err(error.into()),
     };
@@ -263,13 +272,7 @@ pub fn git(root: &Path, arguments: &[&str]) -> Result<String> {
     let bytes = reader
         .join()
         .map_err(|_| std::io::Error::other("the git output reader failed"))??;
-    if !status.success() {
-        return Ok(String::new());
-    }
-    let output = String::from_utf8_lossy(&bytes);
-    Ok(output
-        .trim_matches(adk_assurance::json::py_isspace)
-        .to_owned())
+    Ok(status.success().then_some(bytes))
 }
 
 /// The path as v2 records it. Windows' canonical form carries a `\\?\` prefix that

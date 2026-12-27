@@ -3,10 +3,12 @@
 //! stored obligation only carries what an owner decided about it.
 
 pub mod compiler;
+pub mod content;
 pub mod decision;
 pub mod impact;
 pub mod migration;
 pub mod model;
+pub mod needs;
 pub mod planner;
 pub mod registry;
 pub mod resolver;
